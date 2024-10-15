@@ -15,6 +15,8 @@ import { yupResolver } from '@hookform/resolvers/yup';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 
+import { ReactComponent as CloseX } from '@gitroom/frontend/assets/close-x.svg';
+
 const schema = object({
   socialMedia: array()
     .min(1)
@@ -166,20 +168,7 @@ export const NewOrder: FC<{ group: string }> = (props) => {
             className="outline-none absolute right-[20px] top-[20px] mantine-UnstyledButton-root mantine-ActionIcon-root hover:bg-tableBorder cursor-pointer mantine-Modal-close mantine-1dcetaa"
             type="button"
           >
-            <svg
-              viewBox="0 0 15 15"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              width="16"
-              height="16"
-            >
-              <path
-                d="M11.7816 4.03157C12.0062 3.80702 12.0062 3.44295 11.7816 3.2184C11.5571 2.99385 11.193 2.99385 10.9685 3.2184L7.50005 6.68682L4.03164 3.2184C3.80708 2.99385 3.44301 2.99385 3.21846 3.2184C2.99391 3.44295 2.99391 3.80702 3.21846 4.03157L6.68688 7.49999L3.21846 10.9684C2.99391 11.193 2.99391 11.557 3.21846 11.7816C3.44301 12.0061 3.80708 12.0061 4.03164 11.7816L7.50005 8.31316L10.9685 11.7816C11.193 12.0061 11.5571 12.0061 11.7816 11.7816C12.0062 11.557 12.0062 11.193 11.7816 10.9684L8.31322 7.49999L11.7816 4.03157Z"
-                fill="currentColor"
-                fillRule="evenodd"
-                clipRule="evenodd"
-              ></path>
-            </svg>
+            <CloseX />
           </button>
           <div className="text-[18px] font-[500] flex flex-col">
             <TopTitle title={`Send a new offer`} />
@@ -264,14 +253,20 @@ export const NewOrder: FC<{ group: string }> = (props) => {
   );
 };
 
-export const OrderInProgress: FC<{ group: string; buyer: boolean, order: string }> = (
-  props
-) => {
+export const OrderInProgress: FC<{
+  group: string;
+  buyer: boolean;
+  order: string;
+}> = (props) => {
   const { group, buyer, order } = props;
   const fetch = useFetch();
 
   const completeOrder = useCallback(async () => {
-    if (await deleteDialog('Are you sure you want to pay the seller and end the order? this is irreversible action')) {
+    if (
+      await deleteDialog(
+        'Are you sure you want to pay the seller and end the order? this is irreversible action'
+      )
+    ) {
       await (
         await fetch(`/marketplace/offer/${order}/complete`, {
           method: 'POST',
@@ -283,7 +278,10 @@ export const OrderInProgress: FC<{ group: string; buyer: boolean, order: string 
   return (
     <div className="flex gap-[10px]">
       {buyer && (
-        <div onClick={completeOrder} className="rounded-[34px] border-[1px] border-customColor21 !bg-sixth h-[28px] justify-center items-center text-[12px] px-[12px] flex font-[600] cursor-pointer">
+        <div
+          onClick={completeOrder}
+          className="rounded-[34px] border-[1px] border-customColor21 !bg-sixth h-[28px] justify-center items-center text-[12px] px-[12px] flex font-[600] cursor-pointer"
+        >
           Complete order and pay early
         </div>
       )}
@@ -360,7 +358,13 @@ export const OrderTopActions = () => {
     case OrderOptions.CREATE_A_NEW_ORDER:
       return <CreateNewOrder group={message?.id!} />;
     case OrderOptions.WAITING_PUBLICATION:
-      return <OrderInProgress group={message?.id!} buyer={isBuyer} order={message?.orders[0]?.id!} />;
+      return (
+        <OrderInProgress
+          group={message?.id!}
+          buyer={isBuyer}
+          order={message?.orders[0]?.id!}
+        />
+      );
   }
   return <div />;
 };
