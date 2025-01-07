@@ -337,10 +337,10 @@ export const MediaBox: FC<{
                         onUploadSuccess={finishUpload}
                         allowedFileTypes={
                           type === 'video'
-                            ? 'video/mp4'
+                            ? 'video/mp4,video/webm'
                             : type === 'image'
                             ? 'image/*'
-                            : 'image/*,video/mp4'
+                            : 'image/*,video/mp4,video/webm'
                         }
                       />
                     </div>
@@ -364,10 +364,10 @@ export const MediaBox: FC<{
                       onUploadSuccess={finishUpload}
                       allowedFileTypes={
                         type === 'video'
-                          ? 'video/mp4'
+                          ? 'video/mp4,video/webm'
                           : type === 'image'
                           ? 'image/*'
-                          : 'image/*,video/mp4'
+                          : 'image/*,video/mp4,video/webm'
                       }
                     />
                   </div>

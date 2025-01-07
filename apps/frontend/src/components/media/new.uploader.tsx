@@ -11,6 +11,7 @@ import '@uppy/core/dist/style.min.css';
 import '@uppy/dashboard/dist/style.min.css';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import Compressor from '@uppy/compressor';
+import { convertVideo } from '@gitroom/react/helpers/uppy.ffmpeq';
 
 export function MultipartFileUploader({
   onUploadSuccess,
@@ -69,7 +70,7 @@ export function useUppyUploader(props: {
 
   return useMemo(() => {
     const uppy2 = new Uppy({
-      autoProceed: true,
+      autoProceed: false,
       restrictions: {
         maxNumberOfFiles: 5,
         allowedFileTypes: allowedFileTypes.split(','),
@@ -90,11 +91,18 @@ export function useUppyUploader(props: {
       quality: 1,
     });
     // Set additional metadata when a file is added
-    uppy2.on('file-added', (file) => {
+    uppy2.on('file-added', async (file) => {
       uppy2.setFileMeta(file.id, {
         useCloudflare: storageProvider === 'cloudflare' ? 'true' : 'false', // Example of adding a custom field
         // Add more fields as needed
       });
+
+      const resizedFile = await convertVideo(file.data as File);
+      // uppy2.setFileState(file.id, {
+      //   data: resizedFile,
+      // });
+      //
+      // return uppy2.upload();
     });
 
     uppy2.on('complete', (result) => {

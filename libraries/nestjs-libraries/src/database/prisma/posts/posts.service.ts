@@ -349,7 +349,7 @@ export class PostsService {
       await this._notificationService.inAppNotification(
         integration.organizationId,
         `Your post has been published on ${capitalize(
-          integration.providerIdentifier
+          getIntegration.name
         )}`,
         `Your post has been published at ${publishedPosts[0].releaseURL}`,
         true
@@ -488,7 +488,7 @@ export class PostsService {
     await this._notificationService.inAppNotification(
       integration.organizationId,
       `Your article has been published on ${capitalize(
-        integration.providerIdentifier
+        getIntegration.name
       )}`,
       `Your article has been published at ${releaseURL}`,
       true

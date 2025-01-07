@@ -41,6 +41,8 @@
     "@copilotkit/react-textarea": "^1.4.7",
     "@copilotkit/react-ui": "^1.4.7",
     "@copilotkit/runtime": "^1.4.7",
+    "@ffmpeg/ffmpeg": "^0.12.15",
+    "@ffmpeg/util": "^0.12.2",
     "@hookform/resolvers": "^3.3.4",
     "@langchain/community": "^0.3.19",
     "@langchain/core": "^0.3.26",
