@@ -41,6 +41,7 @@ export class MediaController {
     @GetOrgFromRequest() org: Organization,
     @Req() req: Request,
     @Body('prompt') prompt: string,
+    @Body('id') id: string,
     isPicturePrompt = false
   ) {
     const total = await this._subscriptionService.checkCredits(org);
@@ -51,7 +52,7 @@ export class MediaController {
     return {
       output:
         (isPicturePrompt ? '' : 'data:image/png;base64,') +
-        (await this._mediaService.generateImage(prompt, org, isPicturePrompt)),
+        (await this._mediaService.generateImage(prompt, org, id, isPicturePrompt)),
     };
   }
 
@@ -59,9 +60,10 @@ export class MediaController {
   async generateImageFromText(
     @GetOrgFromRequest() org: Organization,
     @Req() req: Request,
-    @Body('prompt') prompt: string
+    @Body('prompt') prompt: string,
+    @Body('id') id: string
   ) {
-    const image = await this.generateImage(org, req, prompt, true);
+    const image = await this.generateImage(org, req, prompt, id, true);
     if (!image) {
       return false;
     }

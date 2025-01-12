@@ -3,6 +3,7 @@ import { FC, useCallback, useState } from 'react';
 import clsx from 'clsx';
 import Loading from 'react-loading';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
+import useSWR from 'swr';
 
 const list = [
   'Realistic',
@@ -29,6 +30,33 @@ export const AiImage: FC<{
   const [loading, setLoading] = useState(false);
   const fetch = useFetch();
 
+  const loadAi = useCallback(async () => {
+    return (await fetch('/tools/list')).json();
+  }, []);
+
+  const generateImageId = useCallback(
+    (more: {id: string}) => async () => {
+      setLoading(true);
+      const image = await (
+        await fetch('/media/generate-image-with-prompt', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: more.id,
+            prompt: `
+<!-- description -->
+${value}
+<!-- /description -->
+  
+`,
+          }),
+        })
+      ).json();
+      setLoading(false);
+      onChange(image);
+    },
+    [value, onChange]
+  );
+
   const generateImage = useCallback(
     (type: string) => async () => {
       setLoading(true);
@@ -54,6 +82,8 @@ ${type}
     },
     [value, onChange]
   );
+
+  const { data } = useSWR('/tools/list', loadAi);
 
   return (
     <div className="relative group">
@@ -101,6 +131,15 @@ ${type}
       {value.length >= 30 && !loading && (
         <div className="text-[12px] ml-[10px] -mt-[10px] w-[200px] absolute top-[100%] z-[500] left-0 hidden group-hover:block">
           <ul className="cursor-pointer rounded-[4px] border border-dashed border-customColor21 mt-[3px] p-[5px] bg-customColor2">
+            {data.map((p: any) => (
+              <li
+                onClick={generateImageId(p)}
+                key={p}
+                className="hover:bg-sixth"
+              >
+                Custom tool: {p.name}
+              </li>
+            ))}
             {list.map((p) => (
               <li onClick={generateImage(p)} key={p} className="hover:bg-sixth">
                 {p}

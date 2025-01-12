@@ -26,6 +26,9 @@ import { AgenciesController } from '@gitroom/backend/api/routes/agencies.control
 import { PublicController } from '@gitroom/backend/api/routes/public.controller';
 import { RootController } from '@gitroom/backend/api/routes/root.controller';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
+import { ToolsController } from '@gitroom/backend/api/routes/tools.controller';
+import { ToolsModule } from '@gitroom/nestjs-libraries/tools/tools.module';
+import { Replicate } from '@gitroom/nestjs-libraries/replicate/replicate';
 
 const authenticatedController = [
   UsersController,
@@ -40,11 +43,10 @@ const authenticatedController = [
   MessagesController,
   CopilotController,
   AgenciesController,
+  ToolsController,
 ];
 @Module({
-  imports: [
-    UploadModule,
-  ],
+  imports: [UploadModule, ToolsModule],
   controllers: [
     RootController,
     StripeController,
@@ -63,6 +65,7 @@ const authenticatedController = [
     CodesService,
     IntegrationManager,
     TrackService,
+    Replicate,
   ],
   get exports() {
     return [...this.imports, ...this.providers];

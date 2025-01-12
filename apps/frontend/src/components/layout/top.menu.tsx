@@ -49,6 +49,13 @@ export const useMenuItems = () => {
       path: '/plugs',
     },
     {
+      name: 'Tools',
+      icon: 'tool',
+      path: '/tools',
+      role: ['ADMIN', 'SUPERADMIN', 'USER'],
+      requireBilling: true,
+    },
+    {
       name: 'Billing',
       icon: 'billing',
       path: '/billing',

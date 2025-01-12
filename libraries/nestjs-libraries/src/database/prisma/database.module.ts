@@ -28,6 +28,7 @@ import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import { AgenciesService } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.service';
 import { AgenciesRepository } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.repository';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
+import { ToolsRepository } from '@gitroom/nestjs-libraries/database/prisma/tools/tools.repository';
 
 @Global()
 @Module({
@@ -57,6 +58,7 @@ import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
     ItemUserRepository,
     AgenciesService,
     AgenciesRepository,
+    ToolsRepository,
     ItemUserService,
     MessagesService,
     IntegrationManager,

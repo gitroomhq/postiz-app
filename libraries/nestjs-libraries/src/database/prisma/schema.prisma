@@ -33,6 +33,8 @@ model Organization {
   credits           Credits[]
   plugs             Plugs[]
   customers         Customer[]
+  lora              Lora[]
+  tools             Tools[]
 }
 
 model User {
@@ -76,6 +78,40 @@ model User {
   @@index([account])
   @@index([lastOnline])
   @@index([pictureId])
+}
+
+model Tools {
+  id             String   @id @default(uuid())
+  name           String
+  identifier     String
+  settings       String
+  additionalData String?
+  orgId          String
+  organization   Organization @relation(fields: [orgId], references: [id])
+  status         LoRaStatus @default(STARTED)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  disabledAt     DateTime?
+
+  @@index([name])
+  @@index([identifier])
+  @@index([orgId])
+}
+
+model Lora {
+  id            String   @id @default(uuid())
+  name          String
+  destination   String
+  destinationId String
+  images        String[]
+  orgId         String
+  status        LoRaStatus @default(STARTED)
+  organization  Organization @relation(fields: [orgId], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([name])
+  @@index([orgId])
 }
 
 model UsedCodes {
@@ -548,4 +584,9 @@ enum APPROVED_SUBMIT_FOR_ORDER {
   NO
   WAITING_CONFIRMATION
   YES
+}
+
+enum LoRaStatus {
+  STARTED
+  COMPLETED
 }

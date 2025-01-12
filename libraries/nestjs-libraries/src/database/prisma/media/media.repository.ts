@@ -3,7 +3,21 @@ import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class MediaRepository {
-  constructor(private _media: PrismaRepository<'media'>) {}
+  constructor(
+    private _media: PrismaRepository<'media'>,
+    private _lora: PrismaRepository<'lora'>
+  ) {}
+
+  saveLora(id: string, name: string, destination: string, loraId: string) {
+    return this._lora.model.lora.create({
+      data: {
+        orgId: id,
+        name,
+        destination,
+        destinationId: loraId,
+      },
+    });
+  }
 
   saveFile(org: string, fileName: string, filePath: string) {
     return this._media.model.media.create({
@@ -35,7 +49,7 @@ export class MediaRepository {
       },
       data: {
         deletedAt: new Date(),
-      }
+      },
     });
   }
 

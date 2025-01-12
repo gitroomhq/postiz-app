@@ -26,16 +26,21 @@ export class OpenaiService {
     return isUrl ? generate.url : generate.b64_json;
   }
 
-  async generatePromptForPicture(prompt: string) {
+  async generatePromptForPicture(prompt: string, isTool: boolean) {
     return (
       (
         await openai.beta.chat.completions.parse({
           model: 'gpt-4o-2024-08-06',
           messages: [
-            {
-              role: 'system',
-              content: `You are an assistant that take a description and style and generate a prompt that will be used later to generate images, make it a very long and descriptive explanation, and write a lot of things for the renderer like, if it${"'"}s realistic describe the camera`,
-            },
+            isTool
+              ? {
+                  role: 'system',
+                  content: `You are an assistant that take a description and style and generate a dalle prompt that will be used later to generate self-portrait images, make it a very long and descriptive explanation, and write a lot of things for the renderer like, if it${"'"}s realistic describe the camera`,
+                }
+              : {
+                  role: 'system',
+                  content: `You are an assistant that take a description and style and generate a dalle prompt that will be used later to generate images, make it a very long and descriptive explanation, and write a lot of things for the renderer like, if it${"'"}s realistic describe the camera`,
+                },
             {
               role: 'user',
               content: `prompt: ${prompt}`,
