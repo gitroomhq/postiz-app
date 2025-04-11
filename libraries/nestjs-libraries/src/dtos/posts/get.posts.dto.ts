@@ -35,5 +35,5 @@ export class GetPostsDto {
 
   @IsOptional()
   @IsString()
-  customer: string;
+  customer?: string;
 }

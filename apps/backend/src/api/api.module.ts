@@ -31,6 +31,8 @@ import { Nowpayments } from '@gitroom/nestjs-libraries/crypto/nowpayments';
 import { WebhookController } from '@gitroom/backend/api/routes/webhooks.controller';
 import { SignatureController } from '@gitroom/backend/api/routes/signature.controller';
 import { AutopostController } from '@gitroom/backend/api/routes/autopost.controller';
+import { MCPService } from '@gitroom/nestjs-libraries/mcp/mcp.service';
+import { MCPController } from '@gitroom/backend/api/routes/mcp.controller';
 
 const authenticatedController = [
   UsersController,
@@ -56,6 +58,7 @@ const authenticatedController = [
     StripeController,
     AuthController,
     PublicController,
+    MCPController,
     ...authenticatedController,
   ],
   providers: [
@@ -71,6 +74,7 @@ const authenticatedController = [
     TrackService,
     ShortLinkService,
     Nowpayments,
+    MCPService,
   ],
   get exports() {
     return [...this.imports, ...this.providers];
