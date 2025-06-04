@@ -1,6 +1,6 @@
 import { FC } from 'react';
 import { withProvider } from '@gitroom/frontend/components/launches/providers/high.order.provider';
-import { YoutubeSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/youtube.settings.dto';
+import { YoutubeSettingsDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/youtube.settings.dto';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { Input } from '@gitroom/react/form/input';
 import { MediumTags } from '@gitroom/frontend/components/launches/providers/medium/medium.tags';
@@ -54,7 +54,7 @@ const YoutubeSettings: FC = () => {
 export default withProvider(
   YoutubeSettings,
   undefined,
-  YoutubeSettingsDto,
+  YoutubeSettingsDtoSchema,
   async (items) => {
     const [firstItems] = items;
     if (items.length !== 1) {

@@ -1,33 +1,10 @@
-import {
-  IsDefined,
-  IsOptional,
-  IsString,
-  IsUrl,
-  MinLength,
-} from 'class-validator';
+import { z } from 'zod';
 
-export class PinterestSettingsDto {
-  @IsString()
-  @IsOptional()
-  title: string;
+export const PinterestSettingsDtoSchema = z.object({
+  title: z.string().optional(),
+  link: z.string().url().optional(),
+  dominant_color: z.string().optional(),
+  board: z.string().min(1, { message: 'Board is required' }),
+});
 
-  @IsString()
-  @IsOptional()
-  @IsUrl()
-  link: string;
-
-  @IsString()
-  @IsOptional()
-  dominant_color: string;
-
-  @IsDefined({
-    message: 'Board is required',
-  })
-  @IsString({
-    message: 'Board is required',
-  })
-  @MinLength(1, {
-    message: 'Board is required',
-  })
-  board: string;
-}
+export type PinterestSettingsDto = z.infer<typeof PinterestSettingsDtoSchema>;

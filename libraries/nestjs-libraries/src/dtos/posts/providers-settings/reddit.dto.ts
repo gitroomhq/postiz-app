@@ -1,80 +1,63 @@
-import {
-  ArrayMinSize,
-  IsBoolean,
-  IsDefined,
-  IsString,
-  IsUrl,
-  Matches,
-  MinLength,
-  ValidateIf,
-  ValidateNested,
-} from 'class-validator';
-import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
-import { Type } from 'class-transformer';
+import { z } from 'zod';
 
-export class RedditFlairDto {
-  @IsString()
-  @IsDefined()
-  id: string;
+// Define MediaDto schema since it's referenced
+const MediaDtoSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+});
 
-  @IsString()
-  @IsDefined()
-  name: string;
-}
+export const RedditFlairDtoSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+});
 
-export class RedditSettingsDtoInner {
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  subreddit: string;
+export const RedditSettingsDtoInnerSchema = z.object({
+  subreddit: z.string().min(2),
+  title: z.string().min(2),
+  type: z.string().min(2),
+  url: z.string().refine(
+    (val) => {
+      if (!val) return true;
+      if (val.indexOf('(post:') !== -1) return true;
+      const urlRegex = /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/;
+      return urlRegex.test(val);
+    },
+    { message: 'Invalid URL' }
+  ),
+  is_flair_required: z.boolean(),
+  flair: RedditFlairDtoSchema.optional(),
+  media: z.array(MediaDtoSchema).min(1).optional(),
+}).refine((data) => {
+  // Validate URL is required when type is 'link' and doesn't contain '(post:'
+  if (data.type === 'link' && (!data.url || data.url.indexOf('(post:') === -1)) {
+    return data.url && data.url.length > 0;
+  }
+  return true;
+}, { message: 'URL is required for link type posts' })
+.refine((data) => {
+  // Validate flair is required when is_flair_required is true
+  if (data.is_flair_required) {
+    return data.flair !== undefined;
+  }
+  return true;
+}, { message: 'Flair is required when is_flair_required is true' })
+.refine((data) => {
+  // Validate media is required when type is 'media'
+  if (data.type === 'media') {
+    return data.media !== undefined && data.media.length > 0;
+  }
+  return true;
+}, { message: 'Media is required for media type posts' });
 
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  title: string;
+export const RedditSettingsValueDtoSchema = z.object({
+  value: RedditSettingsDtoInnerSchema,
+});
 
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  type: string;
+export const RedditSettingsDtoSchema = z.object({
+  subreddit: z.array(RedditSettingsValueDtoSchema).min(1),
+});
 
-  @IsUrl()
-  @IsDefined()
-  @ValidateIf((o) => o.type === 'link' && o?.url?.indexOf('(post:') === -1)
-  @Matches(
-    /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/,
-    {
-      message: 'Invalid URL',
-    }
-  )
-  url: string;
-
-  @IsBoolean()
-  @IsDefined()
-  is_flair_required: boolean;
-
-  @ValidateIf((e) => e.is_flair_required)
-  @IsDefined()
-  @ValidateNested()
-  flair: RedditFlairDto;
-
-  @ValidateIf((e) => e.type === 'media')
-  @ValidateNested({ each: true })
-  @Type(() => MediaDto)
-  @ArrayMinSize(1)
-  media: MediaDto[];
-}
-
-export class RedditSettingsValueDto {
-  @Type(() => RedditSettingsDtoInner)
-  @IsDefined()
-  @ValidateNested()
-  value: RedditSettingsDtoInner;
-}
-
-export class RedditSettingsDto {
-  @Type(() => RedditSettingsValueDto)
-  @ValidateNested({ each: true })
-  @ArrayMinSize(1)
-  subreddit: RedditSettingsValueDto[];
-}
+export type RedditFlairDto = z.infer<typeof RedditFlairDtoSchema>;
+export type RedditSettingsDtoInner = z.infer<typeof RedditSettingsDtoInnerSchema>;
+export type RedditSettingsValueDto = z.infer<typeof RedditSettingsValueDtoSchema>;
+export type RedditSettingsDto = z.infer<typeof RedditSettingsDtoSchema>;

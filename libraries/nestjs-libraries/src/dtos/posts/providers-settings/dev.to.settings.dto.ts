@@ -1,46 +1,32 @@
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsDefined,
-  IsOptional,
-  IsString,
-  Matches,
-  MinLength,
-  ValidateIf,
-  ValidateNested,
-} from 'class-validator';
-import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
-import { Type } from 'class-transformer';
-import { DevToTagsSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dev.to.tags.settings.dto';
+import { z } from 'zod';
 
-export class DevToSettingsDto {
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  title: string;
+// Define MediaDto schema since it's referenced
+const MediaDtoSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+});
 
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => MediaDto)
-  main_image?: MediaDto;
+// Import the DevToTagsSettingsDto schema
+export const DevToTagsSettingsDtoSchema = z.object({
+  value: z.number(),
+  label: z.string(),
+});
 
-  @IsOptional()
-  @IsString()
-  @ValidateIf((o) => o.canonical && o.canonical.indexOf('(post:') === -1)
-  @Matches(
-    /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/,
-    {
-      message: 'Invalid URL',
-    }
-  )
-  canonical?: string;
+export const DevToSettingsDtoSchema = z.object({
+  title: z.string().min(2),
+  main_image: MediaDtoSchema.optional(),
+  canonical: z.string().refine(
+    (val) => {
+      if (!val) return true;
+      if (val.indexOf('(post:') !== -1) return true;
+      const urlRegex = /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/;
+      return urlRegex.test(val);
+    },
+    { message: 'Invalid URL' }
+  ).optional(),
+  organization: z.string().optional(),
+  tags: z.array(DevToTagsSettingsDtoSchema).max(4).optional(),
+});
 
-  @IsString()
-  @IsOptional()
-  organization?: string;
-
-  @IsArray()
-  @ArrayMaxSize(4)
-  @IsOptional()
-  tags: DevToTagsSettingsDto[];
-}
+export type DevToTagsSettingsDto = z.infer<typeof DevToTagsSettingsDtoSchema>;
+export type DevToSettingsDto = z.infer<typeof DevToSettingsDtoSchema>;

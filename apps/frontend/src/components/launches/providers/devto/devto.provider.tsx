@@ -1,6 +1,6 @@
 import { FC } from 'react';
 import { withProvider } from '@gitroom/frontend/components/launches/providers/high.order.provider';
-import { DevToSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dev.to.settings.dto';
+import { DevToSettingsDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dev.to.settings.dto';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { Input } from '@gitroom/react/form/input';
 import { MediaComponent } from '@gitroom/frontend/components/media/media.component';
@@ -90,4 +90,4 @@ const DevtoSettings: FC = () => {
     </>
   );
 };
-export default withProvider(DevtoSettings, DevtoPreview, DevToSettingsDto);
+export default withProvider(DevtoSettings, DevtoPreview, DevToSettingsDtoSchema);

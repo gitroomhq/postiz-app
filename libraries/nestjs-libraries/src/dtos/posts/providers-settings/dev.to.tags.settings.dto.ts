@@ -1,9 +1,8 @@
-import { IsNumber, IsString } from 'class-validator';
+import { z } from 'zod';
 
-export class DevToTagsSettingsDto {
-  @IsNumber()
-  value: number;
+export const DevToTagsSettingsDtoSchema = z.object({
+  value: z.number(),
+  label: z.string(),
+});
 
-  @IsString()
-  label: string;
-}
+export type DevToTagsSettingsDto = z.infer<typeof DevToTagsSettingsDtoSchema>;

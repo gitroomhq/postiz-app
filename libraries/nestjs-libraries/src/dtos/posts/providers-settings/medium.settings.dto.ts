@@ -1,51 +1,25 @@
-import {
-  ArrayMaxSize,
-  IsArray,
-  IsDefined,
-  IsOptional,
-  IsString,
-  Matches,
-  MinLength,
-  ValidateIf,
-  ValidateNested,
-} from 'class-validator';
+import { z } from 'zod';
 
-export class MediumTagsSettings {
-  @IsString()
-  value: string;
+export const MediumTagsSettingsSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+});
 
-  @IsString()
-  label: string;
-}
+export const MediumSettingsDtoSchema = z.object({
+  title: z.string().min(2),
+  subtitle: z.string().min(2),
+  canonical: z.string().refine(
+    (val) => {
+      if (!val) return true;
+      if (val.indexOf('(post:') !== -1) return true;
+      const urlRegex = /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/;
+      return urlRegex.test(val);
+    },
+    { message: 'Invalid URL' }
+  ).optional(),
+  publication: z.string().optional(),
+  tags: z.array(MediumTagsSettingsSchema).max(4).optional(),
+});
 
-export class MediumSettingsDto {
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  title: string;
-
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  subtitle: string;
-
-  @IsOptional()
-  @IsString()
-  @ValidateIf((o) => o.canonical && o.canonical.indexOf('(post:') === -1)
-  @Matches(
-    /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/,
-    {
-      message: 'Invalid URL',
-    }
-  )
-  canonical?: string;
-
-  @IsString()
-  @IsOptional()
-  publication?: string;
-
-  @IsArray()
-  @ArrayMaxSize(4)
-  @IsOptional()
-  tags: MediumTagsSettings[];
-}
+export type MediumTagsSettings = z.infer<typeof MediumTagsSettingsSchema>;
+export type MediumSettingsDto = z.infer<typeof MediumSettingsDtoSchema>;

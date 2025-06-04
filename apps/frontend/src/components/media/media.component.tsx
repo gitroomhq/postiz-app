@@ -1,13 +1,7 @@
 'use client';
 
 import {
-  ClipboardEvent,
-  FC,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
+  ClipboardEvent, FC, forwardRef, useCallback, useEffect, useMemo, useRef, useState
 } from 'react';
 import { Button } from '@gitroom/react/form/button';
 import useSWR from 'swr';
@@ -655,7 +649,7 @@ export const MediaComponent: FC<{
   type?: 'image' | 'video';
   width?: number;
   height?: number;
-}> = (props) => {
+}> = forwardRef((props, ref) => {
   const t = useT();
 
   const { name, type, label, description, onChange, value, width, height } =
@@ -734,4 +728,4 @@ export const MediaComponent: FC<{
       </div>
     </div>
   );
-};
+});

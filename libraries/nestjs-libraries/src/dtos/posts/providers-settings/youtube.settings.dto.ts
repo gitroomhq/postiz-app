@@ -1,39 +1,22 @@
-import {
-  IsArray,
-  IsDefined,
-  IsIn,
-  IsOptional,
-  IsString,
-  MinLength,
-  ValidateNested,
-} from 'class-validator';
-import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
-import { Type } from 'class-transformer';
+import { z } from 'zod';
 
-export class YoutubeTagsSettings {
-  @IsString()
-  value: string;
+// Define MediaDto schema since it's referenced
+const MediaDtoSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+});
 
-  @IsString()
-  label: string;
-}
+export const YoutubeTagsSettingsSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+});
 
-export class YoutubeSettingsDto {
-  @IsString()
-  @MinLength(2)
-  @IsDefined()
-  title: string;
+export const YoutubeSettingsDtoSchema = z.object({
+  title: z.string().min(2),
+  type: z.enum(['public', 'private', 'unlisted']),
+  thumbnail: MediaDtoSchema.optional(),
+  tags: z.array(YoutubeTagsSettingsSchema).optional(),
+});
 
-  @IsIn(['public', 'private', 'unlisted'])
-  @IsDefined()
-  type: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => MediaDto)
-  thumbnail?: MediaDto;
-
-  @IsArray()
-  @IsOptional()
-  tags: YoutubeTagsSettings[];
-}
+export type YoutubeTagsSettings = z.infer<typeof YoutubeTagsSettingsSchema>;
+export type YoutubeSettingsDto = z.infer<typeof YoutubeSettingsDtoSchema>;

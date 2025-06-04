@@ -1,57 +1,32 @@
-import {
-  ArrayMinSize,
-  IsArray,
-  IsDefined,
-  IsOptional,
-  IsString,
-  Matches,
-  MinLength,
-  ValidateIf,
-  ValidateNested,
-} from 'class-validator';
-import { Type } from 'class-transformer';
-import { MediaDto } from '@gitroom/nestjs-libraries/dtos/media/media.dto';
+import { z } from 'zod';
 
-export class HashnodeTagsSettings {
-  @IsString()
-  value: string;
+// Define MediaDto schema since it's referenced
+const MediaDtoSchema = z.object({
+  id: z.string(),
+  path: z.string(),
+});
 
-  @IsString()
-  label: string;
-}
+export const HashnodeTagsSettingsSchema = z.object({
+  value: z.string(),
+  label: z.string(),
+});
 
-export class HashnodeSettingsDto {
-  @IsString()
-  @MinLength(6)
-  @IsDefined()
-  title: string;
+export const HashnodeSettingsDtoSchema = z.object({
+  title: z.string().min(6),
+  subtitle: z.string().min(2).optional(),
+  main_image: MediaDtoSchema.optional(),
+  canonical: z.string().refine(
+    (val) => {
+      if (!val) return true;
+      if (val.indexOf('(post:') !== -1) return true;
+      const urlRegex = /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/;
+      return urlRegex.test(val);
+    },
+    { message: 'Invalid URL' }
+  ).optional(),
+  publication: z.string().optional(),
+  tags: z.array(HashnodeTagsSettingsSchema).min(1),
+});
 
-  @IsString()
-  @MinLength(2)
-  @IsOptional()
-  subtitle: string;
-
-  @IsOptional()
-  @ValidateNested()
-  @Type(() => MediaDto)
-  main_image?: MediaDto;
-
-  @IsOptional()
-  @IsString()
-  @ValidateIf((o) => o.canonical && o.canonical.indexOf('(post:') === -1)
-  @Matches(
-    /^(|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|www\.[a-zA-Z0-9][a-zA-Z0-9-]+[a-zA-Z0-9]\.[^\s]{2,}|https?:\/\/(?:www\.|(?!www))[a-zA-Z0-9]+\.[^\s]{2,}|www\.[a-zA-Z0-9]+\.[^\s]{2,})$/,
-    {
-      message: 'Invalid URL',
-    }
-  )
-  canonical?: string;
-
-  @IsString()
-  @IsDefined()
-  publication?: string;
-
-  @IsArray()
-  @ArrayMinSize(1)
-  tags: HashnodeTagsSettings[];
-}
+export type HashnodeTagsSettings = z.infer<typeof HashnodeTagsSettingsSchema>;
+export type HashnodeSettingsDto = z.infer<typeof HashnodeSettingsDtoSchema>;

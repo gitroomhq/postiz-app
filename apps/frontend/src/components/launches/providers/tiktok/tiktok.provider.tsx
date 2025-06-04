@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react';
 import { withProvider } from '@gitroom/frontend/components/launches/providers/high.order.provider';
-import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
+import { TikTokDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { Select } from '@gitroom/react/form/select';
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
@@ -344,7 +344,7 @@ const TikTokSettings: FC<{
 export default withProvider(
   TikTokSettings,
   undefined,
-  TikTokDto,
+  TikTokDtoSchema,
   async (items) => {
     const [firstItems] = items;
     if (items.length !== 1) {

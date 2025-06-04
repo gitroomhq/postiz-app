@@ -3,7 +3,7 @@ import { withProvider } from '@gitroom/frontend/components/launches/providers/hi
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { Input } from '@gitroom/react/form/input';
 import { DribbbleTeams } from '@gitroom/frontend/components/launches/providers/dribbble/dribbble.teams';
-import { DribbbleDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dribbble.dto';
+import { DribbleDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/dribbble.dto';
 const DribbbleSettings: FC = () => {
   const { register, control } = useSettings();
   return (
@@ -16,7 +16,7 @@ const DribbbleSettings: FC = () => {
 export default withProvider(
   DribbbleSettings,
   undefined,
-  DribbbleDto,
+  DribbleDtoSchema,
   async ([firstItem, ...otherItems]) => {
     const isMp4 = firstItem?.find((item) => item.path.indexOf('mp4') > -1);
     if (firstItem.length !== 1) {

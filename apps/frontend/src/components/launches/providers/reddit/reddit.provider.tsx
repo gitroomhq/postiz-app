@@ -7,7 +7,7 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import { useFieldArray, useWatch } from 'react-hook-form';
 import { Button } from '@gitroom/react/form/button';
 import {
-  RedditSettingsDto,
+  RedditSettingsDtoSchema,
   RedditSettingsValueDto,
 } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/reddit.dto';
 import clsx from 'clsx';
@@ -213,7 +213,7 @@ const RedditSettings: FC = () => {
 export default withProvider(
   RedditSettings,
   RedditPreview,
-  RedditSettingsDto,
+  RedditSettingsDtoSchema,
   undefined,
   10000
 );

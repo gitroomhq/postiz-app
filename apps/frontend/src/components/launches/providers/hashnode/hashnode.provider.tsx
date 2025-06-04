@@ -4,7 +4,7 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import { Input } from '@gitroom/react/form/input';
 import { HashnodePublications } from '@gitroom/frontend/components/launches/providers/hashnode/hashnode.publications';
 import { HashnodeTags } from '@gitroom/frontend/components/launches/providers/hashnode/hashnode.tags';
-import { HashnodeSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/hashnode.settings.dto';
+import { HashnodeSettingsDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/hashnode.settings.dto';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import clsx from 'clsx';
@@ -91,5 +91,5 @@ const HashnodeSettings: FC = () => {
 export default withProvider(
   HashnodeSettings,
   HashnodePreview,
-  HashnodeSettingsDto
+  HashnodeSettingsDtoSchema
 );

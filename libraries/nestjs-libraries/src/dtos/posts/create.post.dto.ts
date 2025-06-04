@@ -25,7 +25,7 @@ import { DribbbleDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-sett
 import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
 import { DiscordDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/discord.dto';
 import { SlackDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/slack.dto';
-import { LemmySettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/lemmy.dto';
+import { LemmySettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/lemmy.dto';
 
 export class EmptySettings {}
 export class Integration {
@@ -68,26 +68,6 @@ export class Post {
   @IsString()
   group: string;
 
-  @ValidateNested()
-  @Type(() => EmptySettings, {
-    keepDiscriminatorProperty: false,
-    discriminator: {
-      property: '__type',
-      subTypes: [
-        { value: DevToSettingsDto, name: 'devto' },
-        { value: MediumSettingsDto, name: 'medium' },
-        { value: HashnodeSettingsDto, name: 'hashnode' },
-        { value: RedditSettingsDto, name: 'reddit' },
-        { value: LemmySettingsDto, name: 'lemmy' },
-        { value: YoutubeSettingsDto, name: 'youtube' },
-        { value: PinterestSettingsDto, name: 'pinterest' },
-        { value: DribbbleDto, name: 'dribbble' },
-        { value: TikTokDto, name: 'tiktok' },
-        { value: DiscordDto, name: 'discord' },
-        { value: SlackDto, name: 'slack' },
-      ],
-    },
-  })
   settings: AllProvidersSettings;
 }
 

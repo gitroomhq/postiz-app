@@ -1,21 +1,8 @@
-import {
-  IsDefined,
-  IsOptional,
-  IsString,
-  IsUrl,
-  MinLength,
-} from 'class-validator';
+import { z } from 'zod';
 
-export class DribbbleDto {
-  @IsString()
-  @IsDefined()
-  @MinLength(1, {
-    message: 'Title is required',
-  })
-  title: string;
+export const DribbleDtoSchema = z.object({
+  title: z.string().min(1, { message: 'Title is required' }),
+  team: z.string().url().optional(),
+});
 
-  @IsString()
-  @IsOptional()
-  @IsUrl()
-  team: string;
-}
+export type DribbbleDto = z.infer<typeof DribbleDtoSchema>;

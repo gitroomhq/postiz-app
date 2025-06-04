@@ -2,7 +2,7 @@ import { FC } from 'react';
 import { withProvider } from '@gitroom/frontend/components/launches/providers/high.order.provider';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { PinterestBoard } from '@gitroom/frontend/components/launches/providers/pinterest/pinterest.board';
-import { PinterestSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
+import { PinterestSettingsDto, PinterestSettingsDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/pinterest.dto';
 import { Input } from '@gitroom/react/form/input';
 import { ColorPicker } from '@gitroom/react/form/color.picker';
 const PinterestSettings: FC = () => {
@@ -23,7 +23,7 @@ const PinterestSettings: FC = () => {
 export default withProvider(
   PinterestSettings,
   undefined,
-  PinterestSettingsDto,
+  PinterestSettingsDtoSchema,
   async ([firstItem, ...otherItems]) => {
     const isMp4 = firstItem?.find((item) => item.path.indexOf('mp4') > -1);
     const isPicture = firstItem?.find(

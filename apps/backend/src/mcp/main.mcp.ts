@@ -68,44 +68,44 @@ export class MainMcp {
       posts: { text: string }[];
     }
   ) {
-    const create = await this._postsService.createPost(organization, {
-      date: obj.date,
-      type: obj.type,
-      tags: [],
-      posts: [
-        {
-          group: makeId(10),
-          value: await Promise.all(
-            obj.posts.map(async (post) => ({
-              content: post.text,
-              id: makeId(10),
-              image: !obj.generatePictures
-                ? []
-                : [
-                    {
-                      id: makeId(10),
-                      path: await this._openAiService.generateImage(
-                        post.text,
-                        true
-                      ),
-                    },
-                  ],
-            }))
-          ),
-          // @ts-ignore
-          settings: {},
-          integration: {
-            id: obj.providerId,
-          },
-        },
-      ],
-    });
+    // const create = await this._postsService.createPost(organization, {
+    //   date: obj.date,
+    //   type: obj.type,
+    //   tags: [],
+    //   posts: [
+    //     {
+    //       group: makeId(10),
+    //       value: await Promise.all(
+    //         obj.posts.map(async (post) => ({
+    //           content: post.text,
+    //           id: makeId(10),
+    //           image: !obj.generatePictures
+    //             ? []
+    //             : [
+    //                 {
+    //                   id: makeId(10),
+    //                   path: await this._openAiService.generateImage(
+    //                     post.text,
+    //                     true
+    //                   ),
+    //                 },
+    //               ],
+    //         }))
+    //       ),
+    //       // @ts-ignore
+    //       settings: {},
+    //       integration: {
+    //         id: obj.providerId,
+    //       },
+    //     },
+    //   ],
+    // });
 
     return [
-      {
-        type: 'text',
-        text: `Post created successfully, check it here: ${process.env.FRONTEND_URL}/p/${create[0].postId}`,
-      },
-    ];
+      // {
+      //   type: 'text',
+      //   text: `Post created successfully, check it here: ${process.env.FRONTEND_URL}/p/${create[0].postId}`,
+      // },
+    ] as any[];
   }
 }

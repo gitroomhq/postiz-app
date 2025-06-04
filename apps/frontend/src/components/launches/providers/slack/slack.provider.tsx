@@ -2,7 +2,7 @@ import { withProvider } from '@gitroom/frontend/components/launches/providers/hi
 import { FC } from 'react';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { SlackChannelSelect } from '@gitroom/frontend/components/launches/providers/slack/slack.channel.select';
-import { SlackDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/slack.dto';
+import { SlackDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/slack.dto';
 const SlackComponent: FC = () => {
   const form = useSettings();
   return (
@@ -14,7 +14,7 @@ const SlackComponent: FC = () => {
 export default withProvider(
   SlackComponent,
   undefined,
-  SlackDto,
+  SlackDtoSchema,
   undefined,
   280
 );

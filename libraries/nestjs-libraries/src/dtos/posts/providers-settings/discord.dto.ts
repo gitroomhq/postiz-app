@@ -1,8 +1,7 @@
-import { IsDefined, IsString, MinLength } from 'class-validator';
+import { z } from 'zod';
 
-export class DiscordDto {
-  @MinLength(1)
-  @IsDefined()
-  @IsString()
-  channel: string;
-}
+export const DiscordDtoSchema = z.object({
+  channel: z.string().min(1),
+});
+
+export type DiscordDto = z.infer<typeof DiscordDtoSchema>;

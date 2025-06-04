@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useForm, useFormContext } from 'react-hook-form';
-import { classValidatorResolver } from '@hookform/resolvers/class-validator';
+import { zodResolver } from '@hookform/resolvers/zod';
+
 const finalInformation = {} as {
   [key: string]: {
     posts: Array<{
@@ -43,14 +44,16 @@ export const useValues = (
   maximumCharacters?: number
 ) => {
   const resolver = useMemo(() => {
-    return dto ? classValidatorResolver(dto) : undefined;
+    return dto ? zodResolver(dto) : undefined;
   }, [integration]);
+
   const form = useForm({
-    ...(resolver ? resolver : {}),
+    resolver: zodResolver(dto),
     values: initialValues,
     mode: 'onChange',
     criteriaMode: 'all',
   });
+
   const getValues = useMemo(() => {
     return () => ({
       ...form.getValues(),

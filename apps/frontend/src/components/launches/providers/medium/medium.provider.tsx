@@ -4,7 +4,7 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import { Input } from '@gitroom/react/form/input';
 import { MediumPublications } from '@gitroom/frontend/components/launches/providers/medium/medium.publications';
 import { MediumTags } from '@gitroom/frontend/components/launches/providers/medium/medium.tags';
-import { MediumSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/medium.settings.dto';
+import { MediumSettingsDtoSchema } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/medium.settings.dto';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import clsx from 'clsx';
 import MDEditor from '@uiw/react-md-editor';
@@ -86,4 +86,4 @@ const MediumSettings: FC = () => {
     </>
   );
 };
-export default withProvider(MediumSettings, MediumPreview, MediumSettingsDto);
+export default withProvider(MediumSettings, MediumPreview, MediumSettingsDtoSchema);

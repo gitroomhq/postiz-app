@@ -1,4 +1,4 @@
-import { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import { FC, forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { ReactTags } from 'react-tag-autocomplete';
 import interClass from '@gitroom/react/helpers/inter.font';
@@ -13,7 +13,7 @@ export const MediumTags: FC<{
       name: string;
     };
   }) => void;
-}> = (props) => {
+}> = forwardRef((props) => {
   const { onChange, name, label } = props;
   const { getValues } = useSettings();
   const [tagValue, setTagValue] = useState<any[]>([]);
@@ -77,4 +77,4 @@ export const MediumTags: FC<{
       />
     </div>
   );
-};
+});
