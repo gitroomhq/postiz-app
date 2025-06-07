@@ -22,6 +22,7 @@ import WarpcastProvider from '@gitroom/frontend/components/launches/providers/wa
 import TelegramProvider from '@gitroom/frontend/components/launches/providers/telegram/telegram.provider';
 import NostrProvider from '@gitroom/frontend/components/launches/providers/nostr/nostr.provider';
 import VkProvider from '@gitroom/frontend/components/launches/providers/vk/vk.provider';
+import SnapchatProvider from '@gitroom/frontend/components/launches/providers/snapchat/snapchat.provider';
 export const Providers = [
   {
     identifier: 'devto',
@@ -118,6 +119,10 @@ export const Providers = [
   {
     identifier: 'vk',
     component: VkProvider,
+  },
+  {
+    identifier: 'snapchat',
+    component: SnapchatProvider,
   },
 ];
 export const ShowAllProviders: FC<{
