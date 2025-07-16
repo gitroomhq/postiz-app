@@ -29,6 +29,7 @@ import { GeneralPreviewComponent } from '@gitroom/frontend/components/launches/g
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import SnapchatProvider from '@gitroom/frontend/components/new-launch/providers/snapchat/snapchat.provider';
 
 export const Providers = [
   {
@@ -127,6 +128,10 @@ export const Providers = [
     identifier: 'vk',
     component: VkProvider,
   },
+  {
+    identifier: 'snapchat',
+    component: SnapchatProvider,
+  },
 ];
 export const ShowAllProviders = forwardRef((props, ref) => {
   const { date, current, global, selectedIntegrations, allIntegrations } =
@@ -154,8 +159,10 @@ export const ShowAllProviders = forwardRef((props, ref) => {
       );
     },
     triggerAll: () => {
-      return selectedIntegrations.map(async (p) => await p.ref?.current.trigger());
-    }
+      return selectedIntegrations.map(
+        async (p) => await p.ref?.current.trigger()
+      );
+    },
   }));
 
   return (
@@ -176,15 +183,18 @@ export const ShowAllProviders = forwardRef((props, ref) => {
         >
           <div className="flex gap-[4px] mb-[20px]">
             <div className="flex-1 flex">
-              <Button
-                className="rounded-[4px] flex-1 overflow-hidden whitespace-nowrap"
-              >
+              <Button className="rounded-[4px] flex-1 overflow-hidden whitespace-nowrap">
                 {t('preview', 'Preview')}
               </Button>
             </div>
           </div>
           {global?.[0]?.content?.length === 0 ? (
-            <div>{t('start_writing_your_post', 'Start writing your post for a preview')}</div>
+            <div>
+              {t(
+                'start_writing_your_post',
+                'Start writing your post for a preview'
+              )}
+            </div>
           ) : (
             <GeneralPreviewComponent maximumCharacters={100000000} />
           )}

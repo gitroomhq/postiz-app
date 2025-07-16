@@ -7,12 +7,17 @@ import {
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import dayjs from 'dayjs';
 import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import { createHash, randomBytes } from 'crypto';
 
 export class SnapchatProvider extends SocialAbstract implements SocialProvider {
   identifier = 'snapchat';
   name = 'Snapchat';
   isBetweenSteps = false;
-  scopes = ['snapchat-profile-api'];
+  scopes = [
+    // 'snapchat-profile-api'
+    'https://auth.snapchat.com/oauth2/api/user.display_name',
+    'https://auth.snapchat.com/oauth2/api/user.bitmoji.avatar',
+  ];
 
   async refreshToken(refresh: string): Promise<AuthTokenDetails> {
     const formData = new FormData();
@@ -64,10 +69,16 @@ export class SnapchatProvider extends SocialAbstract implements SocialProvider {
   }
 
   async generateAuthUrl() {
-    const state = makeId(6);
+    const state = randomBytes(32)
+      .toString('base64')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+      .replace(/=/g, '');
 
-    return {
-      url: `https://accounts.snapchat.com/login/oauth2/authorize?response_type=code&client_id=${
+    const codeVerifier = makeId(10);
+
+    console.log({
+      url: `https://accounts.snapchat.com/accounts/oauth2/auth?response_type=code&client_id=${
         process.env.SNAPCHAT_CLIENT_ID
       }&redirect_uri=${encodeURIComponent(
         `${
@@ -75,8 +86,21 @@ export class SnapchatProvider extends SocialAbstract implements SocialProvider {
             ? 'https://redirectmeto.com/'
             : ''
         }${process?.env?.FRONTEND_URL}/integrations/social/snapchat`
-      )}&scope=snapchat-profile-api&state=${state}`,
-      codeVerifier: makeId(10),
+      )}&scope=${encodeURIComponent(this.scopes.join(' '))}&state=${state}`,
+      codeVerifier,
+      state,
+    });
+    return {
+      url: `https://accounts.snapchat.com/accounts/oauth2/auth?response_type=code&client_id=${
+        process.env.SNAPCHAT_CLIENT_ID
+      }&redirect_uri=${encodeURIComponent(
+        `${
+          process?.env?.FRONTEND_URL?.indexOf('https') === -1
+            ? 'https://redirectmeto.com/'
+            : ''
+        }${process?.env?.FRONTEND_URL}/integrations/social/snapchat`
+      )}&scope=${encodeURIComponent(this.scopes.join(' '))}&state=${state}`,
+      codeVerifier,
       state,
     };
   }
@@ -106,7 +130,7 @@ export class SnapchatProvider extends SocialAbstract implements SocialProvider {
       prms.append(key, value);
     }
 
-    const { access_token, refresh_token, expires_in, scope } = await (
+    const { access_token, refresh_token, expires_in, scope, ...all } = await (
       await this.fetch(
         `https://accounts.snapchat.com/login/oauth2/access_token?${prms.toString()}`,
         {
@@ -115,50 +139,42 @@ export class SnapchatProvider extends SocialAbstract implements SocialProvider {
       )
     ).json();
 
-    console.log(access_token, refresh_token, expires_in, scope);
+    console.log(access_token, refresh_token, expires_in, scope, all);
 
-    const data = await (
-      await fetch(
-        'https://businessapi.snapchat.com/v1/public_profiles/my_profile',
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${access_token}`,
-          },
-        }
-      )
-    ).text();
-
-    console.log(data);
     const {
-      public_profiles: {
-        public_profile: {
-          id,
-          display_name,
-          logo_urls: { original_logo_url },
-          snap_user_name,
-        },
-      },
+      data: { me },
     } = await (
-      await this.fetch(
-        'https://businessapi.snapchat.com/public/v1/public_profiles/my_profile',
-        {
-          method: 'GET',
-          headers: {
-            Authorization: `Bearer ${access_token}`,
-          },
-        }
-      )
+      await fetch('https://kit.snapchat.com/v1/me', {
+        method: 'POST',
+        body: JSON.stringify({
+          query: `
+          query {
+            me {
+              displayName
+              bitmoji {
+                avatar
+              }
+              externalId
+            }
+          }
+        `,
+        }),
+        headers: {
+          Authorization: `Bearer ${access_token}`,
+        },
+      })
     ).json();
 
+    console.log(me);
+
     return {
-      id: id,
-      name: display_name,
+      id: '',
+      name: '',
       accessToken: access_token,
       refreshToken: refresh_token,
       expiresIn: dayjs().add(expires_in, 'seconds').unix() - dayjs().unix(),
-      picture: original_logo_url,
-      username: snap_user_name,
+      picture: '',
+      username: '',
     };
   }
 
