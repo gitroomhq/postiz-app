@@ -12,14 +12,19 @@ const PicturePrompt = z.object({
   prompt: z.string(),
 });
 
+const VoicePrompt = z.object({
+  voice: z.string(),
+});
+
 @Injectable()
 export class OpenaiService {
-  async generateImage(prompt: string, isUrl: boolean) {
+  async generateImage(prompt: string, isUrl: boolean, isVertical = false) {
     const generate = (
       await openai.images.generate({
         prompt,
         response_format: isUrl ? 'url' : 'b64_json',
         model: 'dall-e-3',
+        ...(isVertical ? { size: '1024x1792' } : {}),
       })
     ).data[0];
 
@@ -44,6 +49,27 @@ export class OpenaiService {
           response_format: zodResponseFormat(PicturePrompt, 'picturePrompt'),
         })
       ).choices[0].message.parsed?.prompt || ''
+    );
+  }
+
+  async generateVoiceFromText(prompt: string) {
+    return (
+      (
+        await openai.beta.chat.completions.parse({
+          model: 'gpt-4.1',
+          messages: [
+            {
+              role: 'system',
+              content: `You are an assistant that takes a social media post and convert it to a normal human voice, to be later added to a character, when a person talk they don\'t use "-", and sometimes they add pause with "..." to make it sounds more natural, make sure you use a lot of pauses and make it sound like a real person`,
+            },
+            {
+              role: 'user',
+              content: `prompt: ${prompt}`,
+            },
+          ],
+          response_format: zodResponseFormat(VoicePrompt, 'voice'),
+        })
+      ).choices[0].message.parsed?.voice || ''
     );
   }
 
@@ -124,5 +150,111 @@ export class OpenaiService {
     const { content: articleContent } = websiteContent.choices[0].message;
 
     return this.generatePosts(articleContent!);
+  }
+
+  async separatePosts(content: string, len: number) {
+    const SeparatePostsPrompt = z.object({
+      posts: z.array(z.string()),
+    });
+
+    const SeparatePostPrompt = z.object({
+      post: z.string().max(len),
+    });
+
+    const posts =
+      (
+        await openai.beta.chat.completions.parse({
+          model: 'gpt-4.1',
+          messages: [
+            {
+              role: 'system',
+              content: `You are an assistant that take a social media post and break it to a thread, each post must be minimum ${
+                len - 10
+              } and maximum ${len} characters, keeping the exact wording and break lines, however make sure you split posts based on context`,
+            },
+            {
+              role: 'user',
+              content: content,
+            },
+          ],
+          response_format: zodResponseFormat(
+            SeparatePostsPrompt,
+            'separatePosts'
+          ),
+        })
+      ).choices[0].message.parsed?.posts || [];
+
+    return {
+      posts: await Promise.all(
+        posts.map(async (post) => {
+          if (post.length <= len) {
+            return post;
+          }
+
+          let retries = 4;
+          while (retries) {
+            try {
+              return (
+                (
+                  await openai.beta.chat.completions.parse({
+                    model: 'gpt-4.1',
+                    messages: [
+                      {
+                        role: 'system',
+                        content: `You are an assistant that take a social media post and shrink it to be maximum ${len} characters, keeping the exact wording and break lines`,
+                      },
+                      {
+                        role: 'user',
+                        content: post,
+                      },
+                    ],
+                    response_format: zodResponseFormat(
+                      SeparatePostPrompt,
+                      'separatePost'
+                    ),
+                  })
+                ).choices[0].message.parsed?.post || ''
+              );
+            } catch (e) {
+              retries--;
+            }
+          }
+
+          return post;
+        })
+      ),
+    };
+  }
+
+  async generateSlidesFromText(text: string) {
+    const message = `You are an assistant that takes a text and break it into slides, each slide should have an image prompt and voice text to be later used to generate a video and voice, image prompt should capture the essence of the slide and also have a back dark gradient on top, image prompt should not contain text in the picture, generate between 3-5 slides maximum`;
+    return (
+      (
+        await openai.beta.chat.completions.parse({
+          model: 'gpt-4.1',
+          messages: [
+            {
+              role: 'system',
+              content: message,
+            },
+            {
+              role: 'user',
+              content: text,
+            },
+          ],
+          response_format: zodResponseFormat(
+            z.object({
+              slides: z.array(
+                z.object({
+                  imagePrompt: z.string(),
+                  voiceText: z.string(),
+                })
+              ),
+            }),
+            'slides'
+          ),
+        })
+      ).choices[0].message.parsed?.slides || []
+    );
   }
 }

@@ -17,10 +17,6 @@ import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.reque
 import { Organization, User } from '@prisma/client';
 import { ApiKeyDto } from '@gitroom/nestjs-libraries/dtos/integrations/api.key.dto';
 import { IntegrationFunctionDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.function.dto';
-import {
-  AuthorizationActions,
-  Sections,
-} from '@gitroom/backend/services/auth/permissions/permissions.service';
 import { CheckPolicies } from '@gitroom/backend/services/auth/permissions/permissions.ability';
 import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/pricing';
 import { ApiTags } from '@nestjs/swagger';
@@ -37,6 +33,7 @@ import {
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { TelegramProvider } from '@gitroom/nestjs-libraries/integrations/social/telegram.provider';
+import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
 @ApiTags('Integrations')
 @Controller('/integrations')
@@ -337,51 +334,6 @@ export class IntegrationsController {
       }
       throw new Error('Function not found');
     }
-  }
-
-  @Post('/article/:integration/connect')
-  @CheckPolicies([AuthorizationActions.Create, Sections.CHANNEL])
-  async connectArticle(
-    @GetOrgFromRequest() org: Organization,
-    @Param('integration') integration: string,
-    @Body() api: ApiKeyDto
-  ) {
-    if (
-      !this._integrationManager
-        .getAllowedArticlesIntegrations()
-        .includes(integration)
-    ) {
-      throw new Error('Integration not allowed');
-    }
-
-    if (!api) {
-      throw new Error('Missing api');
-    }
-
-    const integrationProvider =
-      this._integrationManager.getArticlesIntegration(integration);
-    const { id, name, token, picture, username } =
-      await integrationProvider.authenticate(api.api);
-
-    if (!id) {
-      throw new Error('Invalid api key');
-    }
-
-    return this._integrationService.createOrUpdateIntegration(
-      undefined,
-      true,
-      org.id,
-      name,
-      picture,
-      'article',
-      String(id),
-      integration,
-      token,
-      '',
-      undefined,
-      username,
-      false
-    );
   }
 
   @Post('/social/:integration/connect')

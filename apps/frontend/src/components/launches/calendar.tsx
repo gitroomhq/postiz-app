@@ -31,7 +31,6 @@ import 'dayjs/locale/tr';
 import 'dayjs/locale/vi';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import { useModals } from '@mantine/modals';
-import { AddEditModal } from '@gitroom/frontend/components/launches/add.edit.model';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { ExistingDataContextProvider } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
@@ -53,6 +52,9 @@ import { useInterval } from '@mantine/hooks';
 import { StatisticsModal } from '@gitroom/frontend/components/launches/statistics';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import i18next from 'i18next';
+import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
+import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import { useVariables } from '@gitroom/react/helpers/variable.context';
 
 // Extend dayjs with necessary plugins
 extend(isSameOrAfter);
@@ -187,12 +189,16 @@ export const WeekView = () => {
     dayjs.locale(currentLanguage);
 
     const days = [];
-    // Starting from Monday (1) to Sunday (7)
+    const yearWeek = dayjs()
+      .year(currentYear)
+      .week(currentWeek)
+      .startOf('week');
     for (let i = 1; i <= 7; i++) {
-      days.push(dayjs().day(i).format('dddd'));
+      const yearWeekFormat = yearWeek.add(i, 'day').format('L');
+      days.push({ name: dayjs().day(i).format('dddd'), day: yearWeekFormat });
     }
     return days;
-  }, [i18next.resolvedLanguage]);
+  }, [i18next.resolvedLanguage, currentYear, currentWeek]);
 
   return (
     <div className="flex flex-col h-screen overflow-hidden text-textColor flex-1">
@@ -201,10 +207,11 @@ export const WeekView = () => {
           <div className="bg-customColor20 sticky top-0 z-10 bg-gray-900"></div>
           {localizedDays.map((day, index) => (
             <div
-              key={day}
+              key={day.name}
               className="sticky top-0 z-10 bg-customColor20 p-2 text-center"
             >
-              <div>{day}</div>
+              <div>{day.name}</div>
+              <div className={clsx("text-xs", day.day === dayjs().format('L') && 'text-yellow-300')}>{day.day}</div>
             </div>
           ))}
           {hours.map((hour) => (
@@ -336,6 +343,8 @@ export const CalendarColumn: FC<{
     changeDate,
     display,
     reloadCalendarView,
+    sets,
+    signature,
   } = useCalendar();
   const toaster = useToaster();
   const modal = useModals();
@@ -472,6 +481,7 @@ export const CalendarColumn: FC<{
     },
     []
   );
+
   const editPost = useCallback(
     (
         loadPost: Post & {
@@ -547,8 +557,38 @@ export const CalendarColumn: FC<{
       },
     [integrations]
   );
+
   const addModal = useCallback(async () => {
-    const signature = await (await fetch('/signatures/default')).json();
+    const set: any = !sets.length
+      ? undefined
+      : await new Promise((resolve) => {
+          modal.openModal({
+            title: t('select_set', 'Select a Set'),
+            closeOnClickOutside: true,
+            closeOnEscape: true,
+            withCloseButton: true,
+            onClose: () => resolve('exit'),
+            classNames: {
+              modal: 'bg-secondary text-textColor',
+            },
+            children: (
+              <SetSelectionModal
+                sets={sets}
+                onSelect={(selectedSet) => {
+                  resolve(selectedSet);
+                  modal.closeAll();
+                }}
+                onContinueWithoutSet={() => {
+                  resolve(undefined);
+                  modal.closeAll();
+                }}
+              />
+            ),
+          });
+        });
+
+    if (set === 'exit') return;
+
     modal.openModal({
       closeOnClickOutside: false,
       closeOnEscape: false,
@@ -565,7 +605,7 @@ export const CalendarColumn: FC<{
             ...p,
           }))}
           mutate={reloadCalendarView}
-          {...(signature?.id
+          {...(signature?.id && !set
             ? {
                 onlyValues: [
                   {
@@ -577,13 +617,13 @@ export const CalendarColumn: FC<{
           date={
             randomHour ? getDate.hour(Math.floor(Math.random() * 24)) : getDate
           }
+          {...(set?.content ? { set: JSON.parse(set.content) } : {})}
           reopenModal={() => ({})}
         />
       ),
       size: '80%',
-      // title: `Adding posts for ${getDate.format('DD/MM/YYYY HH:mm')}`,
     });
-  }, [integrations, getDate]);
+  }, [integrations, getDate, sets, signature]);
   const openStatistics = useCallback(
     (id: string) => () => {
       modal.openModal({
@@ -600,6 +640,34 @@ export const CalendarColumn: FC<{
     },
     []
   );
+
+  const deletePost = useCallback(
+    (post: Post) => async () => {
+      if (
+        !(await deleteDialog(
+          t(
+            'are_you_sure_you_want_to_delete_post',
+            'Are you sure you want to delete post?'
+          )
+        ))
+      ) {
+        return;
+      }
+
+      await fetch(`/posts/${post.group}`, {
+        method: 'DELETE',
+      });
+
+      toaster.show(
+        t('post_deleted_successfully', 'Post deleted successfully'),
+        'success'
+      );
+
+      reloadCalendarView();
+    },
+    [toaster, t]
+  );
+
   const addProvider = useAddProvider();
   return (
     <div className="flex flex-col w-full min-h-full" ref={drop as any}>
@@ -650,6 +718,7 @@ export const CalendarColumn: FC<{
                   duplicatePost={editPost(post, true)}
                   post={post}
                   integrations={integrations}
+                  deletePost={deletePost(post)}
                 />
               </div>
             </div>
@@ -750,6 +819,7 @@ const CalendarItem: FC<{
   isBeforeNow: boolean;
   editPost: () => void;
   duplicatePost: () => void;
+  deletePost: () => void;
   statistics: () => void;
   integrations: Integrations[];
   state: State;
@@ -771,7 +841,9 @@ const CalendarItem: FC<{
     isBeforeNow,
     state,
     display,
+    deletePost,
   } = props;
+  const { disableXAnalytics } = useVariables();
   const preview = useCallback(() => {
     window.open(`/p/` + post.id + '?share=true', '_blank');
   }, [post]);
@@ -831,14 +903,27 @@ const CalendarItem: FC<{
         >
           <Preview />
         </div>{' '}
+        {post.integration.providerIdentifier === 'x' && disableXAnalytics ? (
+          <></>
+        ) : (
+          <div
+            className={clsx(
+              'hidden group-hover:block hover:underline cursor-pointer',
+              post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
+            )}
+            onClick={statistics}
+          >
+            <Statistics />
+          </div>
+        )}{' '}
         <div
           className={clsx(
             'hidden group-hover:block hover:underline cursor-pointer',
             post?.tags?.[0]?.tag?.color && 'mix-blend-difference'
           )}
-          onClick={statistics}
+          onClick={deletePost}
         >
-          <Statistics />
+          <DeletePost />
         </div>
       </div>
       <div
@@ -931,5 +1016,67 @@ export const Statistics = () => {
         fill="currentColor"
       />
     </svg>
+  );
+};
+
+export const DeletePost = () => {
+  const t = useT();
+  return (
+    <svg
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      data-tooltip-id="tooltip"
+      data-tooltip-content={t('delete_post', 'Delete Post')}
+    >
+      <path
+        d="M15 10V18H9V10H15ZM14 4H9.9L8.9 5H6V7H18V5H15L14 4ZM17 8H7V18C7 19.1 7.9 20 9 20H15C16.1 20 17 19.1 17 18V8Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+};
+
+export const SetSelectionModal: FC<{
+  sets: any[];
+  onSelect: (set: any) => void;
+  onContinueWithoutSet: () => void;
+}> = ({ sets, onSelect, onContinueWithoutSet }) => {
+  const t = useT();
+
+  return (
+    <div className="flex flex-col gap-4 p-4">
+      <div className="text-lg font-medium">
+        {t('choose_set_or_continue', 'Choose a set or continue without one')}
+      </div>
+
+      <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
+        {sets.map((set) => (
+          <div
+            key={set.id}
+            onClick={() => onSelect(set)}
+            className="p-3 border border-tableBorder rounded-lg cursor-pointer hover:bg-customColor31 transition-colors"
+          >
+            <div className="font-medium">{set.name}</div>
+            {set.description && (
+              <div className="text-sm text-gray-400 mt-1">
+                {set.description}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <div className="flex gap-2 pt-2 border-t border-tableBorder">
+        <button
+          onClick={onContinueWithoutSet}
+          className="flex-1 px-4 py-2 bg-customColor31 text-textColor rounded-lg hover:bg-customColor23 transition-colors"
+        >
+          {t('continue_without_set', 'Continue without set')}
+        </button>
+      </div>
+    </div>
   );
 };
