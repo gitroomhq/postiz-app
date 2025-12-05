@@ -72,7 +72,7 @@ export const SelectCurrent: FC = () => {
 
   return (
     <>
-      <div className="left-0 absolute w-full z-[100] px-[24px]">
+      <div className="left-0 absolute w-full z-[100]">
         <div
           ref={contentRef}
           className={clsx(

@@ -306,15 +306,15 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     <>
       <div
         className={clsx(
-          'flex flex-col md:flex-row bg-newBgLineColor gap-[1px] rounded-[24px] trz'
+          'flex flex-col md:flex-row h-full w-full bg-newBgLineColor gap-[1px] rounded-[24px] trz'
         )}
       >
         <div
           className={clsx(
-            'flex flex-1 flex-col gap-[16px] transition-all duration-700 whitespace-nowrap bg-newBgColorInner rounded-s-[24px]'
+            'flex flex-1 flex-col transition-all duration-700 whitespace-nowrap bg-newBgColorInner rounded-s-[24px]'
           )}
         >
-          <div className="relative flex gap-[20px] flex-col flex-1 rounded-[4px] p-[24px] pt-0">
+          <div className="relative flex gap-[20px] flex-col rounded-[4px] px-[24px] pt-0">
             <TopTitle
               extraClass="h-[75px]"
               titleSize="text-[24px]"
@@ -335,8 +335,14 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
             </TopTitle>
 
             <PicksSocialsComponent toolTip={true} />
-            <div>
-              {!existingData.integration && <SelectCurrent />}
+            <div className="relative h-[41px]">
+              <div className="absolute start-0 top-0 w-full h-full">
+                {!existingData.integration && <SelectCurrent />}
+              </div>
+            </div>
+          </div>
+          <div className="flex-1 relative">
+            <div className="absolute start-0 top-0 w-full h-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor px-[24px]">
               <div className="flex gap-[4px]">
                 <div className="flex-1 editor text-textColor gap-[10px] flex-col flex">
                   {!hide && <EditorWrapper totalPosts={1} value="" />}
@@ -486,8 +492,10 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
               </svg>
             </TopTitle>
           </div>
-          <div className="flex-1 flex flex-col pt-0 pb-[24px]">
-            <ShowAllProviders ref={ref} />
+          <div className="flex-1 flex flex-col pt-0 mb-[24px] relative">
+            <div className="absolute start-0 top-0 w-full h-full overflow-auto scrollbar scrollbar-thumb-fifth scrollbar-track-newBgColor">
+              <ShowAllProviders ref={ref} />
+            </div>
           </div>
         </div>
         <CopilotPopup

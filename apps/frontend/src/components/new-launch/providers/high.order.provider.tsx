@@ -255,7 +255,7 @@ export const withProvider = function <T extends object>(params: {
       >
         <FormProvider {...form}>
           <div className={current ? '' : 'hidden'}>
-            <div className="flex gap-[4px] mb-[20px] p-[4px] border border-newTableBorder rounded-[8px]">
+            <div className="sticky top-0 z-[200] flex gap-[4px] mb-[20px] border border-newTableBorder rounded-[8px]">
               <div className="flex-1 flex">
                 <div
                   onClick={() => setTab(0)}
