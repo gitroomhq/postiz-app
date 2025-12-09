@@ -16,6 +16,7 @@ interface VariableContextInterface {
   uploadDirectory: string;
   facebookPixel: string;
   telegramBotName: string;
+  lineBotName: string;
   neynarClientId: string;
   isSecured: boolean;
   disableImageCompression: boolean;
@@ -39,6 +40,7 @@ const VariableContext = createContext({
   uploadDirectory: '',
   isSecured: false,
   telegramBotName: '',
+  lineBotName: '',
   facebookPixel: '',
   neynarClientId: '',
   disableImageCompression: false,

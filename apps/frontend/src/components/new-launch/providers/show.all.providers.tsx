@@ -20,6 +20,7 @@ import BlueskyProvider from '@gitroom/frontend/components/new-launch/providers/b
 import LemmyProvider from '@gitroom/frontend/components/new-launch/providers/lemmy/lemmy.provider';
 import WarpcastProvider from '@gitroom/frontend/components/new-launch/providers/warpcast/warpcast.provider';
 import TelegramProvider from '@gitroom/frontend/components/new-launch/providers/telegram/telegram.provider';
+import LineProvider from '@gitroom/frontend/components/new-launch/providers/line/line.provider';
 import NostrProvider from '@gitroom/frontend/components/new-launch/providers/nostr/nostr.provider';
 import VkProvider from '@gitroom/frontend/components/new-launch/providers/vk/vk.provider';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -142,6 +143,10 @@ export const Providers = [
   {
     identifier: 'gmb',
     component: GmbProvider,
+  },
+  {
+    identifier: 'line',
+    component: LineProvider,
   },
 ];
 export const ShowAllProviders = forwardRef((props, ref) => {
