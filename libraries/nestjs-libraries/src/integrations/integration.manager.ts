@@ -31,6 +31,7 @@ import { ListmonkProvider } from '@gitroom/nestjs-libraries/integrations/social/
 import { GmbProvider } from '@gitroom/nestjs-libraries/integrations/social/gmb.provider';
 import { KickProvider } from '@gitroom/nestjs-libraries/integrations/social/kick.provider';
 import { TwitchProvider } from '@gitroom/nestjs-libraries/integrations/social/twitch.provider';
+import { LineProvider } from '@gitroom/nestjs-libraries/integrations/social/line.provider';
 import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 
 export const socialIntegrationList: Array<SocialAbstract & SocialProvider> = [
@@ -56,6 +57,7 @@ export const socialIntegrationList: Array<SocialAbstract & SocialProvider> = [
   new LemmyProvider(),
   new FarcasterProvider(),
   new TelegramProvider(),
+  new LineProvider(),
   new NostrProvider(),
   new VkProvider(),
   new MediumProvider(),
