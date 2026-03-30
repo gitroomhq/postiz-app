@@ -87,6 +87,21 @@ export class ThirdPartyController {
       data
     );
 
+    if (Array.isArray(loadedData)) {
+      const results = [];
+      for (const url of loadedData) {
+        const file = await this.storage.uploadSimple(url);
+        results.push(
+          await this._mediaService.saveFile(
+            organization.id,
+            file.split('/').pop(),
+            file
+          )
+        );
+      }
+      return results;
+    }
+
     const file = await this.storage.uploadSimple(loadedData);
     return this._mediaService.saveFile(organization.id, file.split('/').pop(), file);
   }

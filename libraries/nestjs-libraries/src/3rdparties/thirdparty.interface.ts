@@ -4,7 +4,7 @@ export abstract class ThirdPartyAbstract<T = any> {
   abstract checkConnection(
     apiKey: string
   ): Promise<false | { name: string; username: string; id: string }>;
-  abstract sendData(apiKey: string, data: T): Promise<string>;
+  abstract sendData(apiKey: string, data: T): Promise<string | string[]>;
   [key: string]: ((apiKey: string, data?: any) => Promise<any>) | undefined;
 }
 

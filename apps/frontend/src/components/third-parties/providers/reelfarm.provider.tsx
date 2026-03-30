@@ -40,7 +40,7 @@ const ReelfarmProviderComponent = () => {
     <div>
       {form.formState.isSubmitting && (
         <div className="fixed left-0 top-0 w-full leading-[50px] pt-[200px] h-screen bg-black/90 z-50 flex flex-col justify-center items-center text-center text-3xl">
-          Generating your slideshow video, this may take a minute...
+          Generating your slideshow, this may take a minute...
           <br />
           DO NOT CLOSE THIS WINDOW!
           <br />
@@ -57,7 +57,7 @@ const ReelfarmProviderComponent = () => {
           <div className="text-[13px] text-textColor/60 mb-2">
             Describe your slideshow: topic, number of slides, tone, font sizes,
             text styles, and any other details. ReelFarm&apos;s AI will generate
-            the content and render it into a video.
+            the content and render it into slides.
           </div>
           <Textarea
             label=""
@@ -65,7 +65,7 @@ const ReelfarmProviderComponent = () => {
             className="min-h-[150px]"
           />
 
-          <Button type="submit">Generate Slideshow Video</Button>
+          <Button type="submit">Generate Slideshow</Button>
         </form>
       </FormProvider>
     </div>
