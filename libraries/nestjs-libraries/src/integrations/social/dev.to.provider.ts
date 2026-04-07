@@ -16,7 +16,7 @@ export class DevToProvider extends SocialAbstract implements SocialProvider {
   identifier = 'devto';
   name = 'Dev.to';
   isBetweenSteps = false;
-  editor = 'markdown' as const;
+  editor = 'html' as const;
   scopes = [] as string[];
   maxLength() {
     return 100000;

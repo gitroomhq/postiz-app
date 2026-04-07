@@ -30,7 +30,6 @@ import { UpDownArrow } from '@gitroom/frontend/components/launches/up.down.arrow
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
 import { useCopilotAction, useCopilotReadable } from '@copilotkit/react-core';
-import { useDropzone } from 'react-dropzone';
 import { useUppyUploader } from '@gitroom/frontend/components/media/new.uploader';
 import { Dashboard } from '@uppy/react';
 import Link from '@tiptap/extension-link';
@@ -39,6 +38,8 @@ import {
   EditorContent,
   Extension,
   mergeAttributes,
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
 } from '@tiptap/react';
 import Document from '@tiptap/extension-document';
 import Bold from '@tiptap/extension-bold';
@@ -55,7 +56,9 @@ import Mention from '@tiptap/extension-mention';
 import { suggestion } from '@gitroom/frontend/components/new-launch/mention.component';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { AComponent } from '@gitroom/frontend/components/new-launch/a.component';
+import { ImageComponent } from '@gitroom/frontend/components/new-launch/image.component';
 import { Placeholder } from '@tiptap/extensions';
+import Image from '@tiptap/extension-image';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { InformationComponent } from '@gitroom/frontend/components/launches/information.component';
 import {
@@ -95,6 +98,38 @@ const InterceptUnderlineShortcut = Extension.create({
         return this?.editor?.commands?.toggleUnderline();
       },
     };
+  },
+});
+
+const DraggableImageView = (props: any) => {
+  return (
+    <NodeViewWrapper
+      as="div"
+      draggable
+      data-drag-handle=""
+      style={{ display: 'inline-block', cursor: 'grab' }}
+    >
+      <img
+        src={props.node.attrs.src}
+        alt={props.node.attrs.alt || ''}
+        title={props.node.attrs.title || ''}
+        style={{
+          maxWidth: '100%',
+          ...(props.node.attrs.width
+            ? { width: props.node.attrs.width }
+            : {}),
+          ...(props.node.attrs.height
+            ? { height: props.node.attrs.height }
+            : {}),
+        }}
+      />
+    </NodeViewWrapper>
+  );
+};
+
+const DraggableImage = Image.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(DraggableImageView);
   },
 });
 
@@ -645,8 +680,45 @@ export const Editor: FC<{
     [uppy, num, comments, toaster, t]
   );
 
-  const { getRootProps, isDragActive } = useDropzone({
-    onDrop: (files) => {
+  const [isDragActive, setIsDragActive] = useState(false);
+  const dragCounterRef = useRef(0);
+
+  const handleDragEnter = useCallback(
+    (e: React.DragEvent) => {
+      if (num > 0 && comments === 'no-media') return;
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      dragCounterRef.current++;
+      setIsDragActive(true);
+    },
+    [num, comments]
+  );
+
+  const handleDragOver = useCallback(
+    (e: React.DragEvent) => {
+      if (num > 0 && comments === 'no-media') return;
+      if (!e.dataTransfer?.types?.includes('Files')) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+    },
+    [num, comments]
+  );
+
+  const handleDragLeave = useCallback(() => {
+    dragCounterRef.current--;
+    if (dragCounterRef.current === 0) {
+      setIsDragActive(false);
+    }
+  }, []);
+
+  const handleDrop = useCallback(
+    (e: React.DragEvent) => {
+      e.preventDefault();
+      dragCounterRef.current = 0;
+      setIsDragActive(false);
+      if (num > 0 && comments === 'no-media') return;
+      if (!e.dataTransfer?.files?.length) return;
+      const files = Array.from(e.dataTransfer.files);
       if (loading) {
         toaster.show(
           'Upload current in progress, please wait and then try again.',
@@ -656,8 +728,8 @@ export const Editor: FC<{
       }
       onDrop(files);
     },
-    noDrag: num > 0 && comments === 'no-media',
-  });
+    [loading, onDrop, toaster, num, comments]
+  );
 
   const valueWithoutHtml = useMemo(() => {
     return stripHtmlValidation('normal', props.value || '', true);
@@ -704,7 +776,12 @@ export const Editor: FC<{
         id={id}
       >
         <div className="relative cursor-text flex flex-1 flex-col">
-          <div {...getRootProps()} className="flex flex-1 flex-col">
+          <div
+            onDragEnter={handleDragEnter}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+            onDrop={handleDrop}
+            className="flex flex-1 flex-col">
             <div
               className={clsx(
                 'absolute left-0 top-0 w-full h-full bg-black/70 z-[300] transition-all items-center justify-center flex text-white text-sm',
@@ -806,6 +883,11 @@ export const Editor: FC<{
                             />
                           </>
                         )}
+                      {editorType === 'html' && (
+                        <ImageComponent
+                          editor={editorRef?.current?.editor}
+                        />
+                      )}
                       <div
                         data-tooltip-id="tooltip"
                         data-tooltip-content={t('insert_emoji', 'Insert Emoji')}
@@ -1020,6 +1102,14 @@ export const OnlyEditor = forwardRef<
         ? [
             Heading.configure({
               levels: [1, 2, 3],
+            }),
+          ]
+        : []),
+      ...(editorType === 'html'
+        ? [
+            DraggableImage.configure({
+              inline: false,
+              allowBase64: false,
             }),
           ]
         : []),
