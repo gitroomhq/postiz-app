@@ -28,6 +28,7 @@ import {
 import { VideoDto } from '@gitroom/nestjs-libraries/dtos/videos/video.dto';
 import { VideoFunctionDto } from '@gitroom/nestjs-libraries/dtos/videos/video.function.dto';
 import { UploadDto } from '@gitroom/nestjs-libraries/dtos/media/upload.dto';
+import { SlideshowDto } from '@gitroom/nestjs-libraries/dtos/media/slideshow.dto';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
 import { GetNotificationsDto } from '@gitroom/nestjs-libraries/dtos/notifications/get.notifications.dto';
 import axios from 'axios';
@@ -249,6 +250,16 @@ export class PublicIntegrationsController {
       org.id,
       query.page ?? 0
     );
+  }
+
+  @Post('/generate-slideshow')
+  @CheckPolicies([AuthorizationActions.Create, Sections.AI])
+  generateSlideshow(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: SlideshowDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._mediaService.generateSlideshow(org, body);
   }
 
   @Post('/generate-video')

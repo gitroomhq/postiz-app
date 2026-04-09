@@ -31,11 +31,159 @@ export class OpenaiService {
     return isUrl ? generate.url : generate.b64_json;
   }
 
+  async generateSlideshowImage(
+    prompt: string,
+    size: '1024x1024' | '1536x1024' | '1024x1536' = '1024x1024'
+  ): Promise<Buffer> {
+    const generate = (
+      await openai.images.generate({
+        prompt,
+        quality: 'medium',
+        // @ts-ignore — gpt-image-1.5 returns base64 by default
+        model: 'gpt-image-1.5',
+        size,
+        output_format: 'jpeg',
+        output_compression: 100,
+        n: 1,
+      })
+    ).data[0];
+
+    const b64 = (generate as any).b64_json;
+    if (b64) {
+      return Buffer.from(b64, 'base64');
+    }
+
+    const url = (generate as any).url;
+    if (!url) {
+      throw new Error('gpt-image-1.5 did not return an image');
+    }
+
+    const response = await fetch(url);
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  async generateSlideshowImageFromReference(
+    prompt: string,
+    referenceImage: Buffer,
+    size: '1024x1024' | '1536x1024' | '1024x1536' = '1024x1024'
+  ): Promise<Buffer> {
+    // Wrap the buffer as a File-like object so the SDK can upload it.
+    const file = await OpenAI.toFile(referenceImage, 'reference.png', {
+      type: 'image/png',
+    });
+
+    const generate = (
+      await openai.images.edit({
+        // @ts-ignore — gpt-image-1.5 supports image-to-image via /images/edits
+        model: 'gpt-image-1.5',
+        image: file,
+        prompt,
+        size,
+        n: 1,
+      })
+    ).data[0];
+
+    const b64 = (generate as any).b64_json;
+    if (b64) {
+      return Buffer.from(b64, 'base64');
+    }
+
+    const url = (generate as any).url;
+    if (!url) {
+      throw new Error('gpt-image-1.5 did not return an image');
+    }
+
+    const response = await fetch(url);
+    return Buffer.from(await response.arrayBuffer());
+  }
+
+  async generateCharacterDescription(prompt: string): Promise<string> {
+    const CharacterSchema = z.object({
+      description: z
+        .string()
+        .describe(
+          'A long, vivid visual description of the main character: gender, age, ethnicity, hair, eyes, clothing, distinguishing features, art style. No story, just the character look so it can be reproduced consistently.'
+        ),
+    });
+
+    const message = `You are an assistant that, given a story prompt, designs a single main character that will appear across every slide of a visual story. Output only a long, vivid VISUAL description of the character (look, age, hair, eyes, outfit, art style). Do not include the story or scene — only the character look, so an image generator can render the same character repeatedly.`;
+
+    return (
+      (
+        await openai.chat.completions.parse({
+          model: 'gpt-5.2',
+          messages: [
+            { role: 'system', content: message },
+            { role: 'user', content: prompt },
+          ],
+          response_format: zodResponseFormat(CharacterSchema, 'character'),
+        })
+      ).choices[0].message.parsed?.description || ''
+    );
+  }
+
+  async generateSlideshowStory(
+    prompt: string,
+    numSlides: number
+  ): Promise<{ imagePrompt: string; text: string }[]> {
+    const SlideshowSchema = z.object({
+      slides: z
+        .array(
+          z.object({
+            imagePrompt: z
+              .string()
+              .describe(
+                'A long, vivid, descriptive prompt to feed into an image generator. Should describe the visual scene only, no on-image text.'
+              ),
+            text: z
+              .string()
+              .describe(
+                'A short caption (max ~12 words) that will be rendered as a text overlay on top of the generated image.'
+              ),
+          })
+        )
+        .length(numSlides),
+    });
+
+    const message = `You are an assistant that takes a single user prompt and turns it into a coherent visual story split into exactly ${numSlides} slides. Each slide must advance the story (beginning, middle, end). For each slide produce: (1) a long, descriptive imagePrompt for an image generator that captures the visual scene without any text inside the image, and (2) a short caption text (max ~12 words) that will be rendered on top of the image as overlay. Keep the story consistent across slides (same characters, same setting where appropriate).`;
+
+    for (let i = 0; i < 3; i++) {
+      try {
+        const parsed =
+          (
+            await openai.chat.completions.parse({
+              model: 'gpt-5.2',
+              messages: [
+                { role: 'system', content: message },
+                { role: 'user', content: prompt },
+              ],
+              response_format: zodResponseFormat(SlideshowSchema, 'slideshow'),
+            })
+          ).choices[0].message.parsed?.slides || [];
+
+        const cleaned = parsed
+          .filter((s) => s && s.imagePrompt && s.text)
+          .map((s) => ({
+            imagePrompt: s.imagePrompt as string,
+            text: s.text as string,
+          }));
+
+        if (cleaned.length === numSlides) {
+          return cleaned;
+        }
+      } catch (err) {
+        console.log(err);
+      }
+    }
+
+    return [];
+  }
+
   async generatePromptForPicture(prompt: string) {
     return (
       (
         await openai.chat.completions.parse({
-          model: 'gpt-4.1',
+          model: 'gpt-5.2',
           messages: [
             {
               role: 'system',
@@ -56,7 +204,7 @@ export class OpenaiService {
     return (
       (
         await openai.chat.completions.parse({
-          model: 'gpt-4.1',
+          model: 'gpt-5.2',
           messages: [
             {
               role: 'system',
@@ -90,7 +238,7 @@ export class OpenaiService {
           ],
           n: 5,
           temperature: 1,
-          model: 'gpt-4.1',
+          model: 'gpt-5.2',
         }),
         openai.chat.completions.create({
           messages: [
@@ -106,7 +254,7 @@ export class OpenaiService {
           ],
           n: 5,
           temperature: 1,
-          model: 'gpt-4.1',
+          model: 'gpt-5.2',
         }),
       ])
     ).flatMap((p) => p.choices);
@@ -144,7 +292,7 @@ export class OpenaiService {
           content,
         },
       ],
-      model: 'gpt-4.1',
+      model: 'gpt-5.2',
     });
 
     const { content: articleContent } = websiteContent.choices[0].message;
@@ -164,7 +312,7 @@ export class OpenaiService {
     const posts =
       (
         await openai.chat.completions.parse({
-          model: 'gpt-4.1',
+          model: 'gpt-5.2',
           messages: [
             {
               role: 'system',
@@ -197,7 +345,7 @@ export class OpenaiService {
               return (
                 (
                   await openai.chat.completions.parse({
-                    model: 'gpt-4.1',
+                    model: 'gpt-5.2',
                     messages: [
                       {
                         role: 'system',
@@ -233,7 +381,7 @@ export class OpenaiService {
         const parse =
           (
             await openai.chat.completions.parse({
-              model: 'gpt-4.1',
+              model: 'gpt-5.2',
               messages: [
                 {
                   role: 'system',

@@ -264,6 +264,7 @@ export class SubscriptionRepository {
     try {
       return await func();
     } catch (err) {
+      console.log(err);
       await this._credits.model.credits.delete({
         where: {
           id: data.id,
