@@ -17,8 +17,13 @@ export const ENCRYPTED_PREFIX = 'enc:v1:';
 
 // The columns of a channel (Integration) that are stored encrypted. They are
 // encrypted when they are written and decrypted when a channel is read, so
-// everything outside of the repositories only sees the plain tokens.
+// the code outside of the repositories works with the plain tokens. The
+// activities encrypt them again for the way through Temporal, see
+// IntegrationService.encryptTokens.
 export const integrationEncryptedFields = ['token', 'refreshToken'] as const;
+
+// The same two tokens in the result of a refresh (AuthTokenDetails)
+export const refreshEncryptedFields = ['accessToken', 'refreshToken'] as const;
 const algorithm = 'aes-256-gcm';
 const ivLength = 12;
 const tagLength = 16;

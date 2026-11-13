@@ -9,6 +9,7 @@ import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import {
   AnalyticsData,
+  AuthTokenDetails,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { Integration, Organization } from '@prisma/client';
@@ -33,6 +34,7 @@ import { ApplicationFailure } from '@temporalio/common';
 import {
   EncryptionService,
   integrationEncryptedFields,
+  refreshEncryptedFields,
 } from '@gitroom/nestjs-libraries/services/encryption.service';
 
 dayjs.extend(utc);
@@ -828,6 +830,25 @@ export class IntegrationService {
     );
     const loadOnlyIds = exisingData.map((p) => p.value);
     return difference(id, loadOnlyIds);
+  }
+
+  // Tokens do not go through Temporal in plain, its history keeps everything
+  // an activity returns. An activity encrypts the tokens of a channel, and of
+  // a refresh, before it hands them to a workflow. Without an encryption
+  // provider they stay plain like before.
+  async encryptTokens<T extends Partial<Integration>>(integration: T) {
+    return integration
+      ? this._encryptionService.encryptFields(
+          integration,
+          integrationEncryptedFields
+        )
+      : integration;
+  }
+
+  async encryptRefreshedTokens(refresh: false | AuthTokenDetails) {
+    return refresh
+      ? this._encryptionService.encryptFields(refresh, refreshEncryptedFields)
+      : refresh;
   }
 
   // The tokens of a channel that came from a workflow. A workflow carries the

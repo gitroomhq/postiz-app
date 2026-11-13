@@ -110,7 +110,23 @@ export class PostActivity {
 
   @ActivityMethod()
   async getIntegrationById(orgId: string, id: string) {
-    return this._integrationService.getIntegrationById(orgId, id);
+    return this._integrationService.encryptTokens(
+      await this._integrationService.getIntegrationById(orgId, id)
+    );
+  }
+
+  // A post goes to the workflow with its whole channel
+  private async encryptPostTokens<T extends { integration?: Integration }>(
+    post: T
+  ) {
+    return post?.integration
+      ? {
+          ...post,
+          integration: await this._integrationService.encryptTokens(
+            post.integration
+          ),
+        }
+      : post;
   }
 
   @ActivityMethod()
@@ -174,7 +190,7 @@ export class PostActivity {
       return false;
     }
 
-    return reanchorInterval(post);
+    return this.encryptPostTokens(reanchorInterval(post));
   }
 
   @ActivityMethod()
@@ -200,7 +216,11 @@ export class PostActivity {
     // only the root drives the pre-publish sleep and the repeat schedule,
     // the rest are comments
     const [root, ...comments] = getPosts.map(slimPost);
-    return [reanchorInterval(root), ...comments];
+    return Promise.all(
+      [reanchorInterval(root), ...comments].map((p) =>
+        this.encryptPostTokens(p)
+      )
+    );
   }
 
   @ActivityMethod()
@@ -654,10 +674,9 @@ export class PostActivity {
       integration.providerIdentifier
     );
 
+    let refresh: false | AuthTokenDetails;
     try {
-      const refresh = await this._refreshIntegrationService.refresh(
-        integration
-      );
+      refresh = await this._refreshIntegrationService.refresh(integration);
       if (!refresh) {
         return false;
       }
@@ -665,8 +684,6 @@ export class PostActivity {
       if (getIntegration.refreshWait) {
         await timer(10000);
       }
-
-      return refresh;
     } catch (err) {
       await this._refreshIntegrationService.setBetweenSteps(
         integration,
@@ -674,6 +691,8 @@ export class PostActivity {
       );
       return false;
     }
+
+    return this._integrationService.encryptRefreshedTokens(refresh);
   }
 
   @ActivityMethod()
@@ -698,8 +717,9 @@ export class PostActivity {
       integration.providerIdentifier
     );
 
+    let refresh: false | AuthTokenDetails;
     try {
-      const refresh = await this._refreshIntegrationService.refresh(
+      refresh = await this._refreshIntegrationService.refresh(
         integration,
         cause
       );
@@ -710,8 +730,6 @@ export class PostActivity {
       if (getIntegration.refreshWait) {
         await timer(10000);
       }
-
-      return refresh;
     } catch (err) {
       await this._refreshIntegrationService.setBetweenSteps(
         integration,
@@ -719,5 +737,7 @@ export class PostActivity {
       );
       return false;
     }
+
+    return this._integrationService.encryptRefreshedTokens(refresh);
   }
 }
