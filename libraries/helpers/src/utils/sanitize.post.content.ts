@@ -55,7 +55,6 @@ export const sanitizePostContent = (value: unknown): string => {
     ALLOWED_TAGS,
     ALLOWED_ATTR,
     ALLOW_DATA_ATTR: false,
-    ALLOW_ARIA_ATTR: false,
     ADD_URI_SAFE_ATTR: ['data-mention-id', 'data-mention-label'],
     ALLOWED_URI_REGEXP: /^(?:https?:|mailto:|\/|#)/i,
   });
