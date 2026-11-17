@@ -232,9 +232,7 @@ export class AuthService {
   }
 
   private async loadProviderToken(provider: string, id: string) {
-    const token = id
-      ? await ioRedis.get(`providerToken:${provider}:${id}`)
-      : null;
+    const token = await ioRedis.get(`providerToken:${provider}:${id}`);
     if (!token) {
       throw new Error('Invalid provider token');
     }
