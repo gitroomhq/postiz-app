@@ -13,6 +13,7 @@ import { Integration } from '@prisma/client';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { WordpressDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/wordpress.dto';
 import slugify from 'slugify';
+import { isPlainObject } from 'lodash';
 // import FormData from 'form-data';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
@@ -242,8 +243,11 @@ export class WordpressProvider
   async postTypes(token: string) {
     const postTypes = await this.wpGet(token, '/wp-json/wp/v2/types');
 
-    return Object.entries<any>(postTypes).reduce((all, [key, value]) => {
+    return Object.entries<any>(
+      isPlainObject(postTypes) ? postTypes : {}
+    ).reduce((all, [key, value]) => {
       if (
+        !isPlainObject(value) ||
         key.indexOf('wp_') > -1 ||
         key.indexOf('nav_') > -1 ||
         key === 'attachment'
@@ -317,7 +321,7 @@ export class WordpressProvider
         this.identifier,
         JSON.stringify({ type }),
         '{}',
-        `Post type "${type}" does not exist on the connected WordPress site`
+        'The selected post type is not available on the connected WordPress site'
       );
     }
 
