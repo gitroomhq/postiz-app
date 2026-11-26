@@ -7,7 +7,10 @@ import {
 } from '@gitroom/frontend/components/launches/add.provider.component';
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { capitalize, groupBy, orderBy } from 'lodash';
-import { CalendarWeekProvider } from '@gitroom/frontend/components/launches/calendar.context';
+import {
+  CalendarWeekProvider,
+  useCalendar,
+} from '@gitroom/frontend/components/launches/calendar.context';
 import { Filters } from '@gitroom/frontend/components/launches/filters';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
@@ -183,6 +186,82 @@ const EditPencil = () => {
   );
 };
 
+// the sidebar picks which channels the calendar shows: a click shows only
+// that channel or group (a second click shows all again), and Cmd/Ctrl/Shift
+// adds or removes one channel at a time
+const useSidebarChannelFilter = () => {
+  const { selectedChannels, setSelectedChannels } = useCalendar();
+
+  const sameAs = useCallback(
+    (ids: string[]) =>
+      !!selectedChannels &&
+      selectedChannels.length === ids.length &&
+      ids.every((id) => selectedChannels.includes(id)),
+    [selectedChannels]
+  );
+
+  const showOnly = useCallback(
+    (ids: string[]) => {
+      setSelectedChannels(sameAs(ids) ? null : ids);
+    },
+    [sameAs, setSelectedChannels]
+  );
+
+  const toggleOne = useCallback(
+    (id: string) => {
+      const current = selectedChannels || [];
+      const next = current.includes(id)
+        ? current.filter((c) => c !== id)
+        : [...current, id];
+      setSelectedChannels(next.length ? next : null);
+    },
+    [selectedChannels, setSelectedChannels]
+  );
+
+  return {
+    selectedChannels,
+    isFiltered: !!selectedChannels,
+    isShown: (id: string) => !selectedChannels || selectedChannels.includes(id),
+    sameAs,
+    showOnly,
+    toggleOne,
+    clear: () => setSelectedChannels(null),
+  };
+};
+
+const SidebarFilterBar: FC<{ collapsed?: boolean }> = ({ collapsed }) => {
+  const t = useT();
+  const { selectedChannels, clear } = useSidebarChannelFilter();
+  if (!selectedChannels) {
+    return null;
+  }
+  return (
+    <div
+      className={clsx(
+        'flex items-center gap-[8px] text-[13px] rounded-[8px] bg-[#612BD3]/10 border border-[#612BD3]/40 px-[10px] py-[6px]',
+        collapsed && 'justify-center px-[4px]'
+      )}
+    >
+      {!collapsed && (
+        <div className="flex-1 truncate">
+          {selectedChannels.length === 0
+            ? t('no_channels_shown', 'No channels shown')
+            : t('showing_n_channels', {
+                defaultValue: 'Showing {{n}} channel(s)',
+                n: selectedChannels.length,
+              })}
+        </div>
+      )}
+      <div
+        onClick={clear}
+        className="cursor-pointer text-[#612BD3] font-[600] hover:underline whitespace-nowrap"
+      >
+        {collapsed ? t('all', 'All') : t('show_all', 'Show all')}
+      </div>
+    </div>
+  );
+};
+
 export const MenuGroupComponent: FC<
   MenuComponentInterface & {
     changeItemGroup: (id: string, group: string) => void;
@@ -212,6 +291,12 @@ export const MenuGroupComponent: FC<
   const t = useT();
   const modals = useModals();
   const toaster = useToaster();
+  const channelFilter = useSidebarChannelFilter();
+  const groupIds = useMemo(
+    () => group.values.map((p) => p.id),
+    [group.values]
+  );
+  const groupActive = channelFilter.sameAs(groupIds);
   const [isOpen, setIsOpen] = useState(
     !!+(localStorage.getItem(group.name + '_isOpen') || '1')
   );
@@ -276,15 +361,23 @@ export const MenuGroupComponent: FC<
         </div>
       )}
       {!!group.name && (
-        <div
-          className="flex items-center gap-[5px] cursor-pointer group"
-          onClick={changeOpenClose}
-        >
-          <div>
+        <div className="flex items-center gap-[5px] cursor-pointer group">
+          <div onClick={changeOpenClose}>
             <OpenClose isOpen={isOpen} />
           </div>
           <div
-            className="line-clamp-1"
+            onClick={(e) => {
+              e.stopPropagation();
+              channelFilter.showOnly(groupIds);
+            }}
+            title={t(
+              'click_to_show_only_this_group',
+              'Click to show only this group in the calendar'
+            )}
+            className={clsx(
+              'line-clamp-1 hover:underline',
+              groupActive && 'text-[#612BD3] font-[600]'
+            )}
             {...(collapsed
               ? {
                   'data-tooltip-id': 'tooltip',
@@ -347,6 +440,23 @@ export const MenuComponent: FC<
   } = props;
   const user = useUser();
   const t = useT();
+  const channelFilter = useSidebarChannelFilter();
+  const shown = channelFilter.isShown(integration.id);
+  const highlighted = channelFilter.isFiltered && shown;
+  const filterByChannel = useCallback(
+    (e: any) => {
+      if (integration.refreshNeeded || integration.inBetweenSteps) {
+        return;
+      }
+      e.stopPropagation();
+      if (e.metaKey || e.ctrlKey || e.shiftKey) {
+        channelFilter.toggleOne(integration.id);
+        return;
+      }
+      channelFilter.showOnly([integration.id]);
+    },
+    [channelFilter, integration]
+  );
   const [collected, drag, dragPreview] = useDrag(() => ({
     type: 'menu',
     item: {
@@ -372,19 +482,31 @@ export const MenuComponent: FC<
           }
         : {})}
       className={clsx(
-        'flex gap-[12px] items-center bg-newBgColorInner hover:bg-boxHover group/profile transition-all rounded-e-[8px]',
+        'flex gap-[12px] items-center hover:bg-boxHover group/profile transition-all rounded-e-[8px]',
+        highlighted ? 'bg-boxHover' : 'bg-newBgColorInner',
+        channelFilter.isFiltered && !shown && 'opacity-40 hover:opacity-80',
         integration.refreshNeeded && 'cursor-pointer'
       )}
     >
       <div
+        onClick={filterByChannel}
+        title={t(
+          'click_to_show_only_this_channel',
+          'Click to show only this channel (Cmd/Ctrl-click to add more)'
+        )}
         className={clsx(
-          'relative gap-[6px] flex justify-center items-center',
+          'relative gap-[6px] flex justify-center items-center cursor-pointer',
           isBrandMark(integration.identifier)
             ? 'isolate'
             : integration.disabled && 'opacity-50'
         )}
       >
-        <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
+        <div
+          className={clsx(
+            'h-full w-[4px] -ms-[12px] rounded-s-[3px] group-hover/profile:opacity-100 transition-opacity',
+            highlighted ? 'opacity-100' : 'opacity-0'
+          )}
+        >
           <SVGLine />
         </div>
         {(integration.inBetweenSteps || integration.refreshNeeded) && (
@@ -446,8 +568,10 @@ export const MenuComponent: FC<
             }
           : {})}
         role="Handle"
+        onClick={filterByChannel}
         className={clsx(
-          'group-[.sidebar]:hidden flex-1 whitespace-nowrap text-ellipsis overflow-hidden cursor-move',
+          'group-[.sidebar]:hidden flex-1 whitespace-nowrap text-ellipsis overflow-hidden cursor-pointer',
+          highlighted && 'font-[600]',
           integration.disabled && 'opacity-50'
         )}
       >
@@ -729,6 +853,9 @@ export const LaunchesComponent = () => {
                   billingEnabled && <GeneratorComponent />}
               </div>
             </div>
+            <SidebarFilterBar
+              collapsed={collapseMenu === '1' && !channelsOpen}
+            />
             <div className="gap-[32px] flex flex-col select-none flex-1">
               {sortedIntegrations.length === 0 &&
                 (collapseMenu === '0' || channelsOpen) && (
