@@ -79,6 +79,35 @@ import {
   useMediaSettingsValues,
 } from '@gitroom/frontend/components/new-launch/media.settings.section';
 
+// the parts of a post value that matter, with the editor's own markup
+// differences (empty paragraphs, spacing) left out
+const normalizeValue = (value: any) => ({
+  content: String(value?.content || '')
+    .replace(/<p>(\s|<br\s*\/?>)*<\/p>/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim(),
+  delay: value?.delay || 0,
+  media: (value?.media || value?.image || []).map((m: any) => ({
+    id: m?.id,
+    path: m?.path,
+    alt: m?.alt || null,
+    thumbnail: m?.thumbnail || null,
+  })),
+});
+
+// JSON with sorted keys, so two equal objects always match
+const stableStringify = (value: any): string =>
+  JSON.stringify(value, (_key, val) =>
+    val && typeof val === 'object' && !Array.isArray(val)
+      ? Object.keys(val)
+          .sort()
+          .reduce((all: any, key) => {
+            all[key] = val[key];
+            return all;
+          }, {})
+      : val
+  );
+
 export const ManageModal: FC<AddEditModalProps> = (props) => {
   const t = useT();
   const fetch = useFetch();
@@ -261,19 +290,65 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
     [integrations]
   );
 
+  // a snapshot of everything the post holds, to tell if anything changed
+  const baseline = useRef<string | null>(null);
+  const fingerprint = useCallback(async () => {
+    const state = useLaunchStore.getState();
+    const values: any[] =
+      (await (ref.current as any)?.getAllValues?.().catch((): any[] => [])) || [];
+    return stableStringify({
+      values: values.filter(Boolean).map((v: any) => ({
+        id: v.id,
+        settings: v.settings || {},
+        values: (v.values || []).map(normalizeValue),
+      })),
+      global: state.global.map(normalizeValue),
+      internal: state.internal.map((i) => ({
+        id: i.integration?.id,
+        values: i.integrationValue.map(normalizeValue),
+      })),
+      selected: state.selectedIntegrations
+        .map((p) => p.integration?.id)
+        .sort(),
+      date: state.date?.valueOf?.() ?? null,
+      channelDates: Object.fromEntries(
+        Object.entries(state.channelDates || {}).map(([k, v]) => [
+          k,
+          v?.valueOf?.() ?? null,
+        ])
+      ),
+      repeater: state.repeater || null,
+      tags: (state.tags || []).map((tag) => tag.value).sort(),
+    });
+  }, []);
+
+  // the editors settle their content after they mount, so the snapshot is
+  // taken once they have
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      baseline.current = await fingerprint();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
   const askClose = useCallback(async () => {
     if (!activateExitButton || dummy) {
       return;
     }
 
+    const unchanged =
+      baseline.current === null ||
+      (await fingerprint()) === baseline.current;
+
     if (
-      await deleteDialog(
+      unchanged ||
+      (await deleteDialog(
         t(
           'are_you_sure_you_want_to_close_this_modal_all_data_will_be_lost',
           'Are you sure you want to close this modal? (all data will be lost)'
         ),
         t('yes_close_it', 'Yes, close it!')
-      )
+      ))
     ) {
       if (customClose) {
         customClose();
@@ -281,7 +356,7 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
       }
       modal.closeAll();
     }
-  }, [activateExitButton, dummy]);
+  }, [activateExitButton, dummy, fingerprint]);
 
   const deletePost = useCallback(async () => {
     setLoading(true);
