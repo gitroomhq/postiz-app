@@ -1,3 +1,5 @@
+import { stat } from 'fs/promises';
+import { resolve, sep } from 'path';
 import { BadRequestException, HttpException, Injectable } from '@nestjs/common';
 import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
@@ -80,6 +82,30 @@ const USABLE_AS_IS = new Set([
   '.webp',
   '.gif',
 ]);
+
+// only media that went through processing has its size saved: with local
+// storage, the size of the others is read from the file itself
+const localFileSize = async (path: string) => {
+  const prefix = (process.env.FRONTEND_URL || '') + '/uploads';
+  const directory = process.env.UPLOAD_DIRECTORY;
+  if (
+    process.env.STORAGE_PROVIDER !== 'local' ||
+    !directory ||
+    !path?.startsWith(prefix)
+  ) {
+    return 0;
+  }
+  try {
+    const root = resolve(directory);
+    const file = resolve(root, '.' + decodeURIComponent(path.slice(prefix.length)));
+    if (!file.startsWith(root + sep)) {
+      return 0;
+    }
+    return (await stat(file)).size;
+  } catch (e) {
+    return 0;
+  }
+};
 
 @Injectable()
 export class MediaService {
@@ -491,8 +517,21 @@ export class MediaService {
     );
   }
 
-  getMedia(org: string, page: number, search?: string) {
-    return this._mediaRepository.getMedia(org, page, search);
+  getMediaUsage(org: string, ids: string[]) {
+    return this._mediaRepository.getMediaUsage(org, ids);
+  }
+
+  async getMedia(org: string, page: number, search?: string) {
+    const media = await this._mediaRepository.getMedia(org, page, search);
+    return {
+      ...media,
+      results: await Promise.all(
+        media.results.map(async (item) => ({
+          ...item,
+          fileSize: item.fileSize || (await localFileSize(item.path)),
+        }))
+      ),
+    };
   }
 
   saveMediaInformation(org: string, data: SaveMediaInformationDto) {

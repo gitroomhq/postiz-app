@@ -199,6 +199,23 @@ export class MediaController {
     return this._mediaService.getMediaStatus(org.id, id);
   }
 
+  // the posts each media is used in: /media/usage?ids=a,b,c
+  @Get('/usage')
+  getMediaUsage(
+    @GetOrgFromRequest() org: Organization,
+    @Query('ids') ids?: string
+  ) {
+    const list = [
+      ...new Set(
+        (ids || '')
+          .split(',')
+          .map((id) => id.trim())
+          .filter((id) => /^[\w-]{1,64}$/.test(id))
+      ),
+    ].slice(0, 100);
+    return this._mediaService.getMediaUsage(org.id, list);
+  }
+
   @Get('/')
   getMedia(
     @GetOrgFromRequest() org: Organization,

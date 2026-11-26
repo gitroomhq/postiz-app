@@ -4,7 +4,72 @@ import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/sa
 
 @Injectable()
 export class MediaRepository {
-  constructor(private _media: PrismaRepository<'media'>) {}
+  constructor(
+    private _media: PrismaRepository<'media'>,
+    private _post: PrismaRepository<'post'>
+  ) {}
+
+  // the posts each media is attached to, newest first
+  async getMediaUsage(org: string, ids: string[]) {
+    const usage: Record<string, any[]> = Object.fromEntries(
+      ids.map((id) => [id, []])
+    );
+    if (!ids.length) {
+      return usage;
+    }
+
+    // a post keeps its media as JSON text, with each media's id in it
+    const posts = await this._post.model.post.findMany({
+      where: {
+        organizationId: org,
+        deletedAt: null,
+        OR: ids.map((id) => ({ image: { contains: id } })),
+      },
+      orderBy: { publishDate: 'desc' },
+      take: 1000,
+      select: {
+        id: true,
+        group: true,
+        publishDate: true,
+        state: true,
+        releaseURL: true,
+        content: true,
+        image: true,
+        parentPostId: true,
+        integration: {
+          select: {
+            id: true,
+            name: true,
+            picture: true,
+            providerIdentifier: true,
+          },
+        },
+      },
+    });
+
+    for (const post of posts) {
+      let media: { id?: string }[] = [];
+      try {
+        media = JSON.parse(post.image || '[]');
+      } catch (e) {
+        continue;
+      }
+      const { image, content, ...rest } = post;
+      const preview = (content || '')
+        .replace(/<[^>]*>/g, ' ')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 120);
+      for (const id of new Set(media.map((m) => m?.id))) {
+        if (id && usage[id]) {
+          usage[id].push({ ...rest, preview });
+        }
+      }
+    }
+
+    return usage;
+  }
 
   saveFile(org: string, fileName: string, filePath: string, originalName?: string) {
     return this._media.model.media.create({
@@ -161,6 +226,8 @@ export class MediaRepository {
         alt: true,
         thumbnailTimestamp: true,
         createdAt: true,
+        type: true,
+        fileSize: true,
       },
       skip: pageNum * 18,
       take: 18,

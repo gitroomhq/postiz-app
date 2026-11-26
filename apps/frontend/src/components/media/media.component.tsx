@@ -49,11 +49,19 @@ import {
   VerticalDividerIcon,
   NoMediaIcon,
   TrashIcon,
+  PlayIcon,
+  ListViewIcon,
+  GridViewIcon,
 } from '@gitroom/frontend/components/ui/icons';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { useDebounce } from 'use-debounce';
+import {
+  MediaTable,
+  mediaKind,
+} from '@gitroom/frontend/components/media/media.table';
+import { MediaGallery } from '@gitroom/frontend/components/media/media.gallery';
 const Polonto = dynamic(
   () => import('@gitroom/frontend/components/launches/polonto')
 );
@@ -240,6 +248,21 @@ export const MediaBox: FC<{
   );
   const [selected, setSelected] = useState([]);
   const t = useT();
+  // grid of tiles, or a table with the details of each media
+  const [view, setViewRaw] = useState<'grid' | 'list'>('grid');
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('media-view') === 'list') {
+        setViewRaw('list');
+      }
+    } catch (e) {}
+  }, []);
+  const setView = useCallback((next: 'grid' | 'list') => {
+    setViewRaw(next);
+    try {
+      localStorage.setItem('media-view', next);
+    } catch (e) {}
+  }, []);
   const uploaderRef = useRef<any>(null);
   const mediaDirectory = useMediaDirectory();
   const [loading, setLoading] = useState(false);
@@ -371,33 +394,33 @@ export const MediaBox: FC<{
     [toaster, t]
   );
 
+  // the media of the page that fit what is being picked
+  const visibleMedia = useMemo(
+    () =>
+      (data?.results || []).filter((f: any) => {
+        if (type === 'video') {
+          return hasExtension(f.path, 'mp4');
+        } else if (type === 'image') {
+          return !hasExtension(f.path, 'mp4');
+        } else if (type === 'image-static') {
+          return ['jpg', 'jpeg', 'png'].some((ext) =>
+            hasExtension(f.path, ext)
+          );
+        }
+        return true;
+      }),
+    [data?.results, type]
+  );
+
+  // the expanded media opens as a gallery of the page
+  const [galleryIndex, setGalleryIndex] = useState<number | null>(null);
   const maximize = useCallback(
-    (media: Media) => async (e: any) => {
+    (media: Media) => (e: any) => {
       e.stopPropagation();
-      modals.openModal({
-        title: '',
-        top: 10,
-        children: (
-          <div className="w-full h-full p-[50px]">
-            {hasExtension(media.path, 'mp4') ? (
-              <VideoFrame
-                autoplay={true}
-                url={mediaDirectory.set(media.path)}
-              />
-            ) : (
-              <img
-                width="100%"
-                height="100%"
-                className="w-full h-full max-h-[100%] max-w-[100%] object-cover"
-                src={mediaDirectory.set(media.path)}
-                alt="media"
-              />
-            )}
-          </div>
-        ),
-      });
+      const index = visibleMedia.findIndex((m: any) => m.id === media.id);
+      setGalleryIndex(Math.max(0, index));
     },
-    []
+    [visibleMedia]
   );
 
   const deleteImage = useCallback(
@@ -473,6 +496,14 @@ export const MediaBox: FC<{
 
   return (
     <DropFiles disabled={loading} className="flex flex-col flex-1" onDrop={dragAndDrop}>
+      {galleryIndex !== null && !!visibleMedia[galleryIndex] && (
+        <MediaGallery
+          items={visibleMedia}
+          index={galleryIndex}
+          setIndex={setGalleryIndex}
+          onClose={() => setGalleryIndex(null)}
+        />
+      )}
       <div className="flex flex-col flex-1">
         <div
           className={clsx(
@@ -491,6 +522,31 @@ export const MediaBox: FC<{
               placeholder={t('search_media_by_name', 'Search by file name')}
               className="w-full h-[44px] px-[14px] rounded-[8px] bg-newBgColorInner border border-newColColor text-[14px] outline-none focus:border-[#612BD3]"
             />
+          </div>
+          <div className="flex h-[44px] p-[4px] border border-newColColor rounded-[8px] gap-[2px]">
+            {(['grid', 'list'] as const).map((option) => (
+              <div
+                key={option}
+                onClick={() => setView(option)}
+                title={
+                  option === 'grid'
+                    ? t('grid_view', 'Grid view')
+                    : t('list_view', 'List view')
+                }
+                className={clsx(
+                  'w-[36px] flex items-center justify-center rounded-[6px] cursor-pointer',
+                  view === option
+                    ? 'bg-[#612BD3] text-white'
+                    : 'text-newTextColor/70 hover:bg-boxHover'
+                )}
+              >
+                {option === 'grid' ? (
+                  <GridViewIcon size={18} />
+                ) : (
+                  <ListViewIcon size={18} />
+                )}
+              </div>
+            ))}
           </div>
           <input
             type="file"
@@ -604,7 +660,17 @@ export const MediaBox: FC<{
                 ))}
               </>
             )}
-            {data?.results
+            {view === 'list' && !isLoading && !!data?.results?.length && (
+              <MediaTable
+                results={visibleMedia}
+                selected={selected}
+                standalone={standalone}
+                onSelect={addRemoveSelected}
+                onPreview={maximize as any}
+                onDelete={deleteImage as any}
+              />
+            )}
+            {view === 'grid' && data?.results
               ?.filter((f: any) => {
                 if (type === 'video') {
                   return hasExtension(f.path, 'mp4');
@@ -649,6 +715,23 @@ export const MediaBox: FC<{
                       />
                     )}
                     <div
+                      className={clsx(
+                        'absolute top-[8px] start-[8px] z-[100] text-[10px] font-[600] uppercase rounded-[4px] px-[6px] py-[1px] bg-black/60 text-white flex items-center gap-[4px]'
+                      )}
+                    >
+                      {mediaKind(media) === 'video' && <PlayIcon size={9} />}
+                      {mediaKind(media) === 'video'
+                        ? t('video', 'Video')
+                        : mediaKind(media) === 'gif'
+                        ? 'GIF'
+                        : t('photo', 'Photo')}
+                    </div>
+                    <div
+                      title={`${media.originalName || media.name} · ${
+                        media.createdAt
+                          ? new Date(media.createdAt).toLocaleString()
+                          : ''
+                      }`}
                       className={clsx(
                         'absolute bottom-[10px] start-[10px] end-[10px] z-[100] truncate text-end mobile:text-[12px] rounded-[4px] px-[6px] bg-black/60 text-white',
                         !standalone && 'mobile:hidden'
@@ -929,7 +1012,32 @@ export const MultiMediaComponent: FC<{
                         <MediaSettingsIcon className="cursor-pointer relative z-[200]" />
                       </div>
                       {hasExtension(media?.path, 'mp4') ? (
-                        <VideoFrame url={mediaDirectory.set(media?.path)} />
+                        <>
+                          <VideoFrame url={mediaDirectory.set(media?.path)} />
+                          {/* plays the video, with sound and controls */}
+                          <div
+                            title={t('play_video', 'Play video')}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              modals.openModal({
+                                title: '',
+                                size: '900px',
+                                children: (
+                                  <div className="w-full flex justify-center">
+                                    <VideoFrame
+                                      autoplay={true}
+                                      controls={true}
+                                      url={mediaDirectory.set(media?.path)}
+                                    />
+                                  </div>
+                                ),
+                              });
+                            }}
+                            className="absolute start-[2px] bottom-[2px] z-[10] w-[16px] h-[16px] mobile:w-[22px] mobile:h-[22px] rounded-full bg-black/70 text-white flex items-center justify-center hover:bg-black"
+                          >
+                            <PlayIcon size={10} />
+                          </div>
+                        </>
                       ) : (
                         <img
                           className="w-full h-full object-cover rounded-[4px] mobile:rounded-[8px]"
