@@ -1,3 +1,4 @@
+import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
 import clsx from 'clsx';
@@ -130,7 +131,10 @@ export const GeneralPreviewComponent: FC<{
                     <a
                       key={`image_${index}`}
                       className="flex-1"
-                      href={mediaDir.set(image.path)}
+                      // a video plays in place: only pictures open in a new tab
+              {...(hasExtension(image.path, 'mp4')
+                ? {}
+                : { href: mediaDir.set(image.path) })}
                       target="_blank"
                     >
                       <VideoOrImage
