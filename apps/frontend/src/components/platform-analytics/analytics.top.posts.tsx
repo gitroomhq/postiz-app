@@ -110,7 +110,7 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
             key={column}
             onClick={() => setSortBy(column)}
             className={clsx(
-              'w-[90px] text-end uppercase truncate',
+              'w-[110px] text-end uppercase truncate',
               column === sortColumn && 'text-newTextColor'
             )}
           >
@@ -125,7 +125,7 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
           href={post.releaseURL || undefined}
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-[12px] p-[8px] rounded-[8px] hover:bg-boxHover mobile:flex-col mobile:items-stretch"
+          className="flex items-center gap-[12px] p-[8px] min-w-0 rounded-[8px] hover:bg-boxHover mobile:flex-col mobile:items-stretch"
         >
           <div className="flex flex-1 items-center gap-[12px] min-w-0">
             <div className="w-[40px] h-[40px] shrink-0 rounded-[6px] overflow-hidden bg-newBgLineColor flex items-center justify-center">
@@ -166,7 +166,7 @@ export const TopPosts: FC<{ integrationId: string; date: number }> = ({
               return (
                 <div
                   key={column}
-                  className="w-[90px] text-end text-[14px] tabular-nums mobile:w-auto mobile:text-start"
+                  className="w-[110px] text-end text-[14px] tabular-nums mobile:w-auto mobile:text-start"
                 >
                   <span className="hidden mobile:inline text-textItemBlur">
                     {column}{' '}
