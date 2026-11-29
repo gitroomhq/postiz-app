@@ -952,5 +952,13 @@
   "add_clipping_minutes": "Aggiungi minuti per la creazione di clip",
   "current_period_started_on": "Il periodo di fatturazione in corso è iniziato il:",
   "granted_clipping_minutes": "Minuti per la creazione di clip assegnati in questo periodo:",
-  "granted_credits_one_off": "I crediti concessi sono una tantum: valgono solo per il periodo di fatturazione in corso.\nI crediti non utilizzati scadono all’inizio del periodo successivo e si rinnovano solo i crediti inclusi nel piano."
+  "granted_credits_one_off": "I crediti concessi sono una tantum: valgono solo per il periodo di fatturazione in corso.\nI crediti non utilizzati scadono all’inizio del periodo successivo e si rinnovano solo i crediti inclusi nel piano.",
+  "analytics_vs_previous": "rispetto a {{value}}",
+  "analytics_latest": "Ultimo valore",
+  "analytics_average": "Media",
+  "analytics_average_per_day": "Media giornaliera",
+  "analytics_per_day": "{{value}} al giorno",
+  "analytics_peak": "Picco di {{value}} il {{date}}",
+  "analytics_top_posts": "Post migliori",
+  "analytics_more_metrics": "Altre metriche"
 }

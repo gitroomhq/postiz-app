@@ -1304,6 +1304,45 @@ export class PostsRepository {
     });
   }
 
+  // The channel's latest published posts that are linked to their post on
+  // the platform, newest first
+  async getPublishedPostsByIntegration(
+    orgId: string,
+    integrationId: string,
+    since: Date,
+    take: number
+  ) {
+    return this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        integrationId,
+        state: 'PUBLISHED',
+        publishDate: {
+          gte: since,
+        },
+        deletedAt: null,
+        parentPostId: null,
+        releaseId: {
+          not: null,
+        },
+        NOT: {
+          releaseId: 'missing',
+        },
+      },
+      orderBy: {
+        publishDate: 'desc',
+      },
+      take,
+      select: {
+        id: true,
+        content: true,
+        image: true,
+        publishDate: true,
+        releaseURL: true,
+      },
+    });
+  }
+
   async getPostsSince(orgId: string, since: string) {
     return this._post.model.post.findMany({
       where: {

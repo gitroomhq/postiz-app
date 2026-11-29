@@ -1546,14 +1546,19 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
     if (process.env.DISABLE_X_ANALYTICS) {
       return [];
     }
 
-    const until = dayjs().endOf('day');
-    const since = dayjs().subtract(date > 100 ? 100 : date, 'day');
+    // offset moves the window back (offset = date is the previous period).
+    // analyticsPreviousPeriod stays off: X bills every request, so loading
+    // the previous period would double the cost of each analytics view
+    const end = dayjs().subtract(offset, 'day');
+    const until = offset ? end : end.endOf('day');
+    const since = end.subtract(date > 100 ? 100 : date, 'day');
 
     const [accessTokenSplit, accessSecretSplit] = accessToken.split(':');
     const client = new TwitterApi({
@@ -1616,6 +1621,8 @@ export class XProvider extends SocialAbstract implements SocialProvider {
       return Object.entries(metrics).map(([key, value]) => ({
         label: key.replace('_count', '').replace('_', ' ').toUpperCase(),
         percentageChange: 5,
+        // a start and an end value, the window's total: not a daily series
+        notDaily: true,
         data: [
           {
             total: String(0),

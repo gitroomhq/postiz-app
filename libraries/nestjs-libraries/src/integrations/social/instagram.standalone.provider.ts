@@ -285,11 +285,17 @@ export class InstagramStandaloneProvider
     return [7, 30];
   }
 
-  async analytics(id: string, accessToken: string, date: number) {
+  async analytics(
+    id: string,
+    accessToken: string,
+    date: number,
+    offset = 0
+  ) {
     return instagramProvider.analytics(
       id,
       accessToken,
       date,
+      offset,
       'graph.instagram.com'
     );
   }

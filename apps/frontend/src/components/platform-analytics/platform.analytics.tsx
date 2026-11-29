@@ -11,7 +11,7 @@ import {
 } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { RenderAnalytics } from '@gitroom/frontend/components/platform-analytics/render.analytics';
-import { Select } from '@gitroom/react/form/select';
+import dayjs from 'dayjs';
 import { Button } from '@gitroom/react/form/button';
 import { useRouter } from 'next/navigation';
 import { useToaster } from '@gitroom/react/toaster/toaster';
@@ -272,20 +272,33 @@ export const PlatformAnalytics = () => {
       <div className="bg-newBgColorInner flex-1 flex-col flex p-[20px] mobile:p-[12px] gap-[12px]">
         {!!options.length && (
           <div className="flex-1 flex flex-col gap-[14px]">
-            <div className="max-w-[200px]">
-              <Select
-                label=""
-                name="date"
-                disableForm={true}
-                hideErrors={true}
-                onChange={(e) => setKey(+e.target.value)}
-              >
+            <div className="flex items-center justify-between gap-[12px] mobile:flex-col mobile:items-stretch">
+              <div className="flex flex-col min-w-0">
+                <div className="text-[18px] font-[600] truncate">
+                  {currentIntegration?.name}
+                </div>
+                <div className="text-[13px] text-textItemBlur">
+                  {dayjs().subtract(keys, 'day').format('MMM D')} -{' '}
+                  {dayjs().format('MMM D, YYYY')}
+                </div>
+              </div>
+              <div className="flex p-[4px] border border-newTableBorder rounded-[8px] text-[14px] font-[500]">
                 {options.map((option) => (
-                  <option key={option.key} value={option.key}>
+                  <button
+                    type="button"
+                    key={option.key}
+                    onClick={() => setKey(option.key)}
+                    className={clsx(
+                      'pt-[6px] pb-[5px] px-[12px] min-w-[80px] text-center rounded-[6px] mobile:flex-1 mobile:min-w-0',
+                      keys === option.key
+                        ? 'text-textItemFocused bg-boxFocused'
+                        : 'text-textItemBlur'
+                    )}
+                  >
                     {option.value}
-                  </option>
+                  </button>
                 ))}
-              </Select>
+              </div>
             </div>
             <div className="flex-1">
               {!!keys && !!currentIntegration && !refresh && (

@@ -952,5 +952,13 @@
   "add_clipping_minutes": "Clipping-Minuten hinzufügen",
   "current_period_started_on": "Beginn des aktuellen Abrechnungszeitraums:",
   "granted_clipping_minutes": "Für diesen Abrechnungszeitraum gewährte Clipping-Minuten:",
-  "granted_credits_one_off": "Gewährte Guthaben werden einmalig vergeben und gelten nur im aktuellen Abrechnungszeitraum.\nNicht genutztes Guthaben verfällt mit Beginn des nächsten Abrechnungszeitraums. Nur das im Tarif enthaltene Guthaben wird erneuert."
+  "granted_credits_one_off": "Gewährte Guthaben werden einmalig vergeben und gelten nur im aktuellen Abrechnungszeitraum.\nNicht genutztes Guthaben verfällt mit Beginn des nächsten Abrechnungszeitraums. Nur das im Tarif enthaltene Guthaben wird erneuert.",
+  "analytics_vs_previous": "vs. {{value}}",
+  "analytics_latest": "Letzter Wert",
+  "analytics_average": "Durchschnitt",
+  "analytics_average_per_day": "Durchschnitt pro Tag",
+  "analytics_per_day": "{{value}} pro Tag",
+  "analytics_peak": "Spitze {{value}} am {{date}}",
+  "analytics_top_posts": "Top-Beiträge",
+  "analytics_more_metrics": "Weitere Kennzahlen"
 }

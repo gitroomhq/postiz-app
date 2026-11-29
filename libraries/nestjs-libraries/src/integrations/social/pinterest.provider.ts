@@ -581,13 +581,21 @@ export class PinterestProvider
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
-    const until = dayjs().format('YYYY-MM-DD');
-    // Pinterest analytics only cover the last 90 days (89 for a UTC safety margin)
-    const since = dayjs()
-      .subtract(Math.min(date, 89), 'day')
-      .format('YYYY-MM-DD');
+    // offset moves the window back. analyticsPreviousPeriod stays off:
+    // Pinterest analytics only cover the last 90 days (89 for a UTC safety
+    // margin), the previous 90 days would start 180 days back, so a window
+    // reaching past the limit is cut there
+    const end = dayjs().subtract(offset, 'day');
+    const limit = dayjs().subtract(89, 'day');
+    const start = end.subtract(date, 'day');
+    if (end.isBefore(limit)) {
+      return [];
+    }
+    const until = end.format('YYYY-MM-DD');
+    const since = (start.isBefore(limit) ? limit : start).format('YYYY-MM-DD');
 
     const {
       all: { daily_metrics },
@@ -636,11 +644,12 @@ export class PinterestProvider
         return acc;
       },
       [
-        { label: 'Pin click rate', data: [] as any[] },
-        { label: 'Impressions', data: [] as any[] },
-        { label: 'Pin Clicks', data: [] as any[] },
-        { label: 'Engagement', data: [] as any[] },
-        { label: 'Saves', data: [] as any[] },
+        // a 0-1 ratio per day, averaged over the period
+        { label: 'Pin click rate', average: true, ratio: true, data: [] as any[] },
+        { label: 'Impressions', aggregation: 'sum', data: [] as any[] },
+        { label: 'Pin Clicks', aggregation: 'sum', data: [] as any[] },
+        { label: 'Engagement', aggregation: 'sum', data: [] as any[] },
+        { label: 'Saves', aggregation: 'sum', data: [] as any[] },
       ]
     );
   }

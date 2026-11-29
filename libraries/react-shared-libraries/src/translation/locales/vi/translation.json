@@ -952,5 +952,13 @@
   "add_clipping_minutes": "Thêm phút cắt clip",
   "current_period_started_on": "Kỳ hiện tại bắt đầu vào:",
   "granted_clipping_minutes": "Số phút cắt clip được cấp trong kỳ này:",
-  "granted_credits_one_off": "Tín dụng được cấp là tín dụng một lần: chúng chỉ có hiệu lực trong kỳ thanh toán hiện tại.\nKhi kỳ thanh toán tiếp theo bắt đầu, số tín dụng chưa sử dụng sẽ hết hiệu lực và chỉ tín dụng đi kèm gói được cấp lại."
+  "granted_credits_one_off": "Tín dụng được cấp là tín dụng một lần: chúng chỉ có hiệu lực trong kỳ thanh toán hiện tại.\nKhi kỳ thanh toán tiếp theo bắt đầu, số tín dụng chưa sử dụng sẽ hết hiệu lực và chỉ tín dụng đi kèm gói được cấp lại.",
+  "analytics_vs_previous": "so với {{value}}",
+  "analytics_latest": "Giá trị mới nhất",
+  "analytics_average": "Trung bình",
+  "analytics_average_per_day": "Trung bình mỗi ngày",
+  "analytics_per_day": "{{value}} mỗi ngày",
+  "analytics_peak": "Cao nhất {{value}} vào {{date}}",
+  "analytics_top_posts": "Bài đăng nổi bật",
+  "analytics_more_metrics": "Chỉ số khác"
 }

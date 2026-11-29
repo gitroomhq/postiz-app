@@ -27,6 +27,8 @@ export class LinkedinPageProvider
   override isBetweenSteps = true;
   pageRequiredToPost = true;
   override refreshWait = true;
+  // LinkedIn keeps 12 months of statistics, so the previous period loads too
+  analyticsPreviousPeriod = true;
   override maxConcurrentJob = 2; // LinkedIn Page has professional posting limits
   override scopes = [
     'openid',
@@ -359,10 +361,13 @@ export class LinkedinPageProvider
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
-    const endDate = dayjs().unix() * 1000;
-    const startDate = dayjs().subtract(date, 'days').unix() * 1000;
+    // offset moves the window back, its length stays `date` days
+    const end = dayjs().subtract(offset, 'days');
+    const endDate = end.unix() * 1000;
+    const startDate = end.subtract(date, 'days').unix() * 1000;
 
     const { elements }: { elements: Root[]; paging: any } = await (
       await fetch(
@@ -478,6 +483,11 @@ export class LinkedinPageProvider
         key as 'Page Views' | 'Organic Followers' | 'Paid Followers'
       ],
       percentageChange: 5,
+      // every count is per day (followers are the day's gains), engagement
+      // is the day's (clicks + likes + comments + shares) / impressions
+      ...(key === 'Engagement'
+        ? { average: true, ratio: true }
+        : { aggregation: 'sum' as const }),
     }));
   }
 
@@ -601,6 +611,8 @@ export class LinkedinPageProvider
         label,
         data,
         percentageChange: 0,
+        // engagement is a 0-1 ratio
+        ...(label === 'Engagement' ? { average: true, ratio: true } : {}),
       }));
 
     return result as any;

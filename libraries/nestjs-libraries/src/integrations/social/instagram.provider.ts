@@ -1292,11 +1292,15 @@ export class InstagramProvider
     id: string,
     token: string,
     date: number,
+    offset = 0,
     type = 'graph.facebook.com'
   ): Promise<AnalyticsData[]> {
     const [accessToken, userToken] = token.split('___');
-    const until = dayjs().startOf('day').unix();
-    const since = dayjs().subtract(date, 'day').unix();
+    // offset moves the window back, its length stays `date` days. No
+    // previous period: follower_count returns only the last 30 days.
+    const end = dayjs().subtract(offset, 'day');
+    const until = end.startOf('day').unix();
+    const since = end.subtract(date, 'day').unix();
 
     const { data, ...all } = await (
       await fetch(
@@ -1311,25 +1315,51 @@ export class InstagramProvider
     ).json();
 
     // Separate requests, so a metric Instagram rejects can't drop the existing ones above
-    const { data: data3 } = await (
-      await fetch(
-        `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=accounts_engaged,reposts&access_token=${accessToken}&period=day&since=${since}&until=${until}`
-      )
-    ).json();
+    // the requests added after the two above never fail the whole response
+    const data3 = await fetch(
+      `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=accounts_engaged,reposts,total_interactions&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+    )
+      .then((res) => res.json())
+      .then((res) => res.data || [])
+      .catch(() => []);
 
-    // Only these metrics support the media_product_type breakdown
-    const { data: data4 } = await (
-      await fetch(
-        `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=views,reach,total_interactions&breakdown=media_product_type&access_token=${accessToken}&period=day&since=${since}&until=${until}`
-      )
-    ).json();
+    // A breakdown fails the whole request when one of its metrics doesn't
+    // support it, so each split is asked on its own. The follower split is
+    // documented as follow_type for reach and follower_type for views.
+    const breakdown = async (metrics: string, by: string) => {
+      try {
+        return (
+          (
+            await (
+              await fetch(
+                `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=${metrics}&breakdown=${by}&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+              )
+            ).json()
+          ).data || []
+        );
+      } catch (err) {
+        return [];
+      }
+    };
 
-    const analytics = [];
+    const [byContentType, reachByFollowers, viewsByFollowers] =
+      await Promise.all([
+        breakdown(
+          'views,reach,total_interactions,likes,comments,shares,saves',
+          'media_product_type'
+        ),
+        breakdown('reach', 'follow_type'),
+        breakdown('views', 'follower_type'),
+      ]);
+
+    const analytics: any[] = [];
 
     analytics.push(
       ...(data?.map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
+        // reach counts unique accounts per day, new followers add up
+        aggregation: d.name === 'reach' ? 'average' : 'sum',
         data: d.values.map((v: any) => ({
           total: v.value,
           date: dayjs(v.end_time).format('YYYY-MM-DD'),
@@ -1344,44 +1374,80 @@ export class InstagramProvider
         data: [
           {
             total: d.total_value?.value,
-            date: dayjs().format('YYYY-MM-DD'),
+            date: end.format('YYYY-MM-DD'),
           },
         ],
       }))
     );
 
-    for (const d of data4 || []) {
-      // views and reach are already loaded above, only the Reels part is new
-      if (d.name === 'total_interactions') {
-        analytics.push({
-          label: this.setTitle(d.name),
-          percentageChange: 5,
-          data: [
-            {
-              total: d.total_value?.value,
-              date: dayjs().format('YYYY-MM-DD'),
-            },
-          ],
-        });
+    // Each split goes inside the card of its metric. The content type request
+    // creates a card its plain request didn't return.
+    const addBreakdowns = (
+      list: any[],
+      label: string,
+      names: Record<string, string>,
+      create: boolean
+    ) => {
+      for (const d of list) {
+        let card = analytics.find((p) => p.label === this.setTitle(d.name));
+        if (!card && create) {
+          card = {
+            label: this.setTitle(d.name),
+            percentageChange: 5,
+            data: [
+              {
+                total: d.total_value?.value || 0,
+                date: end.format('YYYY-MM-DD'),
+              },
+            ],
+          };
+          analytics.push(card);
+        }
+
+        const breakdowns = this.toBreakdown(
+          label,
+          this.breakdownValues(d),
+          names
+        );
+        if (card && breakdowns.length) {
+          card.breakdowns = [...(card.breakdowns || []), ...breakdowns];
+        }
       }
+    };
 
-      const reels = d.total_value?.breakdowns?.[0]?.results?.find((r: any) =>
-        ['REEL', 'REELS'].includes(r.dimension_values?.[0])
-      );
+    addBreakdowns(
+      byContentType,
+      'Content type',
+      {
+        post: 'Posts',
+        carousel_container: 'Carousels',
+        reel: 'Reels',
+        reels: 'Reels',
+        story: 'Stories',
+        ad: 'Ads',
+      },
+      true
+    );
 
-      analytics.push({
-        label: `Reels ${this.setTitle(d.name)}`,
-        percentageChange: 5,
-        data: [
-          {
-            total: reels?.value || 0,
-            date: dayjs().format('YYYY-MM-DD'),
-          },
-        ],
-      });
-    }
+    const followers = {
+      follower: 'Followers',
+      non_follower: 'Non-followers',
+    };
+    addBreakdowns(reachByFollowers, 'Audience', followers, false);
+    addBreakdowns(viewsByFollowers, 'Audience', followers, false);
 
     return analytics;
+  }
+
+  // { dimension value: count } of the first breakdown of an insights metric
+  private breakdownValues(metric: any): Record<string, number> {
+    return (metric?.total_value?.breakdowns?.[0]?.results || []).reduce(
+      (all: Record<string, number>, result: any) => ({
+        ...all,
+        [result.dimension_values?.[0]]: result.value,
+      }),
+      {}
+    );
   }
 
   music(accessToken: string, data: { q: string }) {
@@ -1451,10 +1517,12 @@ export class InstagramProvider
   ): Promise<AnalyticsData[]> {
     const [accessToken, userToken] = token.split('___');
     const today = dayjs().format('YYYY-MM-DD');
-    const loadMetrics = async (metrics: string) => {
+    const loadMetrics = async (metrics: string, breakdown = '') => {
       const { data } = await (
         await fetch(
-          `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=${metrics}&access_token=${accessToken}`
+          `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=${metrics}${
+            breakdown ? `&breakdown=${breakdown}` : ''
+          }&access_token=${accessToken}`
         )
       ).json();
       return data || [];
@@ -1478,31 +1546,76 @@ export class InstagramProvider
             ]
           : media_product_type === 'STORY'
           ? [
-              'views,reach,shares,replies',
-              'total_interactions,follows,profile_visits,navigation',
+              'views,reach,saved,likes,comments,shares',
+              'replies,total_interactions,follows,profile_visits,navigation',
             ]
           : [
               'views,reach,saved,likes,comments,shares',
               'reposts,total_interactions,follows,profile_visits',
             ];
 
-      // Fetch media insights from Instagram Graph API
-      const data = (
-        await Promise.all([loadMetrics(baseMetrics), loadMetrics(extraMetrics)])
-      ).flat();
+      // The metric of each media type that Instagram splits by action, asked
+      // on its own since only that metric supports the breakdown
+      const split =
+        media_product_type === 'STORY'
+          ? {
+              metric: 'navigation',
+              by: 'story_navigation_action_type',
+              label: 'Story Navigation',
+              names: {
+                tap_forward: 'Tap forward',
+                tap_back: 'Tap back',
+                tap_exit: 'Exit',
+                swipe_forward: 'Swipe forward',
+              },
+            }
+          : media_product_type === 'REELS'
+          ? undefined
+          : {
+              metric: 'profile_activity',
+              by: 'action_type',
+              label: 'Profile Activity',
+              names: {
+                bio_link_clicked: 'Bio link',
+                call: 'Call',
+                email: 'Email',
+                text: 'Text',
+                direction: 'Directions',
+                other: 'Other',
+              },
+            };
 
-      if (data.length === 0) {
+      // The metrics every media type was asked before, so they come back the
+      // same; a story, which doesn't support them all, then gets its own
+      const loadBase = async () => {
+        const loaded = await loadMetrics(baseMetrics);
+        return loaded.length || media_product_type !== 'STORY'
+          ? loaded
+          : loadMetrics('views,reach,shares');
+      };
+
+      // Fetch media insights from Instagram Graph API
+      const [base, extra, splitData] = await Promise.all([
+        loadBase(),
+        loadMetrics(extraMetrics),
+        split ? loadMetrics(split.metric, split.by) : [],
+      ]);
+      const data = [...base, ...extra];
+
+      if (data.length === 0 && splitData.length === 0) {
         return [];
       }
 
       const result: AnalyticsData[] = [];
 
       for (const metric of data) {
-        const value = metric.values?.[0]?.value ?? metric.total_value?.value;
+        const value = metric.values
+          ? metric.values[0]?.value
+          : metric.total_value?.value;
         if (value === undefined) continue;
 
         let label = '';
-        let total = Number(value);
+        let total = value;
         let average = false;
 
         switch (metric.name) {
@@ -1548,11 +1661,11 @@ export class InstagramProvider
           // Watch times come in milliseconds
           case 'ig_reels_avg_watch_time':
             label = 'Average Seconds Watched';
-            total = Math.round(total / 1000);
+            total = Math.round(Number(value) / 1000);
             break;
           case 'ig_reels_video_view_total_time':
             label = 'Minutes Watched';
-            total = Math.round(total / 60000);
+            total = Math.round(Number(value) / 60000);
             break;
           case 'reels_skip_rate':
             label = 'Skip Rate';
@@ -1568,6 +1681,32 @@ export class InstagramProvider
             data: [{ total: String(total), date: today }],
           });
         }
+      }
+
+      // The split goes inside the card of its metric, created when the metric
+      // is only asked with the breakdown (profile activity)
+      for (const metric of splitData) {
+        const breakdowns = this.toBreakdown(
+          'Action',
+          this.breakdownValues(metric),
+          split?.names
+        );
+        if (!split || !breakdowns.length) {
+          continue;
+        }
+
+        let card = result.find((p) => p.label === split.label);
+        if (!card) {
+          card = {
+            label: split.label,
+            percentageChange: 0,
+            data: [
+              { total: String(metric.total_value?.value || 0), date: today },
+            ],
+          };
+          result.push(card);
+        }
+        card.breakdowns = [...(card.breakdowns || []), ...breakdowns];
       }
 
       return result;

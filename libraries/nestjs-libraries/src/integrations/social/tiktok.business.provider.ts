@@ -1061,6 +1061,10 @@ export class TiktokBusinessProvider
 
       const userStats = userStatsData?.data;
 
+      // Every value is a snapshot taken now (lifetime account counts and the
+      // lifetime counts of the latest videos), hence 'latest'. The daily
+      // business/get metrics that could load a previous period need the
+      // user.insights scope, which this provider does not request.
       const result: AnalyticsData[] = [];
 
       if (userStats) {
@@ -1068,6 +1072,7 @@ export class TiktokBusinessProvider
           result.push({
             label: 'Followers',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.followers_count), date: today }],
           });
         }
@@ -1076,6 +1081,7 @@ export class TiktokBusinessProvider
           result.push({
             label: 'Following',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.following_count), date: today }],
           });
         }
@@ -1084,6 +1090,7 @@ export class TiktokBusinessProvider
           result.push({
             label: 'Total Likes',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.total_likes), date: today }],
           });
         }
@@ -1092,6 +1099,7 @@ export class TiktokBusinessProvider
           result.push({
             label: 'Videos',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.videos_count), date: today }],
           });
         }
@@ -1122,24 +1130,28 @@ export class TiktokBusinessProvider
         result.push({
           label: 'Views',
           percentageChange: 0,
+          aggregation: 'latest',
           data: [{ total: String(totalViews), date: today }],
         });
 
         result.push({
           label: 'Recent Likes',
           percentageChange: 0,
+          aggregation: 'latest',
           data: [{ total: String(totalLikes), date: today }],
         });
 
         result.push({
           label: 'Recent Comments',
           percentageChange: 0,
+          aggregation: 'latest',
           data: [{ total: String(totalComments), date: today }],
         });
 
         result.push({
           label: 'Recent Shares',
           percentageChange: 0,
+          aggregation: 'latest',
           data: [{ total: String(totalShares), date: today }],
         });
       }

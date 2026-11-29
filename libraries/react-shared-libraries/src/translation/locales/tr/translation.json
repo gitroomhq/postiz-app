@@ -952,5 +952,13 @@
   "add_clipping_minutes": "Klip oluşturma dakikası ekle",
   "current_period_started_on": "Mevcut dönemin başlangıç tarihi:",
   "granted_clipping_minutes": "Bu dönemde verilen klip oluşturma dakikaları:",
-  "granted_credits_one_off": "Verilen krediler tek seferliktir: yalnızca mevcut fatura döneminde geçerlidir.\nBir sonraki dönem başladığında kullanılmayan krediler geçerliliğini yitirir ve yalnızca plan kapsamındaki krediler yenilenir."
+  "granted_credits_one_off": "Verilen krediler tek seferliktir: yalnızca mevcut fatura döneminde geçerlidir.\nBir sonraki dönem başladığında kullanılmayan krediler geçerliliğini yitirir ve yalnızca plan kapsamındaki krediler yenilenir.",
+  "analytics_vs_previous": "önceki: {{value}}",
+  "analytics_latest": "Son değer",
+  "analytics_average": "Ortalama",
+  "analytics_average_per_day": "Günlük ortalama",
+  "analytics_per_day": "Günde {{value}}",
+  "analytics_peak": "{{date}} tarihinde zirve {{value}}",
+  "analytics_top_posts": "En iyi gönderiler",
+  "analytics_more_metrics": "Diğer metrikler"
 }

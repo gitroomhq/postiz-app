@@ -952,5 +952,13 @@
   "add_clipping_minutes": "添加剪辑分钟数",
   "current_period_started_on": "当前计费周期开始日期：",
   "granted_clipping_minutes": "本计费周期发放的剪辑分钟数：",
-  "granted_credits_one_off": "赠送额度为一次性额度，仅在当前计费周期内有效。\n下一个计费周期开始时，未用完的赠送额度将失效，只有套餐额度会续发。"
+  "granted_credits_one_off": "赠送额度为一次性额度，仅在当前计费周期内有效。\n下一个计费周期开始时，未用完的赠送额度将失效，只有套餐额度会续发。",
+  "analytics_vs_previous": "对比 {{value}}",
+  "analytics_latest": "最新值",
+  "analytics_average": "平均值",
+  "analytics_average_per_day": "日均",
+  "analytics_per_day": "每天 {{value}}",
+  "analytics_peak": "峰值 {{value}}（{{date}}）",
+  "analytics_top_posts": "热门帖子",
+  "analytics_more_metrics": "更多指标"
 }

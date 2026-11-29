@@ -952,5 +952,13 @@
   "add_clipping_minutes": "Ajouter des minutes de création d’extraits",
   "current_period_started_on": "La période en cours a débuté le :",
   "granted_clipping_minutes": "Minutes de création d’extraits accordées pour cette période :",
-  "granted_credits_one_off": "Les crédits accordés sont ponctuels : ils ne sont valables que pendant la période de facturation en cours.\nLes crédits inutilisés expirent au début de la période suivante, et seuls les crédits inclus dans le forfait sont renouvelés."
+  "granted_credits_one_off": "Les crédits accordés sont ponctuels : ils ne sont valables que pendant la période de facturation en cours.\nLes crédits inutilisés expirent au début de la période suivante, et seuls les crédits inclus dans le forfait sont renouvelés.",
+  "analytics_vs_previous": "contre {{value}}",
+  "analytics_latest": "Dernière valeur",
+  "analytics_average": "Moyenne",
+  "analytics_average_per_day": "Moyenne par jour",
+  "analytics_per_day": "{{value}} par jour",
+  "analytics_peak": "Pic de {{value}} le {{date}}",
+  "analytics_top_posts": "Meilleures publications",
+  "analytics_more_metrics": "Autres indicateurs"
 }

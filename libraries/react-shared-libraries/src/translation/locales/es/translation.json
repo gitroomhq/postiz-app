@@ -952,5 +952,13 @@
   "add_clipping_minutes": "Añadir minutos de recorte",
   "current_period_started_on": "El período actual comenzó el:",
   "granted_clipping_minutes": "Minutos de recorte concedidos en este período:",
-  "granted_credits_one_off": "Los créditos otorgados se conceden una sola vez y solo son válidos durante el período de facturación actual.\nLos créditos no utilizados caducan al comenzar el siguiente período y solo se renuevan los créditos del plan."
+  "granted_credits_one_off": "Los créditos otorgados se conceden una sola vez y solo son válidos durante el período de facturación actual.\nLos créditos no utilizados caducan al comenzar el siguiente período y solo se renuevan los créditos del plan.",
+  "analytics_vs_previous": "frente a {{value}}",
+  "analytics_latest": "Último valor",
+  "analytics_average": "Promedio",
+  "analytics_average_per_day": "Promedio diario",
+  "analytics_per_day": "{{value}} por día",
+  "analytics_peak": "Pico de {{value}} el {{date}}",
+  "analytics_top_posts": "Publicaciones destacadas",
+  "analytics_more_metrics": "Más métricas"
 }
