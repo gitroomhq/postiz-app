@@ -46,6 +46,12 @@ If the post is published but Postiz does not know its id on the platform, the re
               z.object({
                 label: z.string().describe('The metric name'),
                 percentageChange: z.number(),
+                average: z
+                  .boolean()
+                  .optional()
+                  .describe(
+                    'The metric is a rate or an average: average its data points instead of adding them up'
+                  ),
                 data: z.array(
                   z.object({
                     total: z.string(),
@@ -83,6 +89,7 @@ If the post is published but Postiz does not know its id on the platform, the re
             analytics: analytics.map((p) => ({
               label: p.label || '',
               percentageChange: p.percentageChange || 0,
+              ...(p.average ? { average: true } : {}),
               data: (p.data || []).map((d) => ({
                 total: String(d.total ?? ''),
                 date: String(d.date),

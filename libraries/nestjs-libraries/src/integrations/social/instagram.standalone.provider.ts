@@ -281,6 +281,10 @@ export class InstagramStandaloneProvider
     );
   }
 
+  analyticsDays() {
+    return [7, 30];
+  }
+
   async analytics(id: string, accessToken: string, date: number) {
     return instagramProvider.analytics(
       id,
@@ -294,13 +298,15 @@ export class InstagramStandaloneProvider
     integrationId: string,
     accessToken: string,
     postId: string,
-    date: number
+    date: number,
+    integration?: Integration
   ) {
     return instagramProvider.postAnalytics(
       integrationId,
       accessToken,
       postId,
       date,
+      integration,
       'graph.instagram.com'
     );
   }

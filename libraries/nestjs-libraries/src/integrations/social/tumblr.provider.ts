@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
@@ -16,6 +17,7 @@ import FormDataUpload from 'form-data';
 import { lookup } from 'mime-types';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
+import dayjs from 'dayjs';
 
 const TUMBLR_API_URL = 'https://api.tumblr.com/v2';
 const TUMBLR_USER_AGENT = 'Postiz/1.0 (+https://postiz.com)';
@@ -89,6 +91,9 @@ export class TumblrProvider extends SocialAbstract implements SocialProvider {
   name = 'Tumblr';
   isBetweenSteps = true;
   scopes = ['write', 'offline_access'];
+  // postAnalytics reads with the app API key, refreshing the short-lived user
+  // token for it would only rotate it
+  noRefreshBeforeCall = true;
   editor = 'normal' as const;
   dto = TumblrDto;
 
@@ -399,6 +404,98 @@ export class TumblrProvider extends SocialAbstract implements SocialProvider {
         releaseURL: `https://www.tumblr.com/${id}/${postId}`,
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    try {
+      // The posts and notes endpoints authenticate with the app's API key
+      // (the OAuth consumer key), not with the user token
+      const posts = await (
+        await this.fetch(
+          `${TUMBLR_API_URL}/blog/${encodeURIComponent(
+            integrationId
+          )}/posts?id=${postId}&api_key=${process.env.TUMBLR_CLIENT_ID}`,
+          {
+            headers: {
+              'User-Agent': TUMBLR_USER_AGENT,
+            },
+          }
+        )
+      ).json();
+
+      const post = posts.response?.posts?.[0];
+
+      if (!post) {
+        return [];
+      }
+
+      // Only the conversation mode returns the likes and reblogs totals
+      let notes: any = {};
+      try {
+        notes = await (
+          await this.fetch(
+            `${TUMBLR_API_URL}/blog/${encodeURIComponent(
+              integrationId
+            )}/notes?id=${postId}&mode=conversation&api_key=${
+              process.env.TUMBLR_CLIENT_ID
+            }`,
+            {
+              headers: {
+                'User-Agent': TUMBLR_USER_AGENT,
+              },
+            }
+          )
+        ).json();
+      } catch (err: any) {
+        // The notes count above is still shown
+        console.error(
+          'Error fetching Tumblr post analytics:',
+          err?.cause?.code || err?.message || err
+        );
+      }
+
+      const result: AnalyticsData[] = [];
+
+      if (post.note_count !== undefined) {
+        result.push({
+          label: 'Notes',
+          percentageChange: 0,
+          data: [{ total: String(post.note_count), date: today }],
+        });
+      }
+
+      if (notes.response?.total_likes !== undefined) {
+        result.push({
+          label: 'Likes',
+          percentageChange: 0,
+          data: [{ total: String(notes.response.total_likes), date: today }],
+        });
+      }
+
+      if (notes.response?.total_reblogs !== undefined) {
+        result.push({
+          label: 'Reblogs',
+          percentageChange: 0,
+          data: [{ total: String(notes.response.total_reblogs), date: today }],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      // No user token is sent, so refreshing it would not help
+      console.error(
+        'Error fetching Tumblr post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 
   private redirectUri() {

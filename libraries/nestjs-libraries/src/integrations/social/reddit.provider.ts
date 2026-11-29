@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
@@ -20,6 +21,7 @@ import FormDataUpload from 'form-data';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { Integration } from '@prisma/client';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import dayjs from 'dayjs';
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost. The cursor makes every subreddit submit its own
@@ -683,6 +685,99 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
         status: 'published',
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    fromDate: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    // postId is comma-separated if posted to multiple subreddits, stored
+    // without the t3_ prefix the info endpoint expects
+    const fullnames = postId
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => /^(t3_)?[a-z0-9]+$/i.test(p))
+      .map((p) => (p.startsWith('t3_') ? p : `t3_${p}`));
+
+    if (!fullnames.length) {
+      return [];
+    }
+
+    try {
+      const { data } = await (
+        await this.fetch(
+          `https://oauth.reddit.com/api/info?id=${fullnames.join(',')}`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          },
+          'reddit',
+          0,
+          true
+        )
+      ).json();
+
+      const posts = (data?.children || [])
+        .map((c: any) => c?.data)
+        .filter((p: any) => p?.id);
+
+      if (!posts.length) {
+        return [];
+      }
+
+      const sum = (key: string) =>
+        posts.reduce((acc: number, p: any) => acc + (Number(p[key]) || 0), 0);
+
+      const ratios = posts
+        .map((p: any) => p.upvote_ratio)
+        .filter((p: any) => typeof p === 'number');
+
+      const result: AnalyticsData[] = [
+        {
+          label: 'Score',
+          percentageChange: 0,
+          data: [{ total: String(sum('score')), date: today }],
+        },
+        {
+          label: 'Comments',
+          percentageChange: 0,
+          data: [{ total: String(sum('num_comments')), date: today }],
+        },
+      ];
+
+      // A ratio is never summed: the mean across the subreddits, as a percentage
+      if (ratios.length) {
+        const ratio =
+          ratios.reduce((acc: number, p: number) => acc + p, 0) / ratios.length;
+
+        result.push({
+          label: 'Upvote Ratio',
+          percentageChange: 0,
+          average: true,
+          data: [
+            { total: String(Math.round(ratio * 10000) / 100), date: today },
+          ],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      // Expired or revoked token, checkPostAnalytics refreshes it and retries once
+      if (err instanceof RefreshToken || err instanceof Disconnect) {
+        throw err;
+      }
+      console.error(
+        'Error fetching Reddit post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 
   @Tool({

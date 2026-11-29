@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
@@ -604,5 +605,79 @@ export class MastodonProvider extends SocialAbstract implements SocialProvider {
       process.env.MASTODON_URL || 'https://mastodon.social',
       postDetails
     );
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number
+  ): Promise<AnalyticsData[]> {
+    return this.dynamicPostAnalytics(
+      process.env.MASTODON_URL || 'https://mastodon.social',
+      postId
+    );
+  }
+
+  protected async dynamicPostAnalytics(
+    url: string,
+    postId: string
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    try {
+      // Sent without the token on purpose: public statuses need none, and
+      // ours only has write scopes - Mastodon answers 403 to a token missing
+      // read:statuses on this endpoint.
+      const status = await (
+        await this.fetch(`${url}/api/v1/statuses/${postId}`)
+      ).json();
+
+      if (!status?.id) {
+        return [];
+      }
+
+      const result: AnalyticsData[] = [];
+
+      if (status.favourites_count !== undefined) {
+        result.push({
+          label: 'Favorites',
+          percentageChange: 0,
+          data: [{ total: String(status.favourites_count), date: today }],
+        });
+      }
+
+      if (status.reblogs_count !== undefined) {
+        result.push({
+          label: 'Boosts',
+          percentageChange: 0,
+          data: [{ total: String(status.reblogs_count), date: today }],
+        });
+      }
+
+      if (status.replies_count !== undefined) {
+        result.push({
+          label: 'Replies',
+          percentageChange: 0,
+          data: [{ total: String(status.replies_count), date: today }],
+        });
+      }
+
+      if (status.quotes_count !== undefined) {
+        result.push({
+          label: 'Quotes',
+          percentageChange: 0,
+          data: [{ total: String(status.quotes_count), date: today }],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      console.error(
+        'Error fetching Mastodon post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 }

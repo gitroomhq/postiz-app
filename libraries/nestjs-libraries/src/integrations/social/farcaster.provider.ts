@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
@@ -257,6 +258,83 @@ export class FarcasterProvider
         status: 'published',
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    try {
+      // postId can be comma-separated if posted to multiple channels
+      const hashes = postId.split(',').filter((f) => f);
+      if (!hashes.length) {
+        return [];
+      }
+
+      // One lookup per hash: Neynar bills 2 credits for a single cast and 50
+      // for the bulk endpoint, and a post rarely has more than a few hashes
+      const casts = (
+        await Promise.all(
+          hashes.map(async (hash) => {
+            try {
+              const { cast } = await client.lookupCastByHashOrUrl({
+                identifier: hash,
+                type: 'hash',
+              });
+              return cast;
+            } catch (err: any) {
+              // A cast deleted from one channel must not hide the others
+              console.error(
+                'Error fetching Farcaster post analytics:',
+                err?.cause?.code || err?.message || err
+              );
+              return undefined;
+            }
+          })
+        )
+      ).filter((cast) => !!cast);
+
+      if (casts.length === 0) {
+        return [];
+      }
+
+      const totals = casts.reduce(
+        (all, cast) => ({
+          likes: all.likes + (cast.reactions?.likes_count || 0),
+          recasts: all.recasts + (cast.reactions?.recasts_count || 0),
+          replies: all.replies + (cast.replies?.count || 0),
+        }),
+        { likes: 0, recasts: 0, replies: 0 }
+      );
+
+      return [
+        {
+          label: 'Likes',
+          percentageChange: 0,
+          data: [{ total: String(totals.likes), date: today }],
+        },
+        {
+          label: 'Recasts',
+          percentageChange: 0,
+          data: [{ total: String(totals.recasts), date: today }],
+        },
+        {
+          label: 'Replies',
+          percentageChange: 0,
+          data: [{ total: String(totals.replies), date: today }],
+        },
+      ];
+    } catch (err: any) {
+      console.error(
+        'Error fetching Farcaster post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 
   @Tool({

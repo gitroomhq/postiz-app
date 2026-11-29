@@ -2,7 +2,7 @@
 
 import useSWR from 'swr';
 import { useCallback, useMemo, useState } from 'react';
-import { capitalize, orderBy } from 'lodash';
+import { orderBy, uniqBy } from 'lodash';
 import clsx from 'clsx';
 import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import {
@@ -16,28 +16,30 @@ import { Button } from '@gitroom/react/form/button';
 import { useRouter } from 'next/navigation';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
 import useCookie from 'react-use-cookie';
 import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-const allowedIntegrations = [
-  'facebook',
-  'instagram',
-  'instagram-standalone',
-  'linkedin-page',
-  'tiktok',
-  'tiktok-business',
-  'youtube',
-  'gmb',
-  'pinterest',
-  'threads',
-  'x',
-];
+
+// Every provider with channel analytics, for the empty state
+const useAnalyticsProviders = (enabled: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return (await (await fetch('/integrations')).json()).social.filter(
+      (p: any) => p.analyticsDays?.length
+    );
+  }, []);
+  return useSWR(enabled ? 'analytics-providers' : null, load, {
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false,
+    revalidateIfStale: false,
+    fallbackData: [],
+  });
+};
+
 export const PlatformAnalytics = () => {
   const fetch = useFetch();
   const t = useT();
   const router = useRouter();
-  const { disableXAnalytics } = useVariables();
 
   const [current, setCurrent] = useState(0);
   const [key, setKey] = useState(7);
@@ -45,15 +47,9 @@ export const PlatformAnalytics = () => {
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const toaster = useToaster();
   const load = useCallback(async () => {
-    const int = (
+    return (
       await (await fetch('/integrations/list')).json()
-    ).integrations.filter((f: any) => {
-      if (f.identifier === 'x' && disableXAnalytics) {
-        return false;
-      }
-      return true;
-    });
-    return int.filter((f: any) => allowedIntegrations.includes(f.identifier));
+    ).integrations.filter((f: any) => f.analyticsDays?.length);
   }, []);
   const { data, isLoading } = useSWR('analytics-list', load, {
     revalidateOnFocus: false,
@@ -71,6 +67,9 @@ export const PlatformAnalytics = () => {
       ['desc', 'asc', 'asc']
     );
   }, [data]);
+  const { data: analyticsProviders } = useAnalyticsProviders(
+    !isLoading && !sortedIntegrations.length
+  );
   const currentIntegration = useMemo(() => {
     return sortedIntegrations[current];
   }, [current, sortedIntegrations]);
@@ -78,58 +77,18 @@ export const PlatformAnalytics = () => {
     if (!currentIntegration) {
       return [];
     }
-    const arr = [];
-    if (
-      [
-        'facebook',
-        'instagram',
-        'instagram-standalone',
-        'linkedin-page',
-        'pinterest',
-        'youtube',
-        'threads',
-        'gmb',
-        'x',
-        'tiktok',
-        'tiktok-business',
-      ].indexOf(currentIntegration.identifier) !== -1
-    ) {
-      arr.push({
-        key: 7,
-        value: t('7_days', '7 Days'),
-      });
-    }
-    if (
-      [
-        'facebook',
-        'instagram',
-        'instagram-standalone',
-        'linkedin-page',
-        'pinterest',
-        'youtube',
-        'threads',
-        'gmb',
-        'x',
-        'tiktok',
-        'tiktok-business',
-      ].indexOf(currentIntegration.identifier) !== -1
-    ) {
-      arr.push({
-        key: 30,
-        value: t('30_days', '30 Days'),
-      });
-    }
-    if (
-      ['facebook', 'linkedin-page', 'pinterest', 'youtube', 'x', 'gmb'].indexOf(
-        currentIntegration.identifier
-      ) !== -1
-    ) {
-      arr.push({
-        key: 90,
-        value: t('90_days', '90 Days'),
-      });
-    }
-    return arr;
+    // The ranges come from the provider (analyticsDays)
+    const days: Record<number, string> = {
+      7: t('7_days', '7 Days'),
+      30: t('30_days', '30 Days'),
+      90: t('90_days', '90 Days'),
+    };
+    return (currentIntegration.analyticsDays as number[])
+      .filter((p) => days[p])
+      .map((p) => ({
+        key: p,
+        value: days[p],
+      }));
   }, [currentIntegration]);
   const keys = useMemo(() => {
     if (!currentIntegration) {
@@ -163,10 +122,15 @@ export const PlatformAnalytics = () => {
             'You have to add Social Media channels'
           )}
         </div>
-        <div className="text-[20px]">
-          {t('supported', 'Supported:')}
-          {allowedIntegrations.map((p) => capitalize(p)).join(', ')}
-        </div>
+        {!!analyticsProviders.length && (
+          <div className="text-[20px]">
+            {t('supported', 'Supported:')}
+            {uniqBy(
+              analyticsProviders.map((p: any) => p.name),
+              (p: string) => p.toLowerCase()
+            ).join(', ')}
+          </div>
+        )}
         <Button onClick={() => router.push('/launches')}>
           {t(
             'go_to_the_calendar_to_add_channels',

@@ -1023,6 +1023,10 @@ export class TiktokBusinessProvider
     }
   }
 
+  analyticsDays() {
+    return [7, 30];
+  }
+
   async analytics(
     id: string,
     accessToken: string,

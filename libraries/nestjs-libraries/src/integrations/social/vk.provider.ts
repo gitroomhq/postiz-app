@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
@@ -337,5 +338,76 @@ export class VkProvider extends SocialAbstract implements SocialProvider {
         status: 'completed',
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    try {
+      // post() publishes on the user's own wall, so the owner is the user id
+      const all = await (
+        await this.fetch(
+          `https://api.vk.ru/method/wall.getById?v=5.251&access_token=${accessToken}&posts=${integrationId}_${postId}`
+        )
+      ).json();
+      this.checkApiError(all);
+
+      const post = all.response?.items?.[0];
+
+      if (!post) {
+        return [];
+      }
+
+      const result: AnalyticsData[] = [];
+
+      if (post.views?.count !== undefined) {
+        result.push({
+          label: 'Views',
+          percentageChange: 0,
+          data: [{ total: String(post.views.count), date: today }],
+        });
+      }
+
+      if (post.likes?.count !== undefined) {
+        result.push({
+          label: 'Likes',
+          percentageChange: 0,
+          data: [{ total: String(post.likes.count), date: today }],
+        });
+      }
+
+      if (post.reposts?.count !== undefined) {
+        result.push({
+          label: 'Reposts',
+          percentageChange: 0,
+          data: [{ total: String(post.reposts.count), date: today }],
+        });
+      }
+
+      if (post.comments?.count !== undefined) {
+        result.push({
+          label: 'Comments',
+          percentageChange: 0,
+          data: [{ total: String(post.comments.count), date: today }],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      // Expired or revoked token, checkPostAnalytics refreshes it and retries once
+      if (err instanceof RefreshToken) {
+        throw err;
+      }
+      console.error(
+        'Error fetching VK post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 }

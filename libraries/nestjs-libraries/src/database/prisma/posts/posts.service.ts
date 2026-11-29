@@ -375,12 +375,12 @@ export class PostsService {
       }
     }
 
-    // const getIntegrationData = await ioRedis.get(
-    //   `integration:${orgId}:${post.id}:${date}`
-    // );
-    // if (getIntegrationData) {
-    //   return JSON.parse(getIntegrationData);
-    // }
+    const getIntegrationData = await ioRedis.get(
+      `integration:${orgId}:${post.id}:${date}`
+    );
+    if (getIntegrationData) {
+      return JSON.parse(getIntegrationData);
+    }
 
     try {
       const { releaseId } = await this.resolveRelease(orgId, post);
@@ -389,7 +389,8 @@ export class PostsService {
         getIntegration.internalId,
         getIntegration.token,
         releaseId,
-        date
+        date,
+        getIntegration
       );
       await ioRedis.set(
         `integration:${orgId}:${post.id}:${date}`,

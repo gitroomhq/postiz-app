@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
@@ -361,6 +362,108 @@ export class LemmyProvider extends SocialAbstract implements SocialProvider {
         status: 'published',
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    fromDate: number,
+    integration?: Integration
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    if (!integration?.customInstanceDetails) {
+      return [];
+    }
+
+    try {
+      // No new login here (Lemmy rate limits it): the stored jwt is enough,
+      // and Lemmy reads a post anonymously when the jwt is no longer valid
+      const { service } = JSON.parse(
+        AuthService.fixedDecryption(integration.customInstanceDetails)
+      );
+
+      if (!service) {
+        return [];
+      }
+
+      const totals = { score: 0, upvotes: 0, downvotes: 0, comments: 0 };
+      let found = 0;
+
+      // postId can be comma-separated if posted to multiple communities
+      const postIds = postId
+        .split(',')
+        .map((p) => p.trim())
+        .filter((p) => /^\d+$/.test(p));
+
+      for (const singlePostId of postIds) {
+        // A post removed from one community must not hide the others
+        try {
+          const { post_view } = await (
+            await this.fetch(`${service}/api/v3/post?id=${singlePostId}`, {
+              // @ts-ignore - undici-only option; blocks SSRF to internal IPs
+              dispatcher: getSsrfSafeDispatcher(),
+              headers: {
+                Authorization: `Bearer ${accessToken}`,
+              },
+            })
+          ).json();
+
+          if (!post_view?.counts) {
+            continue;
+          }
+
+          totals.score += Number(post_view.counts.score) || 0;
+          totals.upvotes += Number(post_view.counts.upvotes) || 0;
+          totals.downvotes += Number(post_view.counts.downvotes) || 0;
+          totals.comments += Number(post_view.counts.comments) || 0;
+          found++;
+        } catch (err: any) {
+          // No RefreshToken rethrow: refreshToken() cannot renew a Lemmy
+          // session (post() logs in again every time), so a refresh would
+          // only flag a working channel
+          console.error(
+            'Error fetching Lemmy post analytics:',
+            err?.cause?.code || err?.message || err
+          );
+        }
+      }
+
+      if (!found) {
+        return [];
+      }
+
+      return [
+        {
+          label: 'Score',
+          percentageChange: 0,
+          data: [{ total: String(totals.score), date: today }],
+        },
+        {
+          label: 'Upvotes',
+          percentageChange: 0,
+          data: [{ total: String(totals.upvotes), date: today }],
+        },
+        {
+          label: 'Downvotes',
+          percentageChange: 0,
+          data: [{ total: String(totals.downvotes), date: today }],
+        },
+        {
+          label: 'Comments',
+          percentageChange: 0,
+          data: [{ total: String(totals.comments), date: today }],
+        },
+      ];
+    } catch (err: any) {
+      // Missing or unreadable instance details
+      console.error(
+        'Error reading the Lemmy instance for post analytics:',
+        err?.message || err
+      );
+      return [];
+    }
   }
 
   @Tool({

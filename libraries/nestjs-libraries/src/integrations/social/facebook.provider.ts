@@ -1075,6 +1075,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  analyticsDays() {
+    return [7, 30, 90];
+  }
+
   async analytics(
     id: string,
     accessToken: string,

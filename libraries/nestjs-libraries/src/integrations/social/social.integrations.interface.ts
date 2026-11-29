@@ -28,11 +28,13 @@ export interface IAuthenticator {
     accessToken: string,
     date: number
   ): Promise<AnalyticsData[]>;
+  analyticsDays?(): number[]; // Date ranges (in days) analytics() supports, empty hides the channel analytics
   postAnalytics?(
     integrationId: string,
     accessToken: string,
     postId: string,
     fromDate: number,
+    integration?: Integration
   ): Promise<AnalyticsData[]>;
   resolveReleaseId?(
     accessToken: string,
@@ -71,6 +73,7 @@ export interface AnalyticsData {
   label: string;
   data: Array<{ total: string; date: string }>;
   percentageChange: number;
+  average?: boolean; // averaged instead of summed, and shown with a %
 }
 
 
@@ -192,8 +195,9 @@ export interface SocialProvider
   convertToJPEG?: boolean;
   stripLinks?: () => boolean;
   refreshCron?: boolean;
-  // The token cannot be refreshed and does not expire on its stored
-  // expiration date, so it is never refreshed before a call
+  // The token is never refreshed before an analytics / missing call: it
+  // cannot be refreshed and does not expire on its stored expiration date,
+  // or those calls don't use it
   noRefreshBeforeCall?: boolean;
   refreshErrorMessage?(err: any): string | undefined;
   dto?: any;

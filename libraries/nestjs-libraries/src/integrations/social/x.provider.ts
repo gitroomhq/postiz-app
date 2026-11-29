@@ -1539,6 +1539,10 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     ];
   };
 
+  analyticsDays() {
+    return process.env.DISABLE_X_ANALYTICS ? [] : [7, 30, 90];
+  }
+
   async analytics(
     id: string,
     accessToken: string,

@@ -1267,9 +1267,25 @@ export class InstagramProvider
       case 'replies': {
         return 'Replies';
       }
+
+      case 'reposts': {
+        return 'Reposts';
+      }
+
+      case 'total_interactions': {
+        return 'Interactions';
+      }
+
+      case 'accounts_engaged': {
+        return 'Accounts Engaged';
+      }
     }
 
     return '';
+  }
+
+  analyticsDays() {
+    return [7, 30];
   }
 
   async analytics(
@@ -1293,6 +1309,21 @@ export class InstagramProvider
         `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=likes,views,comments,shares,saves,replies&access_token=${accessToken}&period=day&since=${since}&until=${until}`
       )
     ).json();
+
+    // Separate requests, so a metric Instagram rejects can't drop the existing ones above
+    const { data: data3 } = await (
+      await fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=accounts_engaged,reposts&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+      )
+    ).json();
+
+    // Only these metrics support the media_product_type breakdown
+    const { data: data4 } = await (
+      await fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=views,reach,total_interactions&breakdown=media_product_type&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+      )
+    ).json();
+
     const analytics = [];
 
     analytics.push(
@@ -1307,17 +1338,48 @@ export class InstagramProvider
     );
 
     analytics.push(
-      ...data2.map((d: any) => ({
+      ...[...(data2 || []), ...(data3 || [])].map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
         data: [
           {
-            total: d.total_value.value,
+            total: d.total_value?.value,
             date: dayjs().format('YYYY-MM-DD'),
           },
         ],
       }))
     );
+
+    for (const d of data4 || []) {
+      // views and reach are already loaded above, only the Reels part is new
+      if (d.name === 'total_interactions') {
+        analytics.push({
+          label: this.setTitle(d.name),
+          percentageChange: 5,
+          data: [
+            {
+              total: d.total_value?.value,
+              date: dayjs().format('YYYY-MM-DD'),
+            },
+          ],
+        });
+      }
+
+      const reels = d.total_value?.breakdowns?.[0]?.results?.find((r: any) =>
+        ['REEL', 'REELS'].includes(r.dimension_values?.[0])
+      );
+
+      analytics.push({
+        label: `Reels ${this.setTitle(d.name)}`,
+        percentageChange: 5,
+        data: [
+          {
+            total: reels?.value || 0,
+            date: dayjs().format('YYYY-MM-DD'),
+          },
+        ],
+      });
+    }
 
     return analytics;
   }
@@ -1384,30 +1446,64 @@ export class InstagramProvider
     token: string,
     postId: string,
     date: number,
+    integration?: Integration,
     type = 'graph.facebook.com'
   ): Promise<AnalyticsData[]> {
     const [accessToken, userToken] = token.split('___');
     const today = dayjs().format('YYYY-MM-DD');
-
-    try {
-      // Fetch media insights from Instagram Graph API
+    const loadMetrics = async (metrics: string) => {
       const { data } = await (
         await fetch(
-          `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=views,reach,saved,likes,comments,shares&access_token=${accessToken}`
+          `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=${metrics}&access_token=${accessToken}`
+        )
+      ).json();
+      return data || [];
+    };
+
+    try {
+      const { media_product_type } = await (
+        await fetch(
+          `https://${type}/${META_GRAPH_API_VERSION}/${postId}?fields=media_product_type&access_token=${accessToken}`
         )
       ).json();
 
-      if (!data || data.length === 0) {
+      // Each media type supports different metrics, and asking for one it
+      // doesn't support fails the whole request: the newer metrics are asked
+      // separately, so they can't drop the base ones
+      const [baseMetrics, extraMetrics] =
+        media_product_type === 'REELS'
+          ? [
+              'views,reach,saved,likes,comments,shares',
+              'reposts,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time,reels_skip_rate',
+            ]
+          : media_product_type === 'STORY'
+          ? [
+              'views,reach,shares,replies',
+              'total_interactions,follows,profile_visits,navigation',
+            ]
+          : [
+              'views,reach,saved,likes,comments,shares',
+              'reposts,total_interactions,follows,profile_visits',
+            ];
+
+      // Fetch media insights from Instagram Graph API
+      const data = (
+        await Promise.all([loadMetrics(baseMetrics), loadMetrics(extraMetrics)])
+      ).flat();
+
+      if (data.length === 0) {
         return [];
       }
 
       const result: AnalyticsData[] = [];
 
       for (const metric of data) {
-        const value = metric.values?.[0]?.value;
+        const value = metric.values?.[0]?.value ?? metric.total_value?.value;
         if (value === undefined) continue;
 
         let label = '';
+        let total = Number(value);
+        let average = false;
 
         switch (metric.name) {
           case 'views':
@@ -1431,13 +1527,45 @@ export class InstagramProvider
           case 'shares':
             label = 'Shares';
             break;
+          case 'reposts':
+            label = 'Reposts';
+            break;
+          case 'total_interactions':
+            label = 'Interactions';
+            break;
+          case 'follows':
+            label = 'Follows';
+            break;
+          case 'profile_visits':
+            label = 'Profile Visits';
+            break;
+          case 'replies':
+            label = 'Replies';
+            break;
+          case 'navigation':
+            label = 'Story Navigation';
+            break;
+          // Watch times come in milliseconds
+          case 'ig_reels_avg_watch_time':
+            label = 'Average Seconds Watched';
+            total = Math.round(total / 1000);
+            break;
+          case 'ig_reels_video_view_total_time':
+            label = 'Minutes Watched';
+            total = Math.round(total / 60000);
+            break;
+          case 'reels_skip_rate':
+            label = 'Skip Rate';
+            average = true;
+            break;
         }
 
         if (label) {
           result.push({
             label,
             percentageChange: 0,
-            data: [{ total: String(value), date: today }],
+            ...(average ? { average } : {}),
+            data: [{ total: String(total), date: today }],
           });
         }
       }
