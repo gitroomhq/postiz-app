@@ -92,7 +92,8 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
               : 'text-[#f97066] bg-[#f97066]/10'
           )}
         >
-          {change >= 0 ? '▲' : '▼'} {Math.abs(change).toFixed(1)}%
+          {change >= 0 ? '▲' : '▼'}{' '}
+          {Math.abs(change) >= 1000 ? '>999' : Math.abs(change).toFixed(1)}%
         </span>
         <span
           className="truncate"

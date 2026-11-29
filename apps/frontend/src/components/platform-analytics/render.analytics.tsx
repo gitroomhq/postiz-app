@@ -157,7 +157,7 @@ export const RenderAnalytics: FC<{
   }
 
   return (
-    <div className="flex flex-col gap-[16px]">
+    <div className="flex flex-col gap-[16px] min-w-0">
       <div
         className={clsx(
           'grid gap-[1px] rounded-[12px] overflow-hidden border border-newTableBorder bg-newTableBorder mobile:grid-cols-2',
