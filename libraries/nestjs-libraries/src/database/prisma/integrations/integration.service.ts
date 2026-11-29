@@ -705,15 +705,39 @@ export class IntegrationService {
           getIntegration.token,
           days
         );
+
+        // The same window one period earlier, for the comparison, when the
+        // provider can load it, for the ranges the app offers and only when
+        // there is something to compare. Otherwise no comparison.
+        const previousAnalytics =
+          integrationProvider.analyticsPreviousPeriod &&
+          loadAnalytics?.length &&
+          integrationProvider.analyticsDays?.().includes(days)
+            ? await integrationProvider
+                .analytics(
+                  getIntegration.internalId,
+                  getIntegration.token,
+                  days,
+                  days
+                )
+                .catch((): AnalyticsData[] => [])
+            : [];
+
+        const analytics = this.withPeriodTotals(
+          loadAnalytics,
+          previousAnalytics,
+          days
+        );
+
         await ioRedis.set(
           `integration:${org.id}:${integration}:${days}`,
-          JSON.stringify(loadAnalytics),
+          JSON.stringify(analytics),
           'EX',
           !process.env.NODE_ENV || process.env.NODE_ENV === 'development'
             ? 1
             : 3600
         );
-        return loadAnalytics;
+        return analytics;
       } catch (e) {
         if (e instanceof RefreshToken) {
           return this.checkAnalytics(org, integration, date, true);
@@ -722,6 +746,69 @@ export class IntegrationService {
     }
 
     return [];
+  }
+
+  // Each metric's value for the whole period (the sum of its points, their
+  // average or the latest one, as the provider says), and the same value one
+  // period earlier when it was loaded
+  withPeriodTotals(
+    analytics: AnalyticsData[],
+    previous: AnalyticsData[] = [],
+    days = 0
+  ): AnalyticsData[] {
+    return (analytics || []).map((metric) => {
+      const total = this.periodTotal(metric);
+      const earlier = previous.find((p) => p.label === metric.label);
+
+      // Platforms that report days late (YouTube, LinkedIn followers) return
+      // fewer days for the current period: compare the same number of days
+      // from the start of each period, not a full period with a partial one
+      const comparable =
+        earlier &&
+        metric.data?.length > 1 &&
+        earlier.data?.length > metric.data.length
+          ? { ...earlier, data: earlier.data.slice(0, metric.data.length) }
+          : earlier;
+
+      const before = days ? this.periodTotal(comparable) : undefined;
+
+      return {
+        ...metric,
+        ...(total !== undefined ? { total } : {}),
+        ...(before !== undefined
+          ? {
+              previous: {
+                total: before,
+                from: dayjs()
+                  .subtract(days * 2, 'day')
+                  .format('YYYY-MM-DD'),
+                to: dayjs().subtract(days, 'day').format('YYYY-MM-DD'),
+              },
+            }
+          : {}),
+      };
+    });
+  }
+
+  private periodTotal(metric?: AnalyticsData): string | undefined {
+    const values = (metric?.data || [])
+      .map((point) => Number(point.total))
+      .filter((point) => Number.isFinite(point));
+
+    if (!metric || !values.length) {
+      return undefined;
+    }
+
+    if (metric.aggregation === 'latest') {
+      return String(values[values.length - 1]);
+    }
+
+    const sum = values.reduce((all, point) => all + point, 0);
+    if (metric.average || metric.aggregation === 'average') {
+      return String(Math.round((sum / values.length) * 100) / 100);
+    }
+
+    return String(sum);
   }
 
   customers(orgId: string) {

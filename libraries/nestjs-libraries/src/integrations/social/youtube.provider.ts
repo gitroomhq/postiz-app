@@ -68,6 +68,8 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
   identifier = 'youtube';
   name = 'YouTube';
   isBetweenSteps = true;
+  // The Analytics API has no lookback limit, so the previous period loads too
+  analyticsPreviousPeriod = true;
   dto = YoutubeSettingsDto;
   scopes = [
     'https://www.googleapis.com/auth/userinfo.profile',
@@ -962,14 +964,22 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  analyticsDays() {
+    return [7, 30, 90];
+  }
+
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
     try {
-      const endDate = dayjs().format('YYYY-MM-DD');
-      const startDate = dayjs().subtract(date, 'day').format('YYYY-MM-DD');
+      // offset moves the window back, its length stays `date` days. Both
+      // dates are inclusive, so an earlier window ends the day before.
+      const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
+      const endDate = end.format('YYYY-MM-DD');
+      const startDate = end.subtract(date, 'day').format('YYYY-MM-DD');
 
       const { client, youtubeAnalytics } = clientAndYoutube();
       client.setCredentials({ access_token: accessToken });
@@ -996,6 +1006,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       const acc = [] as any[];
       acc.push({
         label: 'Estimated Minutes Watched',
+        aggregation: 'sum',
         data: mappedData?.map((p: any) => ({
           total: p.estimatedMinutesWatched,
           date: p.day,
@@ -1022,6 +1033,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
       acc.push({
         label: 'Subscribers Gained',
+        aggregation: 'sum',
         data: mappedData?.map((p: any) => ({
           total: p.subscribersGained,
           date: p.day,
@@ -1030,6 +1042,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
       acc.push({
         label: 'Subscribers Lost',
+        aggregation: 'sum',
         data: mappedData?.map((p: any) => ({
           total: p.subscribersLost,
           date: p.day,
@@ -1038,6 +1051,7 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
       acc.push({
         label: 'Likes',
+        aggregation: 'sum',
         data: mappedData?.map((p: any) => ({
           total: p.likes,
           date: p.day,

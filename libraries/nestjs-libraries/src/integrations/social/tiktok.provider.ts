@@ -1034,6 +1034,10 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     );
   }
 
+  analyticsDays() {
+    return [7, 30];
+  }
+
   async analytics(
     id: string,
     accessToken: string,
@@ -1056,6 +1060,9 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       const userStatsData = await userStatsResponse.json();
       const userStats = userStatsData?.data?.user;
 
+      // Every value is a snapshot taken now (account levels and the lifetime
+      // counts of the latest videos), hence 'latest'. The API has no date
+      // range for any of them, so there is no previous period to load.
       const result: AnalyticsData[] = [];
 
       if (userStats) {
@@ -1063,6 +1070,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Followers',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.follower_count), date: today }],
           });
         }
@@ -1071,6 +1079,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Following',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.following_count), date: today }],
           });
         }
@@ -1079,6 +1088,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Total Likes',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.likes_count), date: today }],
           });
         }
@@ -1087,6 +1097,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Videos',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.video_count), date: today }],
           });
         }
@@ -1145,24 +1156,28 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Views',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalViews), date: today }],
           });
 
           result.push({
             label: 'Recent Likes',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalLikes), date: today }],
           });
 
           result.push({
             label: 'Recent Comments',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalComments), date: today }],
           });
 
           result.push({
             label: 'Recent Shares',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalShares), date: today }],
           });
         }

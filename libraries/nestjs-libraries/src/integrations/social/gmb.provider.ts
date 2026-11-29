@@ -45,6 +45,10 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
   name = 'Google My Business';
   isBetweenSteps = true;
   pageRequiredToPost = true;
+  // No previous period yet: Google reports the latest days late and returns
+  // them as days without a value, which would read as a drop against a
+  // complete previous period. Turn on once a live response confirms how
+  // many trailing days come back empty.
   scopes = [
     'https://www.googleapis.com/auth/userinfo.profile',
     'https://www.googleapis.com/auth/userinfo.email',
@@ -563,14 +567,22 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
+  analyticsDays() {
+    return [7, 30, 90];
+  }
+
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
     try {
-      const endDate = dayjs().format('YYYY-MM-DD');
-      const startDate = dayjs().subtract(date, 'day').format('YYYY-MM-DD');
+      // offset moves the window back, its length stays `date` days. Both
+      // dates are inclusive, so an earlier window ends the day before.
+      const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
+      const endDate = end.format('YYYY-MM-DD');
+      const startDate = end.subtract(date, 'day').format('YYYY-MM-DD');
 
       // id is in format: accounts/{accountId}/locations/{locationId}
       // Business Profile Performance API expects: locations/{locationId}
@@ -635,6 +647,7 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
           analytics.push({
             label,
             percentageChange: 0,
+            aggregation: 'sum',
             data: dataPoints,
           });
         }

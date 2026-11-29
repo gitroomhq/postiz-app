@@ -950,5 +950,17 @@
   "granted_video_credits": "קרדיטים לווידאו שניתנו בתקופה זו:",
   "granted_image_credits": "קרדיטים לתמונות שניתנו בתקופה זו:",
   "credits_granted": "הקרדיטים נוספו",
-  "could_not_grant_credits": "לא ניתן היה להוסיף את הקרדיטים"
+  "could_not_grant_credits": "לא ניתן היה להוסיף את הקרדיטים",
+  "add_clipping_minutes": "הוספת דקות ליצירת קליפים",
+  "current_period_started_on": "תקופת החיוב הנוכחית החלה בתאריך:",
+  "granted_clipping_minutes": "דקות ליצירת קליפים שהוקצו בתקופה זו:",
+  "granted_credits_one_off": "הקרדיטים שהוענקו הם חד־פעמיים: הם תקפים רק בתקופת החיוב הנוכחית.\nבתחילת תקופת החיוב הבאה, הקרדיטים שלא נוצלו יפקעו, ורק הקרדיטים הכלולים בתוכנית יתחדשו.",
+  "analytics_vs_previous": "לעומת {{value}}",
+  "analytics_latest": "ערך אחרון",
+  "analytics_average": "ממוצע",
+  "analytics_average_per_day": "ממוצע ליום",
+  "analytics_per_day": "{{value}} ליום",
+  "analytics_peak": "שיא {{value}} ב-{{date}}",
+  "analytics_top_posts": "פוסטים מובילים",
+  "analytics_more_metrics": "מדדים נוספים"
 }

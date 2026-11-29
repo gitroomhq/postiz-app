@@ -950,5 +950,17 @@
   "granted_video_credits": "今期に付与された動画クレジット：",
   "granted_image_credits": "今期に付与された画像クレジット：",
   "credits_granted": "クレジットを追加しました",
-  "could_not_grant_credits": "クレジットを追加できませんでした"
+  "could_not_grant_credits": "クレジットを追加できませんでした",
+  "add_clipping_minutes": "クリップ作成時間を追加",
+  "current_period_started_on": "現在の請求期間の開始日：",
+  "granted_clipping_minutes": "今期に付与されたクリップ作成時間：",
+  "granted_credits_one_off": "付与されたクレジットは一度限りで、現在の請求期間中のみ有効です。\n次の請求期間が始まると未使用分は失効し、更新されるのはプランに含まれるクレジットのみです。",
+  "analytics_vs_previous": "前期間 {{value}}",
+  "analytics_latest": "最新の値",
+  "analytics_average": "平均",
+  "analytics_average_per_day": "1日あたりの平均",
+  "analytics_per_day": "1日あたり {{value}}",
+  "analytics_peak": "{{date}} にピーク {{value}}",
+  "analytics_top_posts": "人気の投稿",
+  "analytics_more_metrics": "その他の指標"
 }
