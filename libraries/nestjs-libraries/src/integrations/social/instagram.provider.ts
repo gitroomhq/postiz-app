@@ -507,7 +507,10 @@ export class InstagramProvider
           `${process.env.FRONTEND_URL}/integrations/social/instagram`
         )}` +
         `&state=${state}` +
-        `&scope=${encodeURIComponent(requestedScopes(this).join(','))}`,
+        `&scope=${encodeURIComponent(requestedScopes(this).join(','))}` +
+        // a permission declined once is only asked again with rerequest, a
+        // reconnect must be able to grant the optional ones
+        `&auth_type=rerequest`,
       codeVerifier: makeSecureId(10),
       state,
     };
