@@ -29,6 +29,7 @@ import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { AutomationPreview } from '@gitroom/frontend/components/automations/automation.preview';
 import { AutomationNote } from '@gitroom/frontend/components/automations/automation.note';
+import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
 import {
   AutomationActionInterface,
   AutomationInterface,
@@ -313,13 +314,9 @@ const Messages: FC<{
       })}
       {fields.length < MAX_VARIATIONS && (
         <div className="flex items-center gap-[12px] flex-wrap">
-          <button
-            type="button"
-            onClick={() => append({ value: '' })}
-            className="text-[13px] font-[500] text-btnPrimary hover:underline min-h-[32px]"
-          >
-            + {t('add_a_variation', 'Add a variation')}
-          </button>
+          <AutomationButton plus={true} onClick={() => append({ value: '' })}>
+            {t('add_a_variation', 'Add a variation')}
+          </AutomationButton>
           <div className="text-[12px] text-textItemBlur">
             {t(
               'variations_help',
@@ -651,15 +648,14 @@ export const AutomationModal: FC<{
         onSubmit={form.handleSubmit(submit(true))}
         className="flex flex-col gap-[20px]"
       >
-        <button
-          type="button"
+        <AutomationButton
           onClick={() => setShowPreview(!showPreview)}
-          className="hidden mobile:flex self-start text-[13px] font-[500] text-btnPrimary min-h-[32px] items-center"
+          className="hidden mobile:inline-flex"
         >
           {showPreview
             ? t('hide_preview', 'Hide preview')
             : t('show_preview', 'Show preview')}
-        </button>
+        </AutomationButton>
         <div className="flex gap-[24px] mobile:flex-col-reverse">
           <div className="flex-1 min-w-0 flex flex-col gap-[16px]">
             <Section
@@ -809,13 +805,12 @@ export const AutomationModal: FC<{
                   />
                 </div>
               ) : (
-                <button
-                  type="button"
+                <AutomationButton
+                  plus={true}
                   onClick={() => setShowExclude(true)}
-                  className="self-start text-[13px] font-[500] text-btnPrimary hover:underline min-h-[32px]"
                 >
-                  + {t('ignore_some_words', 'Ignore comments with some words')}
-                </button>
+                  {t('ignore_some_words', 'Ignore comments with some words')}
+                </AutomationButton>
               )}
               <div className="text-[12px] text-textItemBlur">
                 {t(

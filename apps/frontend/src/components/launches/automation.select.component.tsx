@@ -11,7 +11,11 @@ import { useExistingData } from '@gitroom/frontend/components/launches/helpers/u
 import { AutomationModal } from '@gitroom/frontend/components/automations/automation.modal';
 import { AutomationSummary } from '@gitroom/frontend/components/automations/automation.summary';
 import { AutomationNote } from '@gitroom/frontend/components/automations/automation.note';
-import { DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
+import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
+import {
+  DropdownArrowIcon,
+  PlusIcon,
+} from '@gitroom/frontend/components/ui/icons';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import {
   AutomationInterface,
@@ -251,9 +255,10 @@ export const AutomationSelect: FC = () => {
             <button
               type="button"
               onClick={create}
-              className="w-full text-start px-[10px] min-h-[40px] rounded-[6px] text-[14px] font-[500] text-btnPrimary hover:bg-boxHover"
+              className="w-full flex items-center gap-[6px] text-start px-[10px] min-h-[40px] rounded-[6px] text-[14px] font-[500] hover:bg-boxHover"
             >
-              + {t('create_a_new_automation', 'Create a new automation')}
+              <PlusIcon size={14} />
+              {t('create_a_new_automation', 'Create a new automation')}
             </button>
           </div>
         )}
@@ -315,15 +320,11 @@ export const AutomationSelect: FC = () => {
             />
           </div>
           {!!runs.runs?.length && (
-            <button
-              type="button"
-              onClick={() => setShowRuns(!showRuns)}
-              className="self-start text-[13px] font-[500] text-btnPrimary hover:underline min-h-[32px]"
-            >
+            <AutomationButton onClick={() => setShowRuns(!showRuns)}>
               {showRuns
                 ? t('hide_details', 'Hide details')
                 : t('show_details', 'Show details')}
-            </button>
+            </AutomationButton>
           )}
         </div>
       )}

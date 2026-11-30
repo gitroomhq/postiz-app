@@ -31,6 +31,7 @@ import {
   AutomationModal,
 } from '@gitroom/frontend/components/automations/automation.modal';
 import { AutomationSummary } from '@gitroom/frontend/components/automations/automation.summary';
+import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
 import {
   AutomationInterface,
   AutomationTypeInterface,
@@ -393,13 +394,9 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
             </button>
           ))}
         </div>
-        <button
-          type="button"
-          onClick={() => start()}
-          className="self-center text-[14px] font-[500] text-btnPrimary hover:underline min-h-[36px]"
-        >
+        <AutomationButton onClick={() => start()} className="self-center">
           {t('start_from_scratch', 'Or start from scratch')}
-        </button>
+        </AutomationButton>
       </div>
     </div>
   );
