@@ -28,7 +28,7 @@ import { timer } from '@gitroom/helpers/utils/timer';
 import { createHmac, timingSafeEqual } from 'crypto';
 import {
   AutomationAction,
-  automationsEnabled,
+  automationWebhooksEnabled,
   requestedScopes,
 } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
@@ -1425,7 +1425,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
   ): Promise<string | boolean> {
     if (request.method === 'GET') {
       return request.query['hub.mode'] === 'subscribe' &&
-        automationsEnabled() &&
+        automationWebhooksEnabled() &&
         request.query['hub.verify_token'] ===
           process.env.AUTOMATIONS_VERIFY_TOKEN
         ? String(request.query['hub.challenge'] || '')

@@ -22,6 +22,7 @@ import {
   AutomationActionParams,
   AutomationActionType,
   automationsEnabled,
+  automationWebhooksEnabled,
 } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import {
   AutomationEvent,
@@ -188,6 +189,11 @@ export class AutomationService {
     body: AutomationDto,
     id?: string
   ) {
+    // only the webhooks are answered on this instance for now
+    if (!automationsEnabled()) {
+      throw new HttpException('Automations are not available yet', 403);
+    }
+
     // the plan must include automations, an automation can still be edited
     // when this month's runs are used
     if (!(await this.hasAutomationsPlan(orgId))) {
@@ -312,6 +318,10 @@ export class AutomationService {
   }
 
   async changeActivation(orgId: string, id: string, status: boolean) {
+    if (status && !automationsEnabled()) {
+      throw new HttpException('Automations are not available yet', 403);
+    }
+
     if (status && !(await this.hasAutomationsPlan(orgId))) {
       throw new SubscriptionException({
         action: AuthorizationActions.Create,
@@ -348,6 +358,10 @@ export class AutomationService {
   // the automation a post is saved with must be of the same organization and
   // of the post's platform
   async canAttach(orgId: string, automationId: string, platform: string) {
+    if (!automationsEnabled()) {
+      return false;
+    }
+
     const automation = await this._automationRepository.getAutomation(
       orgId,
       automationId
@@ -563,7 +577,9 @@ export class AutomationService {
 
   // the platform has an automations webhook at all, and automations are on
   receivesWebhooks(platform: string) {
-    return automationsEnabled() && this.webhookProviders(platform).length > 0;
+    return (
+      automationWebhooksEnabled() && this.webhookProviders(platform).length > 0
+    );
   }
 
   // one line a minute at most, the route is open to anyone
@@ -645,7 +661,7 @@ export class AutomationService {
   // automation and queues them on their channel. Throws when a run could not
   // be queued, the platform then delivers the events again.
   async processWebhook(platform: string, payload: any) {
-    if (!automationsEnabled()) {
+    if (!automationWebhooksEnabled()) {
       return { received: true };
     }
 

@@ -81,7 +81,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
-          automations={!!process.env.AUTOMATIONS_VERIFY_TOKEN}
+          automations={
+            !!process.env.AUTOMATIONS_VERIFY_TOKEN &&
+            process.env.AUTOMATIONS_WEBHOOKS_ONLY !== 'true'
+          }
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&
