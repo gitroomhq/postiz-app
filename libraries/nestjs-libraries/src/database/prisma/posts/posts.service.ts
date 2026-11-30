@@ -23,6 +23,7 @@ import { groupBy, shuffle, uniqBy } from 'lodash';
 import { v4 as uuidv4 } from 'uuid';
 import { CreateGeneratedPostsDto } from '@gitroom/nestjs-libraries/dtos/generator/create.generated.posts.dto';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import { nextQueueSlot } from '@gitroom/nestjs-libraries/queue/queue.slot';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import utc from 'dayjs/plugin/utc';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
@@ -1141,6 +1142,47 @@ export class PostsService {
   ): Promise<any[]> {
     const postList = [];
     const batchId = uuidv4();
+
+    // Queue mode: Postiz assigns each post's date itself — the
+    // next slot on the channel's grid that respects the channel's
+    // hard minimum gap, its daily cap when one is configured, and
+    // the set's stagger (see queue/queue.slot.ts). Legs assigned
+    // in this call count as existing for their channel, so two
+    // legs on one channel still respect the gap; a post carrying
+    // several values (a chain) is one assignment, one slot. A
+    // post with an explicit per-channel date keeps it untouched.
+    if (body.type === 'queue') {
+      const assigned = new Map<string, Date[]>();
+      for (const [position, post] of body.posts.entries()) {
+        if (post.date) {
+          continue;
+        }
+        const integrationId = post.integration.id;
+        const config = await this._integrationService.getQueueConfig(
+          orgId,
+          integrationId
+        );
+        if (!assigned.has(integrationId)) {
+          assigned.set(
+            integrationId,
+            await this._postRepository.getScheduledPostDates(
+              orgId,
+              integrationId
+            )
+          );
+        }
+        const existing = assigned.get(integrationId)!;
+        const slot = nextQueueSlot({
+          config,
+          existing,
+          after: new Date(),
+          staggerOffsetMinutes: position * config.staggerMinutes,
+        });
+        existing.push(slot);
+        post.date = slot.toISOString();
+      }
+    }
+
     for (const post of body.posts) {
       // the posts to update can't belong to another organization, an id that
       // doesn't exist yet is a new post (the editor makes one for every post)
@@ -1177,7 +1219,7 @@ export class PostsService {
       }));
 
       const { posts } = await this._postRepository.createOrUpdatePost(
-        body.type,
+        body.type === 'queue' ? 'schedule' : body.type,
         orgId,
         body.type === 'now'
           ? dayjs().format('YYYY-MM-DDTHH:mm:00')
