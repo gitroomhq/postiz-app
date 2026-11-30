@@ -21,9 +21,11 @@ import { pricing } from '@gitroom/nestjs-libraries/database/prisma/subscriptions
 import {
   AutomationActionParams,
   AutomationActionType,
+} from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import {
   automationsEnabled,
   automationWebhooksEnabled,
-} from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+} from '@gitroom/helpers/utils/automations.enabled';
 import {
   AutomationEvent,
   AutomationWebhookRequest,
@@ -60,9 +62,14 @@ const RUNS_PER_PERSON_A_MONTH = 5;
 // a channel of the account a webhook event is for
 type ChannelOfAccount = {
   id: string;
+  name: string;
   organizationId: string;
   providerIdentifier: string;
 };
+
+// a delivery holds many events of the same few accounts and posts: each
+// lookup is made once per delivery
+type DeliveryCache = <T>(key: string, load: () => Promise<T>) => Promise<T>;
 
 const clean = (values?: string[]) =>
   (values || []).map((value) => (value || '').trim()).filter(Boolean);
@@ -611,21 +618,28 @@ export class AutomationService {
   private async findAutomation(
     integrations: ChannelOfAccount[],
     postIds: string[],
-    text: string
+    text: string,
+    once: DeliveryCache
   ) {
-    const post = await this._automationRepository.getPostByReleaseIds(
-      integrations.map((p) => p.id),
-      postIds
+    const integrationIds = integrations.map((p) => p.id);
+    const post = await once(
+      `post:${integrationIds.join(',')}:${postIds.join(',')}`,
+      () =>
+        this._automationRepository.getPostByReleaseIds(integrationIds, postIds)
     );
 
     if (post?.automationId) {
       const integration = integrations.find((p) => p.id === post.integrationId);
       const automation =
         integration &&
-        (await this._automationRepository.getActiveAutomation(
-          post.organizationId,
-          post.automationId,
-          integration.providerIdentifier
+        (await once(
+          `automation:${post.organizationId}:${post.automationId}:${integration.providerIdentifier}`,
+          () =>
+            this._automationRepository.getActiveAutomation(
+              post.organizationId,
+              post.automationId!,
+              integration.providerIdentifier
+            )
         ));
       return automation &&
         this.matches(this.parseData(automation.data).trigger, text)
@@ -636,9 +650,12 @@ export class AutomationService {
     const candidates = post
       ? integrations.filter((p) => p.id === post.integrationId)
       : integrations;
-    const automations = await this._automationRepository.getChannelAutomations(
-      candidates.map((p) => p.id),
-      uniq(candidates.map((p) => p.providerIdentifier))
+    const candidateIds = candidates.map((p) => p.id);
+    const automations = await once(`channel:${candidateIds.join(',')}`, () =>
+      this._automationRepository.getChannelAutomations(
+        candidateIds,
+        uniq(candidates.map((p) => p.providerIdentifier))
+      )
     );
 
     for (const integration of candidates) {
@@ -675,28 +692,12 @@ export class AutomationService {
     );
     const events = providers[0]?.automationEvents?.(payload) || [];
 
-    // a delivery holds many events of the same few accounts
-    const integrationsOf = new Map<string, Promise<ChannelOfAccount[]>>();
-    const loadIntegrations = (accountId: string) => {
-      if (!integrationsOf.has(accountId)) {
-        integrationsOf.set(
-          accountId,
-          this._automationRepository.getIntegrationsByInternalId(
-            channelPlatforms,
-            accountId
-          )
-        );
+    const cache = new Map<string, Promise<unknown>>();
+    const once: DeliveryCache = (key, load) => {
+      if (!cache.has(key)) {
+        cache.set(key, load());
       }
-      return integrationsOf.get(accountId)!;
-    };
-
-    // an organization without runs left gets nothing queued
-    const quotaOf = new Map<string, Promise<number>>();
-    const loadQuota = (orgId: string) => {
-      if (!quotaOf.has(orgId)) {
-        quotaOf.set(orgId, this.runsQuota(orgId));
-      }
-      return quotaOf.get(orgId)!;
+      return cache.get(key) as ReturnType<typeof load>;
     };
 
     // one event that fails never stops the others of the delivery (other
@@ -705,7 +706,7 @@ export class AutomationService {
     let failed: unknown;
     for (const event of events) {
       try {
-        await this.processEvent(platforms, event, loadIntegrations, loadQuota);
+        await this.processEvent(platforms, channelPlatforms, event, once);
       } catch (err) {
         // an event the database refuses would fail every delivery again,
         // only a failure of the infrastructure is worth one more delivery
@@ -727,11 +728,33 @@ export class AutomationService {
     return { received: true };
   }
 
+  // the channels of the account a comment can start an automation on: none
+  // when no organization of the account has a live automation on the
+  // platforms, which is where most comments of a delivery stop. The count can
+  // only be too wide, findAutomation makes the exact match.
+  private async channelsOfAccount(platforms: string[], accountId: string) {
+    const integrations =
+      await this._automationRepository.getIntegrationsByInternalId(
+        platforms,
+        accountId
+      );
+    if (!integrations.length) {
+      return [];
+    }
+
+    const live = await this._automationRepository.countLiveAutomations(
+      uniq(integrations.map((p) => p.organizationId)),
+      uniq(integrations.map((p) => p.providerIdentifier))
+    );
+
+    return live ? integrations : [];
+  }
+
   private async processEvent(
     platforms: string[],
+    channelPlatforms: string[],
     event: AutomationEvent,
-    loadIntegrations: (accountId: string) => Promise<ChannelOfAccount[]>,
-    loadQuota: (orgId: string) => Promise<number>
+    once: DeliveryCache
   ) {
     if (!event.senderId) {
       return;
@@ -762,7 +785,15 @@ export class AutomationService {
       return;
     }
 
-    const integrations = await loadIntegrations(event.accountId);
+    // only the webhooks are answered: a STOP is still kept, a comment starts
+    // nothing and counts for nobody's limits
+    if (!automationsEnabled()) {
+      return;
+    }
+
+    const integrations = await once(`channels:${event.accountId}`, () =>
+      this.channelsOfAccount(channelPlatforms, event.accountId)
+    );
     if (!integrations.length) {
       return;
     }
@@ -770,13 +801,23 @@ export class AutomationService {
     const match = await this.findAutomation(
       integrations,
       event.postIds,
-      event.text
+      event.text,
+      once
     );
     if (!match) {
       return;
     }
 
-    if ((await loadQuota(match.automation.organizationId)) <= 0) {
+    // an organization without runs left gets nothing queued, and is told
+    // once a day why its automations went quiet
+    const orgId = match.automation.organizationId;
+    if ((await once(`quota:${orgId}`, () => this.runsQuota(orgId))) <= 0) {
+      this.notifyFailure(
+        orgId,
+        `quota_${orgId}`,
+        match.integration.name,
+        'all the automation runs of this month were used, upgrade the subscription to reach more people'
+      ).catch(() => {});
       return;
     }
 

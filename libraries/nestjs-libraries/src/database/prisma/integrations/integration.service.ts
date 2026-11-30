@@ -16,7 +16,7 @@ import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/n
 import dayjs from 'dayjs';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
-import { automationsEnabled } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import {
   NotEnoughScopes,
   RefreshToken,

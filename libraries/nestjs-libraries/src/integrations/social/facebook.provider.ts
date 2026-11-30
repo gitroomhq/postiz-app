@@ -28,9 +28,9 @@ import { timer } from '@gitroom/helpers/utils/timer';
 import { createHmac, timingSafeEqual } from 'crypto';
 import {
   AutomationAction,
-  automationWebhooksEnabled,
   requestedScopes,
 } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import { automationWebhooksEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 
