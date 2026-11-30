@@ -861,6 +861,7 @@
   "auth_method_apple": "Apple",
   "auth_method_farcaster": "Farcaster",
   "auth_method_wallet": "Wallet",
+  "user_id": "Benutzer-ID",
   "auth_method_generic": "Single Sign-on",
   "done": "Fertig",
   "add_tag": "Schlagwort hinzufügen",

@@ -861,6 +861,7 @@
   "auth_method_apple": "آبل",
   "auth_method_farcaster": "فاركاستر",
   "auth_method_wallet": "المحفظة",
+  "user_id": "معرّف المستخدم",
   "auth_method_generic": "تسجيل الدخول الموحد",
   "done": "تم",
   "add_tag": "إضافة وسم",
