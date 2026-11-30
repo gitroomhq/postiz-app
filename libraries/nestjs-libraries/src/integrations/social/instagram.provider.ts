@@ -26,6 +26,7 @@ import {
   META_GRAPH_API_VERSION,
   metaMessageEvents,
   metaCommentExists,
+  metaGrantedScopes,
   metaSubscribe,
   metaWebhookVerification,
 } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
@@ -1743,6 +1744,13 @@ export class InstagramProvider
     secret = process.env.FACEBOOK_APP_SECRET
   ) {
     return metaWebhookVerification(request, secret);
+  }
+
+  // the channel's token is the page's, Instagram Login channels have no such
+  // read, their permissions stay the ones they connected with
+  async grantedScopes(integration: Integration) {
+    const [accessToken] = integration.token.split('___');
+    return metaGrantedScopes(accessToken);
   }
 
   automationEvents(payload: any): AutomationEvent[] {

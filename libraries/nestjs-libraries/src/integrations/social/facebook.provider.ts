@@ -56,6 +56,33 @@ const clickNames = {
 
 // Meta webhooks (Facebook Pages and both Instagram flavors): GET is the
 // subscription handshake, POST is signed with the app secret over the raw body
+// The permissions a Meta token (a page's or a user's) has now, read with the
+// app's own token. Undefined when Meta can't tell, an expired token for one.
+export const metaGrantedScopes = async (
+  token: string
+): Promise<string[] | undefined> => {
+  if (!token || !process.env.FACEBOOK_APP_ID || !process.env.FACEBOOK_APP_SECRET) {
+    return undefined;
+  }
+
+  const { data } = await (
+    await fetch(
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/debug_token` +
+        `?input_token=${encodeURIComponent(token)}` +
+        `&access_token=${encodeURIComponent(
+          `${process.env.FACEBOOK_APP_ID}|${process.env.FACEBOOK_APP_SECRET}`
+        )}`,
+      { signal: AbortSignal.timeout(30000) }
+    )
+  )
+    .json()
+    .catch(() => ({}));
+
+  return data?.is_valid && Array.isArray(data?.scopes)
+    ? data.scopes.map((scope: any) => String(scope))
+    : undefined;
+};
+
 export const metaWebhookVerification = async (
   request: AutomationWebhookRequest,
   secret?: string
@@ -1538,6 +1565,10 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
 
   async automationVerification(request: AutomationWebhookRequest) {
     return metaWebhookVerification(request, process.env.FACEBOOK_APP_SECRET);
+  }
+
+  async grantedScopes(integration: Integration) {
+    return metaGrantedScopes(integration.token);
   }
 
   automationEvents(payload: any): AutomationEvent[] {

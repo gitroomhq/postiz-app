@@ -16,6 +16,7 @@ import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/n
 import dayjs from 'dayjs';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import { automationsEnabled } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import {
   NotEnoughScopes,
   RefreshToken,
@@ -155,6 +156,66 @@ export class IntegrationService {
 
   saveScopes(org: string, id: string, scopes: string[]) {
     return this._integrationRepository.saveScopes(org, id, scopes);
+  }
+
+  // Channels connected before their permissions were saved: the platform is
+  // asked what their token has, in the background and once a day at most per
+  // channel, so a channel that already has a permission is not asked to
+  // reconnect for it. Only when a feature needs them (automations).
+  async fillMissingScopes(
+    org: string,
+    integrations: Pick<
+      Integration,
+      'id' | 'scopes' | 'providerIdentifier' | 'disabled' | 'refreshNeeded'
+    >[]
+  ) {
+    if (!automationsEnabled()) {
+      return;
+    }
+
+    for (const integration of integrations) {
+      if (
+        integration.scopes ||
+        integration.disabled ||
+        integration.refreshNeeded ||
+        !this._integrationManager.getSocialIntegration(
+          integration.providerIdentifier
+        )?.grantedScopes
+      ) {
+        continue;
+      }
+
+      try {
+        if (
+          !(await ioRedis.set(
+            `fill_scopes:${integration.id}`,
+            '1',
+            'EX',
+            86400,
+            'NX'
+          ))
+        ) {
+          continue;
+        }
+
+        const full = await this._integrationRepository.getIntegrationById(
+          org,
+          integration.id
+        );
+        if (!full || full.scopes || full.deletedAt) {
+          continue;
+        }
+
+        const scopes = await this._integrationManager.getSocialIntegration(
+          full.providerIdentifier
+        ).grantedScopes!(full);
+        if (scopes?.length) {
+          await this.saveScopes(org, full.id, scopes);
+        }
+      } catch (err) {
+        /** tried again tomorrow **/
+      }
+    }
   }
 
   // The permissions a channel has: the ones it was connected with, or for
