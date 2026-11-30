@@ -278,6 +278,7 @@ export interface SocialProvider
     data: any
   ): Promise<FetchPageInformationResult>;
   // Automations: the platform webhooks of comments and messages
+  automationWebhookGroup?: string; // Providers with the same group share one webhook callback and take each other's deliveries, so they must read the same payload format (Meta apps have a single Instagram callback for Facebook Login and Instagram Login)
   automationVerification?(
     request: AutomationWebhookRequest
   ): Promise<string | boolean>; // GET: the challenge to answer or false, POST: whether the signature is valid

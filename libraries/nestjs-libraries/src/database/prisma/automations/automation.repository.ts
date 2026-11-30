@@ -201,10 +201,12 @@ export class AutomationRepository {
 
   // the channels a webhook delivery belongs to, an account can be connected
   // to more than one organization
-  getIntegrationsByInternalId(platform: string, internalId: string) {
+  getIntegrationsByInternalId(platforms: string[], internalId: string) {
     return this._integrations.model.integration.findMany({
       where: {
-        providerIdentifier: platform,
+        providerIdentifier: {
+          in: platforms,
+        },
         internalId,
         deletedAt: null,
         disabled: false,
@@ -216,6 +218,7 @@ export class AutomationRepository {
       select: {
         id: true,
         organizationId: true,
+        providerIdentifier: true,
       },
       // an account connected in more than one organization: the oldest
       // connection always comes first
@@ -315,19 +318,22 @@ export class AutomationRepository {
   }
 
   // the automations that run on every post of one of these channels
-  getChannelAutomations(integrationIds: string[], platform: string) {
+  getChannelAutomations(integrationIds: string[], platforms: string[]) {
     return this._automation.model.automation.findMany({
       where: {
         channels: {
           hasSome: integrationIds,
         },
-        platform,
+        platform: {
+          in: platforms,
+        },
         activated: true,
         deletedAt: null,
       },
       select: {
         id: true,
         organizationId: true,
+        platform: true,
         channels: true,
         data: true,
       },
@@ -529,10 +535,12 @@ export class AutomationRepository {
     });
   }
 
-  isOptedOut(platform: string, accountId: string, senderIds: string[]) {
+  isOptedOut(platforms: string[], accountId: string, senderIds: string[]) {
     return this._automationOptOut.model.automationOptOut.count({
       where: {
-        platform,
+        platform: {
+          in: platforms,
+        },
         accountId,
         senderId: {
           in: senderIds,
@@ -565,11 +573,17 @@ export class AutomationRepository {
   }
 
   // the ids a person had in the private messages of an account
-  async recipientIds(platform: string, accountId: string, senderId: string) {
+  async recipientIds(
+    platforms: string[],
+    accountId: string,
+    senderId: string
+  ) {
     return (
       await this._automationRun.model.automationRun.findMany({
         where: {
-          platform,
+          platform: {
+            in: platforms,
+          },
           accountId,
           senderId,
           recipientId: {

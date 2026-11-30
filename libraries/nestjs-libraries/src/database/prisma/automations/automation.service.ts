@@ -3,6 +3,7 @@ import { Integration, Prisma } from '@prisma/client';
 import { TemporalService } from 'nestjs-temporal-core';
 import { ApplicationFailure, TypedSearchAttributes } from '@temporalio/common';
 import dayjs from 'dayjs';
+import { uniq } from 'lodash';
 import {
   AutomationRepository,
   storableText,
@@ -54,6 +55,13 @@ const MAX_AUTOMATIONS = 100;
 // look like spam
 const ONE_RUN_PER_PERSON_HOURS = 24;
 const RUNS_PER_PERSON_A_MONTH = 5;
+
+// a channel of the account a webhook event is for
+type ChannelOfAccount = {
+  id: string;
+  organizationId: string;
+  providerIdentifier: string;
+};
 
 const clean = (values?: string[]) =>
   (values || []).map((value) => (value || '').trim()).filter(Boolean);
@@ -524,13 +532,37 @@ export class AutomationService {
     }
   }
 
+  // The providers a webhook route receives for: its own one first, then the
+  // ones of its webhook group, the platform can send all of their
+  // deliveries to a single callback. Hidden providers stay in, so both routes
+  // of a group always take the same deliveries.
+  private webhookProviders(platform: string) {
+    const provider = this._integrationManager.getSocialIntegration(platform);
+    if (!provider?.automationVerification) {
+      return [];
+    }
+
+    if (!provider.automationWebhookGroup) {
+      return [provider];
+    }
+
+    return [
+      provider,
+      ...this._integrationManager
+        .getAllowedSocialsIntegrations()
+        .map((p) => this._integrationManager.getSocialIntegration(p))
+        .filter(
+          (p) =>
+            p !== provider &&
+            !!p?.automationVerification &&
+            p.automationWebhookGroup === provider.automationWebhookGroup
+        ),
+    ];
+  }
+
   // the platform has an automations webhook at all, and automations are on
   receivesWebhooks(platform: string) {
-    return (
-      automationsEnabled() &&
-      !!this._integrationManager.getSocialIntegration(platform)
-        ?.automationVerification
-    );
+    return automationsEnabled() && this.webhookProviders(platform).length > 0;
   }
 
   // one line a minute at most, the route is open to anyone
@@ -544,21 +576,23 @@ export class AutomationService {
     }
   }
 
-  // GET is the platform's subscription handshake, POST must be signed
+  // GET is the platform's subscription handshake, POST must be signed, by
+  // the secret of any provider of the route
   async verifyWebhook(platform: string, request: AutomationWebhookRequest) {
-    const provider = this._integrationManager.getSocialIntegration(platform);
-    if (!provider?.automationVerification) {
-      return false;
+    for (const provider of this.webhookProviders(platform)) {
+      const verification = await provider.automationVerification!(request);
+      if (verification !== false) {
+        return verification;
+      }
     }
 
-    return provider.automationVerification(request);
+    return false;
   }
 
   // the automation a comment triggers: the post's own one first, then one
   // that runs on every post of the post's channel
   private async findAutomation(
-    platform: string,
-    integrations: { id: string; organizationId: string }[],
+    integrations: ChannelOfAccount[],
     postIds: string[],
     text: string
   ) {
@@ -568,14 +602,17 @@ export class AutomationService {
     );
 
     if (post?.automationId) {
-      const automation = await this._automationRepository.getActiveAutomation(
-        post.organizationId,
-        post.automationId,
-        platform
-      );
+      const integration = integrations.find((p) => p.id === post.integrationId);
+      const automation =
+        integration &&
+        (await this._automationRepository.getActiveAutomation(
+          post.organizationId,
+          post.automationId,
+          integration.providerIdentifier
+        ));
       return automation &&
         this.matches(this.parseData(automation.data).trigger, text)
-        ? { post, integrationId: post.integrationId, automation }
+        ? { post, integration, automation }
         : undefined;
     }
 
@@ -584,18 +621,19 @@ export class AutomationService {
       : integrations;
     const automations = await this._automationRepository.getChannelAutomations(
       candidates.map((p) => p.id),
-      platform
+      uniq(candidates.map((p) => p.providerIdentifier))
     );
 
     for (const integration of candidates) {
       const automation = automations.find(
         (p) =>
           p.organizationId === integration.organizationId &&
+          p.platform === integration.providerIdentifier &&
           p.channels.includes(integration.id) &&
           this.matches(this.parseData(p.data).trigger, text)
       );
       if (automation) {
-        return { post, integrationId: integration.id, automation };
+        return { post, integration, automation };
       }
     }
 
@@ -610,20 +648,24 @@ export class AutomationService {
       return { received: true };
     }
 
-    const provider = this._integrationManager.getSocialIntegration(platform);
-    const events = provider?.automationEvents?.(payload) || [];
+    // the route's own provider reads the delivery, the channels of every
+    // provider of the route can be the account it is for. A hidden provider
+    // has no automations, its channels never take a comment from another one.
+    const providers = this.webhookProviders(platform);
+    const platforms = providers.map((p) => p.identifier);
+    const channelPlatforms = platforms.filter(
+      (p) => !this._integrationManager.isHiddenProvider(p)
+    );
+    const events = providers[0]?.automationEvents?.(payload) || [];
 
     // a delivery holds many events of the same few accounts
-    const integrationsOf = new Map<
-      string,
-      Promise<{ id: string; organizationId: string }[]>
-    >();
+    const integrationsOf = new Map<string, Promise<ChannelOfAccount[]>>();
     const loadIntegrations = (accountId: string) => {
       if (!integrationsOf.has(accountId)) {
         integrationsOf.set(
           accountId,
           this._automationRepository.getIntegrationsByInternalId(
-            platform,
+            channelPlatforms,
             accountId
           )
         );
@@ -646,7 +688,7 @@ export class AutomationService {
     let failed: unknown;
     for (const event of events) {
       try {
-        await this.processEvent(platform, event, loadIntegrations, loadQuota);
+        await this.processEvent(platforms, event, loadIntegrations, loadQuota);
       } catch (err) {
         // an event the database refuses would fail every delivery again,
         // only a failure of the infrastructure is worth one more delivery
@@ -669,11 +711,9 @@ export class AutomationService {
   }
 
   private async processEvent(
-    platform: string,
+    platforms: string[],
     event: AutomationEvent,
-    loadIntegrations: (
-      accountId: string
-    ) => Promise<{ id: string; organizationId: string }[]>,
+    loadIntegrations: (accountId: string) => Promise<ChannelOfAccount[]>,
     loadQuota: (orgId: string) => Promise<number>
   ) {
     if (!event.senderId) {
@@ -684,18 +724,22 @@ export class AutomationService {
       if (event.text.trim().toLowerCase() === 'stop') {
         // Facebook gives a person another id in messages than in comments:
         // the comment ids that got a message under this one are opted out
-        // too, the run log they come from is deleted after 90 days
-        const senderIds = await this._automationRepository.senderIdsOfRecipient(
-          platform,
-          event.accountId,
-          event.senderId
-        );
-        for (const senderId of [event.senderId, ...senderIds]) {
-          await this._automationRepository.optOut(
-            platform,
-            event.accountId,
-            senderId
-          );
+        // too, the run log they come from is deleted after 90 days. The
+        // account can be connected with every provider of the route.
+        for (const platform of platforms) {
+          const senderIds =
+            await this._automationRepository.senderIdsOfRecipient(
+              platform,
+              event.accountId,
+              event.senderId
+            );
+          for (const senderId of [event.senderId, ...senderIds]) {
+            await this._automationRepository.optOut(
+              platform,
+              event.accountId,
+              senderId
+            );
+          }
         }
       }
       return;
@@ -707,7 +751,6 @@ export class AutomationService {
     }
 
     const match = await this.findAutomation(
-      platform,
       integrations,
       event.postIds,
       event.text
@@ -755,8 +798,8 @@ export class AutomationService {
       runId = await this._automationRepository.createRun({
         organizationId: match.automation.organizationId,
         automationId: match.automation.id,
-        integrationId: match.integrationId,
-        platform,
+        integrationId: match.integration.id,
+        platform: match.integration.providerIdentifier,
         accountId: event.accountId,
         postId: match.post?.id,
         releaseId: match.post?.releaseId || event.postIds[0],
@@ -773,8 +816,8 @@ export class AutomationService {
       }
 
       await this.wakeChannel(
-        platform,
-        match.integrationId,
+        match.integration.providerIdentifier,
+        match.integration.id,
         match.automation.organizationId
       );
     } catch (err) {
@@ -957,17 +1000,22 @@ export class AutomationService {
         ? this.actionOf(integration.providerIdentifier, 'reply')
         : undefined;
     // a person that answered STOP gets no more private messages, the public
-    // reply is not a message to them
+    // reply is not a message to them. The STOP can have come in for another
+    // provider of the account's webhook group.
     const wantsDm = !!data.dm.length && allowed.includes('dm');
+    const optOutPlatforms = uniq([
+      run.platform,
+      ...this.webhookProviders(run.platform).map((p) => p.identifier),
+    ]);
     const optedOut =
       wantsDm &&
       !!(await this._automationRepository.isOptedOut(
-        run.platform,
+        optOutPlatforms,
         run.accountId,
         [
           run.senderId,
           ...(await this._automationRepository.recipientIds(
-            run.platform,
+            optOutPlatforms,
             run.accountId,
             run.senderId
           )),

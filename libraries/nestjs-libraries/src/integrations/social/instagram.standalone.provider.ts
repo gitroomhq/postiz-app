@@ -37,6 +37,8 @@ export class InstagramStandaloneProvider
 {
   identifier = 'instagram-standalone';
   name = 'Instagram\n(Standalone)';
+  // one Instagram webhook callback per Meta app, for both logins
+  automationWebhookGroup = 'instagram';
   isBetweenSteps = false;
   refreshCron = true;
   scopes = [
