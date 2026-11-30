@@ -370,7 +370,7 @@ export class SubscriptionService {
     return this._subscriptionRepository.getSubscription(organizationId);
   }
 
-  private currentPeriodStart(subscriptionCreatedAt: Date) {
+  currentPeriodStart(subscriptionCreatedAt: Date) {
     let date = dayjs(subscriptionCreatedAt);
     while (date.isBefore(dayjs())) {
       date = date.add(1, 'month');

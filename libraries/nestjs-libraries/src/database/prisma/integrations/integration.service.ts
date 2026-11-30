@@ -153,6 +153,30 @@ export class IntegrationService {
     );
   }
 
+  saveScopes(org: string, id: string, scopes: string[]) {
+    return this._integrationRepository.saveScopes(org, id, scopes);
+  }
+
+  // The permissions a channel has: the ones it was connected with, or for
+  // channels connected before they were saved, the required ones (a connect
+  // without them fails)
+  getGrantedScopes(integration: Pick<Integration, 'scopes' | 'providerIdentifier'>) {
+    try {
+      const scopes = JSON.parse(integration.scopes || 'null');
+      if (Array.isArray(scopes)) {
+        return scopes as string[];
+      }
+    } catch (err) {
+      /** saved before **/
+    }
+
+    return (
+      this._integrationManager.getSocialIntegration(
+        integration.providerIdentifier
+      )?.scopes || []
+    );
+  }
+
   updateIntegrationGroup(org: string, id: string, group: string) {
     return this._integrationRepository.updateIntegrationGroup(org, id, group);
   }

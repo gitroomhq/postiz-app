@@ -38,6 +38,7 @@ import {
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import { uniqBy } from 'lodash';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 
 @ApiTags('Integrations')
 @Controller('/integrations')
@@ -46,7 +47,8 @@ export class IntegrationsController {
     private _integrationManager: IntegrationManager,
     private _integrationService: IntegrationService,
     private _postService: PostsService,
-    private _refreshIntegrationService: RefreshIntegrationService
+    private _refreshIntegrationService: RefreshIntegrationService,
+    private _automationService: AutomationService
   ) {}
 
   @Post('/provider/:id/connect')
@@ -147,6 +149,8 @@ export class IntegrationsController {
             analyticsDays: findIntegration?.analyticsDays?.() || [],
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
+            // the automation actions this channel's permissions allow
+            automations: this._automationService.channelActions(p),
           };
         })
       ),

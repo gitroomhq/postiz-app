@@ -216,6 +216,7 @@ export class IntegrationRepository {
         rootInternalId: true,
         refreshToken: true,
         tokenExpiration: true,
+        scopes: true,
       },
     });
 
@@ -283,6 +284,8 @@ export class IntegrationRepository {
         ...(fresh?.tokenExpiration
           ? { tokenExpiration: fresh.tokenExpiration }
           : {}),
+        // the permissions of the login that picked the page
+        ...(fresh?.scopes ? { scopes: fresh.scopes } : {}),
         disabled: false,
         deletedAt: null,
         refreshNeeded: false,
@@ -290,6 +293,19 @@ export class IntegrationRepository {
     });
 
     return count ? { id: existing ? existing.id : id } : null;
+  }
+
+  // the permissions granted at connect, as the platform reported them
+  saveScopes(org: string, id: string, scopes: string[]) {
+    return this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+      },
+      data: {
+        scopes: JSON.stringify(scopes),
+      },
+    });
   }
 
   disconnectChannel(org: string, id: string) {
