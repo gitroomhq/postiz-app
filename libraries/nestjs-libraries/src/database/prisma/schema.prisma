@@ -387,6 +387,10 @@ model Integration {
   inBetweenSteps        Boolean                @default(false)
   refreshNeeded         Boolean                @default(false)
   postingTimes          String                 @default("[{\"time\":120}, {\"time\":400}, {\"time\":700}]")
+  // Queue-mode configuration (JSON, see queue/queue.slot.ts):
+  // grid, gapMinutes, dailyCap, staggerMinutes, timezone.
+  // Null means the queue defaults govern the channel.
+  queueSettings         String?
   customInstanceDetails String?
   customerId            String?
   rootInternalId        String?
