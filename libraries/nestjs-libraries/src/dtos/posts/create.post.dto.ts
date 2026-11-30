@@ -97,8 +97,8 @@ class Tags {
 
 export class CreatePostDto {
   @IsDefined()
-  @IsIn(['draft', 'schedule', 'now', 'update'])
-  type: 'draft' | 'schedule' | 'now' | 'update';
+  @IsIn(['draft', 'schedule', 'now', 'update', 'queue'])
+  type: 'draft' | 'schedule' | 'now' | 'update' | 'queue';
 
   @IsOptional()
   @IsString()
@@ -117,6 +117,9 @@ export class CreatePostDto {
   @IsBoolean()
   republish?: boolean;
 
+  // a queue-mode post carries no date of its own: Postiz assigns
+  // the next queue slot per channel (see queue/queue.slot.ts)
+  @ValidateIf((o) => o.type !== 'queue')
   @IsDefined()
   @IsDateString()
   date: string;
@@ -133,3 +136,4 @@ export class CreatePostDto {
   @ArrayMinSize(1)
   posts: Post[];
 }
+

@@ -1243,4 +1243,18 @@ export class IntegrationRepository {
       },
     });
   }
+
+  async getQueueSettings(orgId: string, integrationsId: string) {
+    return this._integration.model.integration.findFirst({
+      where: {
+        id: integrationsId,
+        organizationId: orgId,
+        disabled: false,
+        deletedAt: null,
+      },
+      select: {
+        queueSettings: true,
+      },
+    });
+  }
 }
