@@ -298,7 +298,8 @@ export class AutomationService {
         data: JSON.stringify(data),
         channels: existingChannels,
       },
-      id
+      id,
+      body.activated !== false
     );
 
     if (!saved) {

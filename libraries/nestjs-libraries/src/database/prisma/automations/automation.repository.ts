@@ -58,7 +58,9 @@ export class AutomationRepository {
       data: string;
       channels: string[];
     },
-    id?: string
+    id?: string,
+    // only for a new automation, an edit keeps its status
+    activated = true
   ) {
     if (id) {
       const { count } = await this._automation.model.automation.updateMany({
@@ -78,6 +80,7 @@ export class AutomationRepository {
       },
       data: {
         ...values,
+        activated,
         organizationId: orgId,
       },
     });

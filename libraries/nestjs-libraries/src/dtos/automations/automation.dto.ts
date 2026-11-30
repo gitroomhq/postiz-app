@@ -73,6 +73,11 @@ export class AutomationDto {
   @ArrayMaxSize(100)
   @IsString({ each: true })
   channels?: string[];
+
+  // a new automation is live unless false, an edit keeps its status
+  @IsOptional()
+  @IsBoolean()
+  activated?: boolean;
 }
 
 export class AutomationActivationDto {

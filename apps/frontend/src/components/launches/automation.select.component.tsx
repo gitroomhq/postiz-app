@@ -1,13 +1,18 @@
 'use client';
 
-import { FC, useMemo, useState } from 'react';
+import { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useFormContext, useWatch } from 'react-hook-form';
-import Link from 'next/link';
-import { Select } from '@gitroom/react/form/select';
+import { useClickOutside } from '@mantine/hooks';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useExistingData } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
+import { AutomationModal } from '@gitroom/frontend/components/automations/automation.modal';
+import { AutomationSummary } from '@gitroom/frontend/components/automations/automation.summary';
+import { AutomationNote } from '@gitroom/frontend/components/automations/automation.note';
+import { DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
+import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import {
   AutomationInterface,
   useAutomationRuns,
@@ -15,19 +20,37 @@ import {
   useAutomationTypes,
 } from '@gitroom/frontend/components/automations/use.automations';
 
+const RunStat: FC<{ label: string; value: number; tone?: string }> = (
+  props
+) => {
+  const { label, value, tone } = props;
+  return (
+    <div className="flex-1 flex flex-col gap-[2px] px-[10px] py-[8px] rounded-[8px] bg-newBgColorInner border border-newTableBorder">
+      <div className="text-[11px] font-[500] uppercase tracking-[0.04em] text-textItemBlur">
+        {label}
+      </div>
+      <div className={clsx('text-[16px] font-[600] tabular-nums', tone)}>
+        {value}
+      </div>
+    </div>
+  );
+};
+
 // The automation that answers the comments of the post on this channel, kept
 // in the channel's settings form and saved on the post
 export const AutomationSelect: FC = () => {
   const t = useT();
   const form = useFormContext();
-  const { integration } = useIntegration();
+  const modals = useModals();
+  const { integration, value } = useIntegration();
   const existingData = useExistingData();
   const { data: types } = useAutomationTypes();
-  const { data: automations } = useAutomations();
-  const automationId = useWatch({
-    control: form.control,
-    name: 'automationId',
-  });
+  const { data: automations, mutate } = useAutomations();
+  const automationId: string =
+    useWatch({ control: form.control, name: 'automationId' }) || '';
+  const [open, setOpen] = useState(false);
+  const [showRuns, setShowRuns] = useState(false);
+  const ref = useClickOutside(() => setOpen(false));
 
   const type = (types || []).find(
     (p) => p.identifier === integration?.identifier
@@ -49,6 +72,7 @@ export const AutomationSelect: FC = () => {
       ),
     [automations, integration?.identifier, automationId]
   );
+  const selected = list.find((p) => p.id === automationId);
 
   // the post this channel already has, to show who its automation reached
   const postId =
@@ -59,7 +83,6 @@ export const AutomationSelect: FC = () => {
   const { data: runs } = useAutomationRuns(
     postId && automationId ? postId : undefined
   );
-  const [showRuns, setShowRuns] = useState(false);
 
   // an automation that runs on every post of this channel
   const channelAutomation = list.find(
@@ -68,96 +91,254 @@ export const AutomationSelect: FC = () => {
       (automation.channels || []).includes(integration?.id || '')
   );
 
+  // the post does not tell people which word to comment
+  const content = stripHtmlValidation(
+    'none',
+    value?.[0]?.content || ''
+  ).toLowerCase();
+  const missingKeyword =
+    !!selected &&
+    selected.trigger.match !== 'any' &&
+    !!selected.trigger.keywords.length &&
+    !!content.trim() &&
+    !selected.trigger.keywords.some((p) => content.includes(p.toLowerCase()))
+      ? selected.trigger.keywords[0]
+      : '';
+
+  const pick = useCallback(
+    (id: string) => {
+      form.setValue('automationId', id, { shouldDirty: true });
+      setOpen(false);
+    },
+    [form]
+  );
+
+  const create = useCallback(() => {
+    if (!type) {
+      return;
+    }
+    setOpen(false);
+    modals.openModal({
+      title: t('create_automation', 'Create automation'),
+      withCloseButton: true,
+      size: '1040px',
+      maxSize: '96vw',
+      children: (
+        <AutomationModal
+          type={type}
+          draft={{ scope: 'posts' }}
+          reload={mutate}
+          onSaved={pick}
+        />
+      ),
+    });
+  }, [type, mutate, pick]);
+
   if (!type) {
     return null;
   }
 
-  if (!list.length) {
-    return (
-      <div className="flex flex-col gap-[6px] py-[12px] text-[14px]">
-        <div>{t('automation', 'Automation')}</div>
-        <div className="text-[13px] text-textItemBlur">
-          {t(
-            'no_automation_for_channel',
-            'Reply to comments and send private messages automatically.'
-          )}{' '}
-          <Link href="/automations" className="underline">
-            {t('create_an_automation', 'Create an automation')}
-          </Link>
-        </div>
-      </div>
-    );
-  }
+  const channels = integration
+    ? [
+        {
+          id: integration.id,
+          name: integration.name,
+          picture: integration.picture,
+        },
+      ]
+    : [];
 
   return (
-    <div className="flex flex-col gap-[6px] py-[12px]">
-      <Select
-        label={t('automation', 'Automation')}
-        name="automationId"
-        hideErrors={true}
+    <div className="flex flex-col gap-[8px] py-[12px]">
+      <input type="hidden" {...form.register('automationId')} />
+      <div className="flex flex-col gap-[2px]">
+        <div className="text-[14px] font-[500]">
+          {t('automation', 'Automation')}
+        </div>
+        <div className="text-[13px] text-textItemBlur">
+          {t(
+            'automation_select_description',
+            'Reply to comments on this post and send a private message to the people who comment.'
+          )}
+        </div>
+      </div>
+
+      <div
+        className="relative"
+        ref={ref}
+        onKeyDown={(event) => {
+          // the composer closes on Escape too
+          if (event.key === 'Escape' && open) {
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
       >
-        <option value="">{t('no_automation', 'No automation')}</option>
-        {list.map((automation) => (
-          <option
-            key={automation.id}
-            value={automation.id}
-            disabled={blocked(automation) && automation.id !== automationId}
-          >
-            {automation.name}
-          </option>
-        ))}
-      </Select>
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="w-full flex items-center gap-[10px] min-h-[48px] px-[12px] py-[8px] rounded-[8px] border border-newTableBorder bg-newBgColorInner text-start hover:border-btnPrimary"
+        >
+          <div className="flex-1 min-w-0 flex flex-col gap-[2px]">
+            {selected ? (
+              <>
+                <span className="text-[14px] font-[500] truncate">
+                  {selected.name}
+                </span>
+                <AutomationSummary automation={selected} channels={channels} />
+              </>
+            ) : (
+              <span className="text-[14px] text-textItemBlur">
+                {t('no_automation', 'No automation')}
+              </span>
+            )}
+          </div>
+          <DropdownArrowIcon rotated={open} className="shrink-0" />
+        </button>
+        {open && (
+          <div className="mt-[4px] flex flex-col p-[4px] rounded-[8px] border border-newTableBorder bg-newBgColorInner max-h-[320px] overflow-y-auto">
+            <div className="flex flex-col">
+              <button
+                type="button"
+                aria-pressed={!automationId}
+                onClick={() => pick('')}
+                className={clsx(
+                  'w-full text-start px-[10px] min-h-[40px] rounded-[6px] text-[14px] hover:bg-boxHover',
+                  !automationId && 'bg-boxHover'
+                )}
+              >
+                {t('no_automation', 'No automation')}
+              </button>
+              {list.map((automation) => {
+                const disabled =
+                  blocked(automation) && automation.id !== automationId;
+                return (
+                  <button
+                    type="button"
+                    key={automation.id}
+                    aria-pressed={automation.id === automationId}
+                    disabled={disabled}
+                    onClick={() => pick(automation.id)}
+                    className={clsx(
+                      'w-full text-start px-[10px] py-[8px] rounded-[6px] flex flex-col gap-[2px]',
+                      disabled
+                        ? 'opacity-50 cursor-not-allowed'
+                        : 'hover:bg-boxHover',
+                      automation.id === automationId && 'bg-boxHover'
+                    )}
+                  >
+                    <span className="text-[14px] font-[500] truncate">
+                      {automation.name}
+                    </span>
+                    <AutomationSummary
+                      automation={automation}
+                      channels={channels}
+                    />
+                    {disabled && (
+                      <span className="text-[12px] text-textItemBlur">
+                        {t(
+                          'automation_needs_reconnect',
+                          'Reconnect this channel to use it'
+                        )}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="h-[1px] bg-newTableBorder my-[4px]" />
+            <button
+              type="button"
+              onClick={create}
+              className="w-full text-start px-[10px] min-h-[40px] rounded-[6px] text-[14px] font-[500] text-btnPrimary hover:bg-boxHover"
+            >
+              + {t('create_a_new_automation', 'Create a new automation')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {!!missingKeyword && (
+        <div className="text-[13px] text-textItemBlur">
+          {t(
+            'automation_mention_keyword',
+            'Tip: ask people to comment {{keyword}} in your post, so they know what to write.',
+            {
+              keyword: missingKeyword,
+              interpolation: { escapeValue: false },
+            }
+          )}
+        </div>
+      )}
       {!automationId && !!channelAutomation && (
         <div className="text-[13px] text-textItemBlur">
           {t(
             'automation_channel_default',
             'Every post of this channel uses {{name}}',
-            { name: channelAutomation.name }
+            {
+              name: channelAutomation.name,
+              interpolation: { escapeValue: false },
+            }
           )}
         </div>
       )}
+      {!!selected && !selected.activated && (
+        <AutomationNote>
+          {t(
+            'automation_selected_paused',
+            'This automation is paused. Turn it on in Automations to answer the comments of this post.'
+          )}
+        </AutomationNote>
+      )}
       {list.some(blocked) && (
-        <div className="text-[13px] text-orange-400">
+        <AutomationNote>
           {t(
             'automation_reconnect_channel',
             'Reconnect this channel (preferences in the calendar) to allow automated replies and private messages.'
           )}
-        </div>
+        </AutomationNote>
       )}
+
       {!!runs?.stats && (
-        <div className="text-[13px] text-textItemBlur flex gap-[8px] flex-wrap">
-          <span>
-            {t(
-              'automation_post_stats',
-              'Reached {{sent}} people, {{failed}} failed, {{queued}} waiting',
-              {
-                sent: runs.stats.sent,
-                failed: runs.stats.failed,
-                queued: runs.stats.queued,
-              }
-            )}
-          </span>
+        <div className="flex flex-col gap-[8px]">
+          <div className="flex gap-[8px]">
+            <RunStat label={t('run_sent', 'Sent')} value={runs.stats.sent} />
+            <RunStat
+              label={t('run_failed', 'Failed')}
+              value={runs.stats.failed}
+              tone={runs.stats.failed ? 'text-red-400' : undefined}
+            />
+            <RunStat
+              label={t('run_waiting', 'Waiting')}
+              value={runs.stats.queued}
+            />
+          </div>
           {!!runs.runs?.length && (
-            <span
-              className="underline cursor-pointer"
+            <button
+              type="button"
               onClick={() => setShowRuns(!showRuns)}
+              className="self-start text-[13px] font-[500] text-btnPrimary hover:underline min-h-[32px]"
             >
               {showRuns
                 ? t('hide_details', 'Hide details')
                 : t('show_details', 'Show details')}
-            </span>
+            </button>
           )}
         </div>
       )}
       {showRuns && !!runs?.runs?.length && (
-        <div className="flex flex-col gap-[6px] max-h-[220px] overflow-y-auto border border-newTableBorder rounded-[8px] p-[8px]">
+        <ul className="flex flex-col divide-y divide-newTableBorder max-h-[240px] overflow-y-auto rounded-[8px] border border-newTableBorder">
           {runs.runs.map((run) => (
-            <div key={run.id} className="flex flex-col text-[12px] min-w-0">
-              <div className="flex gap-[6px] items-center min-w-0">
+            <li
+              key={run.id}
+              className="flex flex-col gap-[2px] px-[10px] py-[8px] text-[13px] min-w-0"
+            >
+              <div className="flex gap-[8px] items-center min-w-0">
                 <span
                   className={clsx(
-                    'shrink-0 font-[600]',
-                    run.status === 'SENT' && 'text-green-500',
+                    'shrink-0 text-[11px] font-[600] uppercase tracking-[0.04em]',
+                    run.status === 'SENT' && 'text-newTextColor',
                     run.status === 'FAILED' && 'text-red-400',
                     (run.status === 'SKIPPED' || run.status === 'QUEUED') &&
                       'text-textItemBlur'
@@ -171,18 +352,19 @@ export const AutomationSelect: FC = () => {
                     ? t('run_skipped', 'Skipped')
                     : t('run_waiting', 'Waiting')}
                 </span>
-                <span className="truncate">
-                  {run.senderName || t('someone', 'Someone')}: {run.text}
+                <span className="font-[500] shrink-0">
+                  {run.senderName || t('someone', 'Someone')}
                 </span>
+                <span className="truncate text-textItemBlur">{run.text}</span>
               </div>
               {!!run.reason && (
-                <div className="text-textItemBlur break-words">
+                <div className="text-[12px] text-textItemBlur break-words">
                   {run.reason}
                 </div>
               )}
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   );
