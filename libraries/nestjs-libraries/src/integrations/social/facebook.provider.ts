@@ -61,7 +61,11 @@ const clickNames = {
 export const metaGrantedScopes = async (
   token: string
 ): Promise<string[] | undefined> => {
-  if (!token || !process.env.FACEBOOK_APP_ID || !process.env.FACEBOOK_APP_SECRET) {
+  if (
+    !token ||
+    !process.env.FACEBOOK_APP_ID ||
+    !process.env.FACEBOOK_APP_SECRET
+  ) {
     return undefined;
   }
 
@@ -78,7 +82,10 @@ export const metaGrantedScopes = async (
     .json()
     .catch(() => ({}));
 
-  return data?.is_valid && Array.isArray(data?.scopes)
+  // a token of our own app only
+  return data?.is_valid &&
+    String(data?.app_id) === process.env.FACEBOOK_APP_ID &&
+    Array.isArray(data?.scopes)
     ? data.scopes.map((scope: any) => String(scope))
     : undefined;
 };

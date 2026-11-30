@@ -210,7 +210,7 @@ export class IntegrationService {
           full.providerIdentifier
         ).grantedScopes!(full);
         if (scopes?.length) {
-          await this.saveScopes(org, full.id, scopes);
+          await this._integrationRepository.fillScopes(org, full.id, scopes);
         }
       } catch (err) {
         /** tried again tomorrow **/

@@ -429,10 +429,16 @@ const ReconnectBanner: FC<{
       }
       const { url } = await (
         await fetch(
-          `/integrations/social/${channel.identifier}?refresh=${channel.internalId}`
+          `/integrations/social/${encodeURIComponent(
+            channel.identifier
+          )}?refresh=${encodeURIComponent(channel.internalId)}`
         )
-      ).json();
-      window.location.href = url;
+      )
+        .json()
+        .catch(() => ({}));
+      if (url) {
+        window.location.href = url;
+      }
     },
     []
   );
