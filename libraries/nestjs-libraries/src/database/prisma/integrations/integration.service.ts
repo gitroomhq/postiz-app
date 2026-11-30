@@ -576,6 +576,26 @@ export class IntegrationService {
       org,
       String(getIntegrationInformation.id)
     );
+
+    // The account is already a channel of another provider (the other login
+    // of the same platform): updateIntegration only takes over a channel of
+    // the same provider, the save would fail on the unique account id
+    const connected =
+      await this._integrationRepository.getIntegrationByInternalId(
+        org,
+        String(getIntegrationInformation.id)
+      );
+    if (
+      connected &&
+      connected.id !== id &&
+      connected.providerIdentifier !== getIntegration.providerIdentifier
+    ) {
+      throw new HttpException(
+        'This account is already connected as another channel, please delete one of them first',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const saved = await this._integrationRepository.updateIntegration(
       id,
       {
