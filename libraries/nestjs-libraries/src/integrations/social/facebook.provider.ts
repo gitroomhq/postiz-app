@@ -54,193 +54,6 @@ const clickNames = {
   'other clicks': 'Other clicks',
 };
 
-// Meta webhooks (Facebook Pages and both Instagram flavors): GET is the
-// subscription handshake, POST is signed with the app secret over the raw body
-// The permissions a Meta token (a page's or a user's) has now, read with the
-// app's own token. Undefined when Meta can't tell, an expired token for one.
-export const metaGrantedScopes = async (
-  token: string
-): Promise<string[] | undefined> => {
-  if (
-    !token ||
-    !process.env.FACEBOOK_APP_ID ||
-    !process.env.FACEBOOK_APP_SECRET
-  ) {
-    return undefined;
-  }
-
-  const { data } = await (
-    await fetch(
-      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/debug_token` +
-        `?input_token=${encodeURIComponent(token)}` +
-        `&access_token=${encodeURIComponent(
-          `${process.env.FACEBOOK_APP_ID}|${process.env.FACEBOOK_APP_SECRET}`
-        )}`,
-      { signal: AbortSignal.timeout(30000) }
-    )
-  )
-    .json()
-    .catch(() => ({}));
-
-  // a token of our own app only
-  return data?.is_valid &&
-    String(data?.app_id) === process.env.FACEBOOK_APP_ID &&
-    Array.isArray(data?.scopes)
-    ? data.scopes.map((scope: any) => String(scope))
-    : undefined;
-};
-
-export const metaWebhookVerification = async (
-  request: AutomationWebhookRequest,
-  secret?: string
-): Promise<string | boolean> => {
-  if (request.method === 'GET') {
-    return request.query['hub.mode'] === 'subscribe' &&
-      automationsEnabled() &&
-      request.query['hub.verify_token'] === process.env.AUTOMATIONS_VERIFY_TOKEN
-      ? String(request.query['hub.challenge'] || '')
-      : false;
-  }
-
-  const signature = String(request.headers['x-hub-signature-256'] || '');
-  if (!signature || !request.rawBody || !secret) {
-    return false;
-  }
-
-  const expected = Buffer.from(
-    'sha256=' +
-      createHmac('sha256', secret).update(request.rawBody).digest('hex')
-  );
-  const received = Buffer.from(signature);
-  return (
-    received.length === expected.length && timingSafeEqual(received, expected)
-  );
-};
-
-// The direct messages of a Meta webhook delivery, the same shape on Messenger
-// and Instagram. Echoes are the messages the account sent itself.
-// Meta ids are numbers, page posts and comments join two with "_". Anything
-// else in a webhook is never put in a Graph API url.
-export const isMetaId = (value: any) =>
-  /^\d{1,40}(_\d{1,40}){0,2}$/.test(String(value ?? ''));
-
-export const metaMessageEvents = (payload: any): AutomationEvent[] =>
-  (payload?.entry || []).flatMap((entry: any) =>
-    (entry?.messaging || [])
-      .filter(
-        (messaging: any) =>
-          !!messaging?.message?.text &&
-          !messaging?.message?.is_echo &&
-          isMetaId(entry?.id) &&
-          isMetaId(messaging?.sender?.id) &&
-          String(messaging.sender.id) !== String(entry.id)
-      )
-      .map(
-        (messaging: any): AutomationEvent => ({
-          type: 'message',
-          accountId: String(entry.id),
-          senderId: String(messaging.sender.id),
-          text: String(messaging.message.text),
-        })
-      )
-  );
-
-// Subscribes an account to the app's webhooks. On a Facebook Page the
-// Facebook and the Instagram channel of it can need other fields, the list
-// Meta has is read first and only extended. Instagram Login has no such read
-// and its fields are the app's, they are set as they are.
-export const metaSubscribe = async (
-  fetcher: (
-    url: string,
-    options: RequestInit,
-    identifier: string
-  ) => Promise<Response>,
-  host: string,
-  token: string,
-  appId: string | undefined,
-  fields: string[],
-  merge = true
-) => {
-  const post = (all: string[]) =>
-    fetcher(
-      `https://${host}/${META_GRAPH_API_VERSION}/me/subscribed_apps?subscribed_fields=${all.join(
-        ','
-      )}&access_token=${token}`,
-      {
-        method: 'POST',
-        signal: AbortSignal.timeout(60000),
-      },
-      'subscribe automations'
-    );
-
-  if (!merge) {
-    await post(fields);
-    return;
-  }
-
-  // The Facebook and the Instagram channel of a page can subscribe at the
-  // same moment and each post what it read: the fields are read again after
-  // the post and the missing ones added, both end with all of them. A failed
-  // read throws, posting only the new fields would remove the other ones.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const { data } = await (
-      await fetcher(
-        `https://${host}/${META_GRAPH_API_VERSION}/me/subscribed_apps?access_token=${token}`,
-        { signal: AbortSignal.timeout(60000) },
-        'subscribed automations'
-      )
-    ).json();
-    const app =
-      (data || []).find((p: any) => !!appId && String(p?.id) === appId) ||
-      ((data || []).length === 1 && !data[0]?.id ? data[0] : undefined);
-    const current: string[] = app?.subscribed_fields || [];
-    if (fields.every((field) => current.includes(field))) {
-      return;
-    }
-
-    await post([...new Set([...current, ...fields])]);
-    await timer(500 + Math.floor(Math.random() * 1000));
-  }
-};
-
-// The comment a webhook named, read back with the channel's own token. Only a
-// clear answer stops the automation: the platform doesn't know the comment,
-// or it is another person's, on another post, or older than the 7 days a
-// private reply allows. Anything else (a permission, a timeout) lets it run.
-export const metaCommentExists = async (
-  url: string,
-  comment: { senderId: string; postId: string },
-  fields: { from: string; post?: string; time: string }
-) => {
-  try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
-    const json = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      // (#100) the object does not exist, was deleted or can't be read
-      return json?.error?.code !== 100;
-    }
-
-    const from = json?.[fields.from]?.id;
-    if (from && String(from) !== String(comment.senderId)) {
-      return false;
-    }
-
-    const post = fields.post ? json?.[fields.post]?.id : undefined;
-    if (post && String(post) !== String(comment.postId)) {
-      return false;
-    }
-
-    const time = json?.[fields.time];
-    if (time && Date.now() - new Date(time).getTime() > 7 * 24 * 3600000) {
-      return false;
-    }
-
-    return true;
-  } catch (err) {
-    return true;
-  }
-};
-
 // Editing the AI self-disclosure of a Page post only exists from v27.0
 const META_AI_DISCLOSURE_API_VERSION = 'v27.0';
 const AI_DISCLOSURE_TIMEOUT = 30_000;
@@ -1570,12 +1383,208 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  // Meta automation helpers, shared with the Instagram providers
+
+  // The permissions a Meta token (a page's or a user's) has now, read with the
+  // app's own token. Undefined when Meta can't tell (an expired token) or the
+  // token is another app's.
+  static async metaGrantedScopes(token: string): Promise<string[] | undefined> {
+    if (
+      !token ||
+      !process.env.FACEBOOK_APP_ID ||
+      !process.env.FACEBOOK_APP_SECRET
+    ) {
+      return undefined;
+    }
+
+    const { data } = await (
+      await fetch(
+        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/debug_token` +
+          `?input_token=${encodeURIComponent(token)}` +
+          `&access_token=${encodeURIComponent(
+            `${process.env.FACEBOOK_APP_ID}|${process.env.FACEBOOK_APP_SECRET}`
+          )}`,
+        { signal: AbortSignal.timeout(30000) }
+      )
+    )
+      .json()
+      .catch(() => ({}));
+
+    return data?.is_valid &&
+      String(data?.app_id) === process.env.FACEBOOK_APP_ID &&
+      Array.isArray(data?.scopes)
+      ? data.scopes.map((scope: any) => String(scope))
+      : undefined;
+  }
+
+  // Meta webhooks (Facebook Pages and both Instagram flavors): GET is the
+  // subscription handshake, POST is signed with the app secret over the raw body
+  static async metaWebhookVerification(
+    request: AutomationWebhookRequest,
+    secret?: string
+  ): Promise<string | boolean> {
+    if (request.method === 'GET') {
+      return request.query['hub.mode'] === 'subscribe' &&
+        automationsEnabled() &&
+        request.query['hub.verify_token'] ===
+          process.env.AUTOMATIONS_VERIFY_TOKEN
+        ? String(request.query['hub.challenge'] || '')
+        : false;
+    }
+
+    const signature = String(request.headers['x-hub-signature-256'] || '');
+    if (!signature || !request.rawBody || !secret) {
+      return false;
+    }
+
+    const expected = Buffer.from(
+      'sha256=' +
+        createHmac('sha256', secret).update(request.rawBody).digest('hex')
+    );
+    const received = Buffer.from(signature);
+    return (
+      received.length === expected.length && timingSafeEqual(received, expected)
+    );
+  }
+
+  // Meta ids are numbers, page posts and comments join two with "_". Anything
+  // else in a webhook is never put in a Graph API url.
+  static isMetaId(value: any) {
+    return /^\d{1,40}(_\d{1,40}){0,2}$/.test(String(value ?? ''));
+  }
+
+  // The direct messages of a Meta webhook delivery, the same shape on
+  // Messenger and Instagram. Echoes are the messages the account sent itself.
+  static metaMessageEvents(payload: any): AutomationEvent[] {
+    return (payload?.entry || []).flatMap((entry: any) =>
+      (entry?.messaging || [])
+        .filter(
+          (messaging: any) =>
+            !!messaging?.message?.text &&
+            !messaging?.message?.is_echo &&
+            FacebookProvider.isMetaId(entry?.id) &&
+            FacebookProvider.isMetaId(messaging?.sender?.id) &&
+            String(messaging.sender.id) !== String(entry.id)
+        )
+        .map(
+          (messaging: any): AutomationEvent => ({
+            type: 'message',
+            accountId: String(entry.id),
+            senderId: String(messaging.sender.id),
+            text: String(messaging.message.text),
+          })
+        )
+    );
+  }
+
+  // Subscribes an account to the app's webhooks. On a Facebook Page the
+  // Facebook and the Instagram channel of it can need other fields, the list
+  // Meta has is read first and only extended. Instagram Login has no such read
+  // and its fields are the app's, they are set as they are.
+  static async metaSubscribe(
+    fetcher: (
+      url: string,
+      options: RequestInit,
+      identifier: string
+    ) => Promise<Response>,
+    host: string,
+    token: string,
+    appId: string | undefined,
+    fields: string[],
+    merge = true
+  ) {
+    const post = (all: string[]) =>
+      fetcher(
+        `https://${host}/${META_GRAPH_API_VERSION}/me/subscribed_apps?subscribed_fields=${all.join(
+          ','
+        )}&access_token=${token}`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(60000),
+        },
+        'subscribe automations'
+      );
+
+    if (!merge) {
+      await post(fields);
+      return;
+    }
+
+    // The Facebook and the Instagram channel of a page can subscribe at the
+    // same moment and each post what it read: the fields are read again after
+    // the post and the missing ones added, both end with all of them. A failed
+    // read throws, posting only the new fields would remove the other ones.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const { data } = await (
+        await fetcher(
+          `https://${host}/${META_GRAPH_API_VERSION}/me/subscribed_apps?access_token=${token}`,
+          { signal: AbortSignal.timeout(60000) },
+          'subscribed automations'
+        )
+      ).json();
+      const app =
+        (data || []).find((p: any) => !!appId && String(p?.id) === appId) ||
+        ((data || []).length === 1 && !data[0]?.id ? data[0] : undefined);
+      const current: string[] = app?.subscribed_fields || [];
+      if (fields.every((field) => current.includes(field))) {
+        return;
+      }
+
+      await post([...new Set([...current, ...fields])]);
+      await timer(500 + Math.floor(Math.random() * 1000));
+    }
+  }
+
+  // The comment a webhook named, read back with the channel's own token. Only
+  // a clear answer stops the automation: the platform doesn't know the
+  // comment, or it is another person's, on another post, or older than the 7
+  // days a private reply allows. Anything else (a permission, a timeout) lets
+  // it run.
+  static async metaCommentExists(
+    url: string,
+    comment: { senderId: string; postId: string },
+    fields: { from: string; post?: string; time: string }
+  ) {
+    try {
+      const response = await fetch(url, {
+        signal: AbortSignal.timeout(30000),
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        // (#100) the object does not exist, was deleted or can't be read
+        return json?.error?.code !== 100;
+      }
+
+      const from = json?.[fields.from]?.id;
+      if (from && String(from) !== String(comment.senderId)) {
+        return false;
+      }
+
+      const post = fields.post ? json?.[fields.post]?.id : undefined;
+      if (post && String(post) !== String(comment.postId)) {
+        return false;
+      }
+
+      const time = json?.[fields.time];
+      if (time && Date.now() - new Date(time).getTime() > 7 * 24 * 3600000) {
+        return false;
+      }
+
+      return true;
+    } catch (err) {
+      return true;
+    }
+  }
+
   async automationVerification(request: AutomationWebhookRequest) {
-    return metaWebhookVerification(request, process.env.FACEBOOK_APP_SECRET);
+    return FacebookProvider.metaWebhookVerification(
+      request,
+      process.env.FACEBOOK_APP_SECRET
+    );
   }
 
   async grantedScopes(integration: Integration) {
-    return metaGrantedScopes(integration.token);
+    return FacebookProvider.metaGrantedScopes(integration.token);
   }
 
   automationEvents(payload: any): AutomationEvent[] {
@@ -1587,13 +1596,13 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
             change?.field === 'feed' &&
             value?.item === 'comment' &&
             value?.verb === 'add' &&
-            isMetaId(entry?.id) &&
-            isMetaId(value?.comment_id) &&
-            isMetaId(value?.post_id) &&
+            FacebookProvider.isMetaId(entry?.id) &&
+            FacebookProvider.isMetaId(value?.comment_id) &&
+            FacebookProvider.isMetaId(value?.post_id) &&
             // top level comments only, the parent of a reply is a comment
             (!value?.parent_id || value.parent_id === value.post_id) &&
             // the person is needed to answer them once
-            isMetaId(value?.from?.id) &&
+            FacebookProvider.isMetaId(value?.from?.id) &&
             // a comment the page hid
             !value?.is_hidden &&
             // never the page itself, its own replies would trigger it again
@@ -1616,12 +1625,12 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
         })
     );
 
-    return [...comments, ...metaMessageEvents(payload)];
+    return [...comments, ...FacebookProvider.metaMessageEvents(payload)];
   }
 
   async subscribeToAutomations(integration: Integration) {
     const subscribe = (fields: string[]) =>
-      metaSubscribe(
+      FacebookProvider.metaSubscribe(
         this.fetch.bind(this),
         'graph.facebook.com',
         integration.token,
@@ -1642,7 +1651,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     integration: Integration,
     comment: AutomationComment
   ) {
-    return metaCommentExists(
+    return FacebookProvider.metaCommentExists(
       `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${encodeURIComponent(
         comment.id
       )}?fields=from,created_time&access_token=${integration.token}`,

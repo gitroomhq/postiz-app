@@ -22,13 +22,8 @@ import { InstagramDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-set
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import {
-  isMetaId,
+  FacebookProvider,
   META_GRAPH_API_VERSION,
-  metaMessageEvents,
-  metaCommentExists,
-  metaGrantedScopes,
-  metaSubscribe,
-  metaWebhookVerification,
 } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
 import {
   AutomationAction,
@@ -1743,14 +1738,14 @@ export class InstagramProvider
     request: AutomationWebhookRequest,
     secret = process.env.FACEBOOK_APP_SECRET
   ) {
-    return metaWebhookVerification(request, secret);
+    return FacebookProvider.metaWebhookVerification(request, secret);
   }
 
   // the channel's token is the page's, Instagram Login channels have no such
   // read, their permissions stay the ones they connected with
   async grantedScopes(integration: Integration) {
     const [accessToken] = integration.token.split('___');
-    return metaGrantedScopes(accessToken);
+    return FacebookProvider.metaGrantedScopes(accessToken);
   }
 
   automationEvents(payload: any): AutomationEvent[] {
@@ -1768,13 +1763,13 @@ export class InstagramProvider
           const value = change?.value;
           return (
             change?.field === 'comments' &&
-            isMetaId(entry?.id) &&
-            isMetaId(value?.id || value?.comment_id) &&
-            isMetaId(value?.media?.id) &&
+            FacebookProvider.isMetaId(entry?.id) &&
+            FacebookProvider.isMetaId(value?.id || value?.comment_id) &&
+            FacebookProvider.isMetaId(value?.media?.id) &&
             // top level comments only: the automation's own reply is a reply
             !value?.parent_id &&
             // the person is needed to answer them once
-            isMetaId(value?.from?.id) &&
+            FacebookProvider.isMetaId(value?.from?.id) &&
             // never the account itself
             String(value?.from?.id || '') !== String(entry.id)
           );
@@ -1794,7 +1789,7 @@ export class InstagramProvider
         });
     });
 
-    return [...comments, ...metaMessageEvents(payload)];
+    return [...comments, ...FacebookProvider.metaMessageEvents(payload)];
   }
 
   async subscribeToAutomations(
@@ -1807,7 +1802,7 @@ export class InstagramProvider
 
     // installs the app on the account (the page for Facebook Login), the
     // Instagram fields themselves are chosen in the app dashboard
-    await metaSubscribe(
+    await FacebookProvider.metaSubscribe(
       this.fetch.bind(this),
       type,
       accessToken,
@@ -1824,7 +1819,7 @@ export class InstagramProvider
     type = 'graph.facebook.com'
   ) {
     const [accessToken] = integration.token.split('___');
-    return metaCommentExists(
+    return FacebookProvider.metaCommentExists(
       `https://${type}/${META_GRAPH_API_VERSION}/${encodeURIComponent(
         comment.id
       )}?fields=from,media,timestamp&access_token=${accessToken}`,
