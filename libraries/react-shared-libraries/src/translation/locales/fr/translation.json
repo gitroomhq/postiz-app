@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} par jour",
   "analytics_peak": "Pic de {{value}} le {{date}}",
   "analytics_top_posts": "Meilleures publications",
-  "analytics_more_metrics": "Autres indicateurs"
+  "analytics_more_metrics": "Autres indicateurs",
+  "no_clips_rendered": "Aucun clip rendu",
+  "clips_count": "{{count}} clips",
+  "open_media": "Ouvrir le média",
+  "design_editor_image_not_saved": "Générée dans l’éditeur de design, mais non enregistrée",
+  "credits_usage": "Utilisation",
+  "now": "maintenant",
+  "previous_period": "Période précédente",
+  "next_period": "Période suivante",
+  "no_credits_usage": "Aucun crédit utilisé au cours de cette période",
+  "type": "Type",
+  "amount": "Montant",
+  "granted_type": "{{type}} attribué",
+  "credits_usage_tab": "Utilisation",
+  "grant_credits_tab": "Attribuer des crédits"
 }

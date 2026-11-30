@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} ליום",
   "analytics_peak": "שיא {{value}} ב-{{date}}",
   "analytics_top_posts": "פוסטים מובילים",
-  "analytics_more_metrics": "מדדים נוספים"
+  "analytics_more_metrics": "מדדים נוספים",
+  "no_clips_rendered": "לא בוצע רינדור של קליפים",
+  "clips_count": "{{count}} קליפים",
+  "open_media": "פתיחת מדיה",
+  "design_editor_image_not_saved": "התמונה נוצרה בעורך העיצוב ולא נשמרה",
+  "credits_usage": "שימוש",
+  "now": "עכשיו",
+  "previous_period": "התקופה הקודמת",
+  "next_period": "התקופה הבאה",
+  "no_credits_usage": "לא היה שימוש בתקופה זו",
+  "type": "סוג",
+  "amount": "כמות",
+  "granted_type": "הוענקו {{type}}",
+  "credits_usage_tab": "שימוש",
+  "grant_credits_tab": "הענקת קרדיטים"
 }

@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} mỗi ngày",
   "analytics_peak": "Cao nhất {{value}} vào {{date}}",
   "analytics_top_posts": "Bài đăng nổi bật",
-  "analytics_more_metrics": "Chỉ số khác"
+  "analytics_more_metrics": "Chỉ số khác",
+  "no_clips_rendered": "Chưa có clip nào được kết xuất",
+  "clips_count": "{{count}} clip",
+  "open_media": "Mở tệp đa phương tiện",
+  "design_editor_image_not_saved": "Được tạo trong trình chỉnh sửa thiết kế, chưa được lưu",
+  "credits_usage": "Mức sử dụng",
+  "now": "hiện tại",
+  "previous_period": "Kỳ trước",
+  "next_period": "Kỳ tiếp theo",
+  "no_credits_usage": "Không sử dụng tín dụng trong kỳ này",
+  "type": "Loại",
+  "amount": "Số lượng",
+  "granted_type": "{{type}} đã được cấp",
+  "credits_usage_tab": "Mức sử dụng",
+  "grant_credits_tab": "Cấp tín dụng"
 }

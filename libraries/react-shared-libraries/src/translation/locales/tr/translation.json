@@ -960,5 +960,19 @@
   "analytics_per_day": "Günde {{value}}",
   "analytics_peak": "{{date}} tarihinde zirve {{value}}",
   "analytics_top_posts": "En iyi gönderiler",
-  "analytics_more_metrics": "Diğer metrikler"
+  "analytics_more_metrics": "Diğer metrikler",
+  "no_clips_rendered": "Hiç klip oluşturulmadı",
+  "clips_count": "{{count}} klip",
+  "open_media": "Medyayı aç",
+  "design_editor_image_not_saved": "Tasarım düzenleyicisinde oluşturuldu, kaydedilmedi",
+  "credits_usage": "Kullanım",
+  "now": "şimdi",
+  "previous_period": "Önceki dönem",
+  "next_period": "Sonraki dönem",
+  "no_credits_usage": "Bu dönemde kullanım yok",
+  "type": "Tür",
+  "amount": "Miktar",
+  "granted_type": "Verilen {{type}}",
+  "credits_usage_tab": "Kullanım",
+  "grant_credits_tab": "Kredi ver"
 }

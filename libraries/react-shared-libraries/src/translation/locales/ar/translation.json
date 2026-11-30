@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} يوميًا",
   "analytics_peak": "الذروة {{value}} في {{date}}",
   "analytics_top_posts": "أفضل المنشورات",
-  "analytics_more_metrics": "مقاييس إضافية"
+  "analytics_more_metrics": "مقاييس إضافية",
+  "no_clips_rendered": "لم يتم تصيير أي مقاطع",
+  "clips_count": "{{count}} مقطع",
+  "open_media": "فتح الوسائط",
+  "design_editor_image_not_saved": "تم إنشاء الصورة في محرر التصميم، لكنها لم تُحفظ",
+  "credits_usage": "الاستخدام",
+  "now": "الآن",
+  "previous_period": "الفترة السابقة",
+  "next_period": "الفترة التالية",
+  "no_credits_usage": "لا يوجد استخدام خلال هذه الفترة",
+  "type": "النوع",
+  "amount": "الكمية",
+  "granted_type": "تم منح {{type}}",
+  "credits_usage_tab": "الاستخدام",
+  "grant_credits_tab": "منح الأرصدة"
 }

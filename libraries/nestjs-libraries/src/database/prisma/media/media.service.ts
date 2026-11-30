@@ -111,12 +111,15 @@ export class MediaService {
       const generating = await this._subscriptionService.useCredit(
         org,
         'ai_images',
-        async () => {
+        async (creditId) => {
           if (generatePromptFirst) {
             prompt = await this._openAi.generatePromptForPicture(prompt);
             console.log('Prompt:', prompt);
           }
-          return this._openAi.generateImage(prompt);
+          return {
+            output: await this._openAi.generateImage(prompt),
+            creditId,
+          };
         }
       );
 
@@ -552,19 +555,30 @@ export class MediaService {
     try {
       const video = await this.validateVideoRequest(org, body);
 
-      return await this._subscriptionService.useCredit(
+      const { media, creditId } = await this._subscriptionService.useCredit(
         org,
         'ai_videos',
-        async () => {
+        async (creditId) => {
           const loadedData = await video.instance.process(
             body.output,
             body.customParams
           );
 
           const file = await this.storage.uploadSimple(loadedData);
-          return this.saveFile(org.id, file.split('/').pop(), file);
+          return {
+            media: await this.saveFile(org.id, file.split('/').pop(), file),
+            creditId,
+          };
         }
       );
+
+      await this._subscriptionService.linkCreditsToMedia(
+        org.id,
+        [creditId],
+        media.id
+      );
+
+      return media;
     } catch (err) {
       throw generationError(err);
     }

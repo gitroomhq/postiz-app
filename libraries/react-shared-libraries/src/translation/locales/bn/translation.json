@@ -960,5 +960,19 @@
   "analytics_per_day": "প্রতিদিন {{value}}",
   "analytics_peak": "{{date}} তারিখে সর্বোচ্চ {{value}}",
   "analytics_top_posts": "শীর্ষ পোস্ট",
-  "analytics_more_metrics": "আরও মেট্রিক"
+  "analytics_more_metrics": "আরও মেট্রিক",
+  "no_clips_rendered": "কোনো ক্লিপ রেন্ডার করা হয়নি",
+  "clips_count": "{{count}}টি ক্লিপ",
+  "open_media": "মিডিয়া খুলুন",
+  "design_editor_image_not_saved": "ডিজাইন এডিটরে তৈরি হয়েছে, সংরক্ষণ করা হয়নি",
+  "credits_usage": "ব্যবহার",
+  "now": "এখন",
+  "previous_period": "আগের সময়কাল",
+  "next_period": "পরবর্তী সময়কাল",
+  "no_credits_usage": "এই সময়কালে কোনো ক্রেডিট ব্যবহার করা হয়নি",
+  "type": "ধরন",
+  "amount": "পরিমাণ",
+  "granted_type": "{{type}} বরাদ্দ করা হয়েছে",
+  "credits_usage_tab": "ব্যবহার",
+  "grant_credits_tab": "ক্রেডিট বরাদ্দ করুন"
 }

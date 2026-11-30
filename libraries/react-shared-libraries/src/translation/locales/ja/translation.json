@@ -960,5 +960,19 @@
   "analytics_per_day": "1日あたり {{value}}",
   "analytics_peak": "{{date}} にピーク {{value}}",
   "analytics_top_posts": "人気の投稿",
-  "analytics_more_metrics": "その他の指標"
+  "analytics_more_metrics": "その他の指標",
+  "no_clips_rendered": "レンダリングされたクリップはありません",
+  "clips_count": "クリップ{{count}}件",
+  "open_media": "メディアを開く",
+  "design_editor_image_not_saved": "デザインエディターで生成されましたが、保存されていません",
+  "credits_usage": "利用状況",
+  "now": "現在",
+  "previous_period": "前の期間",
+  "next_period": "次の期間",
+  "no_credits_usage": "この期間の利用はありません",
+  "type": "種類",
+  "amount": "数量",
+  "granted_type": "付与された{{type}}",
+  "credits_usage_tab": "利用状況",
+  "grant_credits_tab": "クレジットを付与"
 }

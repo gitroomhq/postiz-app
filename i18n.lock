@@ -965,3 +965,17 @@ checksums:
     analytics_peak: 98a382ec0cf787f97b3db87b6eee4e01
     analytics_top_posts: 1a8455c6e6688fdf90a90a45217ceff4
     analytics_more_metrics: 0ed7f0dd93fc55f2e28b681b6c130cb6
+    no_clips_rendered: 734a7e3d505247fafbb7969765d01560
+    clips_count: 220af071c3a64e4ec952db08968de4e3
+    open_media: 709b44783ba116be74c3f27dc17289ec
+    design_editor_image_not_saved: a0fb2f02e69df3fc75d734ae87f07f5d
+    credits_usage: 9ee126f9eeb9a2ecc83946e21c61eedb
+    now: f9f05e65ff7ddc4eee817a792a0bae3a
+    previous_period: b53b793ab929e364ecc20d8b15c694e9
+    next_period: aa98c0595afc2b75886531e6d77d8415
+    no_credits_usage: 32f4122ae685941867910618bfb7f036
+    type: f04471a7ddac844b9ad145eb9911ef75
+    amount: a0ae9c6ff98b57475cdce56f66066aa4
+    granted_type: c3d252ad64c88fa3a8248ca377ef77af
+    credits_usage_tab: 9ee126f9eeb9a2ecc83946e21c61eedb
+    grant_credits_tab: 5b6e1ec53bae9af5086f1321d40f0a91

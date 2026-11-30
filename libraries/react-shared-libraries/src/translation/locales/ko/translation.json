@@ -960,5 +960,19 @@
   "analytics_per_day": "하루 {{value}}",
   "analytics_peak": "{{date}} 최고 {{value}}",
   "analytics_top_posts": "인기 게시물",
-  "analytics_more_metrics": "추가 지표"
+  "analytics_more_metrics": "추가 지표",
+  "no_clips_rendered": "렌더링된 클립 없음",
+  "clips_count": "클립 {{count}}개",
+  "open_media": "미디어 열기",
+  "design_editor_image_not_saved": "디자인 편집기에서 생성되었으나 저장되지 않음",
+  "credits_usage": "사용량",
+  "now": "지금",
+  "previous_period": "이전 기간",
+  "next_period": "다음 기간",
+  "no_credits_usage": "이 기간에 사용 내역 없음",
+  "type": "유형",
+  "amount": "수량",
+  "granted_type": "부여된 {{type}}",
+  "credits_usage_tab": "사용량",
+  "grant_credits_tab": "크레딧 부여"
 }

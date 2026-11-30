@@ -962,5 +962,19 @@
   "analytics_per_day": "{{value}} per day",
   "analytics_peak": "Peak {{value}} on {{date}}",
   "analytics_top_posts": "Top posts",
-  "analytics_more_metrics": "More metrics"
+  "analytics_more_metrics": "More metrics",
+  "no_clips_rendered": "No clips rendered",
+  "clips_count": "{{count}} clips",
+  "open_media": "Open media",
+  "design_editor_image_not_saved": "Generated in the design editor, not saved",
+  "credits_usage": "Usage",
+  "now": "now",
+  "previous_period": "Previous period",
+  "next_period": "Next period",
+  "no_credits_usage": "No usage in this period",
+  "type": "Type",
+  "amount": "Amount",
+  "granted_type": "Granted {{type}}",
+  "credits_usage_tab": "Usage",
+  "grant_credits_tab": "Grant credits"
 }

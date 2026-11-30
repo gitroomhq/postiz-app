@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} por día",
   "analytics_peak": "Pico de {{value}} el {{date}}",
   "analytics_top_posts": "Publicaciones destacadas",
-  "analytics_more_metrics": "Más métricas"
+  "analytics_more_metrics": "Más métricas",
+  "no_clips_rendered": "No se ha renderizado ningún clip",
+  "clips_count": "{{count}} clips",
+  "open_media": "Abrir archivo multimedia",
+  "design_editor_image_not_saved": "Imagen generada en el editor de diseño, sin guardar",
+  "credits_usage": "Uso",
+  "now": "ahora",
+  "previous_period": "Período anterior",
+  "next_period": "Período siguiente",
+  "no_credits_usage": "No se han usado créditos en este período",
+  "type": "Tipo",
+  "amount": "Cantidad",
+  "granted_type": "{{type}} concedido",
+  "credits_usage_tab": "Uso",
+  "grant_credits_tab": "Conceder créditos"
 }

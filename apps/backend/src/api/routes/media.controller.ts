@@ -61,10 +61,25 @@ export class MediaController {
       return false;
     }
 
+    const image = await this._mediaService.generateImage(
+      prompt,
+      org,
+      isPicturePrompt
+    );
+
+    // only the design editor calls this route directly, and it keeps the
+    // image on its canvas until the design is saved
+    if (!isPicturePrompt) {
+      await this._subscriptionService.setCreditSource(
+        org.id,
+        image.creditId,
+        'design_editor'
+      );
+    }
+
     return {
-      output:
-        'data:image/png;base64,' +
-        (await this._mediaService.generateImage(prompt, org, isPicturePrompt)),
+      output: 'data:image/png;base64,' + image.output,
+      creditId: image.creditId,
     };
   }
 
@@ -81,7 +96,18 @@ export class MediaController {
 
     const file = await this.storage.uploadSimple(image.output);
 
-    return this._mediaService.saveFile(org.id, file.split('/').pop(), file);
+    const media = await this._mediaService.saveFile(
+      org.id,
+      file.split('/').pop(),
+      file
+    );
+    await this._subscriptionService.linkCreditsToMedia(
+      org.id,
+      [image.creditId],
+      media.id
+    );
+
+    return media;
   }
 
   @Post('/upload-server')
@@ -145,7 +171,8 @@ export class MediaController {
   async uploadSimple(
     @GetOrgFromRequest() org: Organization,
     @UploadedFile('file') file: Express.Multer.File,
-    @Body('preventSave') preventSave: string = 'false'
+    @Body('preventSave') preventSave: string = 'false',
+    @Body('creditIds') creditIds?: string
   ) {
     if (!file) {
       throw new BadRequestException('No file provided');
@@ -155,12 +182,23 @@ export class MediaController {
       return { path: file.path };
     }
 
-    return this._mediaService.saveFile(
+    const media = await this._mediaService.saveFile(
       org.id,
       file.filename,
       file.path,
       file.originalname
     );
+
+    // the AI images the design editor generated and kept in this design
+    if (creditIds) {
+      await this._subscriptionService.linkCreditsToMedia(
+        org.id,
+        creditIds.split(','),
+        media.id
+      );
+    }
+
+    return media;
   }
 
   @Post('/:endpoint')

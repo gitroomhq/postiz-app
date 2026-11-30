@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} pro Tag",
   "analytics_peak": "Spitze {{value}} am {{date}}",
   "analytics_top_posts": "Top-Beiträge",
-  "analytics_more_metrics": "Weitere Kennzahlen"
+  "analytics_more_metrics": "Weitere Kennzahlen",
+  "no_clips_rendered": "Keine Clips gerendert",
+  "clips_count": "{{count}} Clips",
+  "open_media": "Medien öffnen",
+  "design_editor_image_not_saved": "Im Design-Editor erstellt, aber nicht gespeichert",
+  "credits_usage": "Verbrauch",
+  "now": "jetzt",
+  "previous_period": "Vorheriger Zeitraum",
+  "next_period": "Nächster Zeitraum",
+  "no_credits_usage": "Kein Verbrauch in diesem Zeitraum",
+  "type": "Typ",
+  "amount": "Menge",
+  "granted_type": "{{type}} gewährt",
+  "credits_usage_tab": "Verbrauch",
+  "grant_credits_tab": "Guthaben gewähren"
 }

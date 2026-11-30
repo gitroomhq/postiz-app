@@ -960,5 +960,19 @@
   "analytics_per_day": "每天 {{value}}",
   "analytics_peak": "峰值 {{value}}（{{date}}）",
   "analytics_top_posts": "热门帖子",
-  "analytics_more_metrics": "更多指标"
+  "analytics_more_metrics": "更多指标",
+  "no_clips_rendered": "未渲染任何片段",
+  "clips_count": "{{count}} 个片段",
+  "open_media": "打开媒体",
+  "design_editor_image_not_saved": "在设计编辑器中生成，尚未保存",
+  "credits_usage": "用量",
+  "now": "现在",
+  "previous_period": "上一周期",
+  "next_period": "下一周期",
+  "no_credits_usage": "此周期内无使用记录",
+  "type": "类型",
+  "amount": "数量",
+  "granted_type": "已发放的{{type}}",
+  "credits_usage_tab": "用量",
+  "grant_credits_tab": "发放点数"
 }

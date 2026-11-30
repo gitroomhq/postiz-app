@@ -24,7 +24,7 @@ export class SubscriptionService {
   useCredit<T>(
     organization: Organization,
     type = 'ai_images',
-    func: () => Promise<T>
+    func: (creditId: string) => Promise<T>
   ): Promise<T> {
     return this._subscriptionRepository.useCredit(organization, type, func);
   }
@@ -450,6 +450,71 @@ export class SubscriptionService {
       ai_videos,
       clipping_minutes,
       periodStart: from.toDate(),
+    };
+  }
+
+  linkCreditsToMedia(organizationId: string, ids: string[], mediaId: string) {
+    return this._subscriptionRepository.updateCreditsUsage(organizationId, ids, {
+      mediaId,
+    });
+  }
+
+  setCreditSource(organizationId: string, id: string, source: string) {
+    return this._subscriptionRepository.updateCreditsUsage(
+      organizationId,
+      [id],
+      { source }
+    );
+  }
+
+  // page 0 is the current period, each next page is the period before it
+  async getCreditsUsage(organizationId: string, page: number) {
+    const subscription = await this._subscriptionRepository.getSubscription(
+      organizationId
+    );
+
+    if (!subscription) {
+      return null;
+    }
+
+    const current = this.currentPeriodStart(subscription.createdAt);
+    const from = current.subtract(page, 'month');
+    const to = page ? current.subtract(page - 1, 'month') : undefined;
+
+    const [rows, hasMore] = await Promise.all([
+      this._subscriptionRepository.getCreditsUsage(organizationId, from, to),
+      this._subscriptionRepository.hasCreditsBefore(organizationId, from),
+    ]);
+
+    const [media, clippings] = await Promise.all([
+      this._subscriptionRepository.getMediaPaths(
+        organizationId,
+        rows.filter((row) => row.mediaId).map((row) => row.mediaId!)
+      ),
+      this._subscriptionRepository.getClippingsClips(
+        organizationId,
+        rows
+          .filter((row) => row.type === 'clipping_minutes' && row.credits > 0)
+          .map((row) => row.id)
+      ),
+    ]);
+
+    return {
+      from: from.toDate(),
+      to: to?.toDate() || null,
+      hasMore,
+      rows: rows.map((row) => ({
+        id: row.id,
+        type: row.type,
+        credits: row.credits,
+        createdAt: row.createdAt,
+        source: row.source,
+        path: media.find((p) => p.id === row.mediaId)?.path || null,
+        clips:
+          row.type === 'clipping_minutes' && row.credits > 0
+            ? clippings.find((p) => p.id === row.id)?.clips || []
+            : null,
+      })),
     };
   }
 

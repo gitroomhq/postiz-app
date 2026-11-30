@@ -960,5 +960,19 @@
   "analytics_per_day": "{{value}} в день",
   "analytics_peak": "Пик {{value}} {{date}}",
   "analytics_top_posts": "Лучшие публикации",
-  "analytics_more_metrics": "Другие метрики"
+  "analytics_more_metrics": "Другие метрики",
+  "no_clips_rendered": "Ни один клип не отрендерен",
+  "clips_count": "Клипов: {{count}}",
+  "open_media": "Открыть медиафайл",
+  "design_editor_image_not_saved": "Создано в редакторе дизайна, но не сохранено",
+  "credits_usage": "Расход кредитов",
+  "now": "сейчас",
+  "previous_period": "Предыдущий период",
+  "next_period": "Следующий период",
+  "no_credits_usage": "В этом периоде кредиты не расходовались",
+  "type": "Тип",
+  "amount": "Количество",
+  "granted_type": "Начислено: {{type}}",
+  "credits_usage_tab": "Расход кредитов",
+  "grant_credits_tab": "Начислить кредиты"
 }
