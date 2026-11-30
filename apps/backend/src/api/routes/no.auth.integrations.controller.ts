@@ -278,6 +278,28 @@ export class NoAuthIntegrationsController {
       );
     }
 
+    // The guard skips this route (no org on the request), and the plan was
+    // checked when the auth URL was made, up to an hour ago
+    if (
+      !refresh &&
+      !(await this._integrationService.getIntegrationByInternalId(
+        org.id,
+        String(id)
+      ))
+    ) {
+      const ability = await this._permissionsService.check(
+        org.id,
+        org.createdAt,
+        'USER',
+        [[AuthorizationActions.Create, Sections.CHANNEL]]
+      );
+      if (!ability.can(AuthorizationActions.Create, Sections.CHANNEL)) {
+        throw new NotEnoughScopes(
+          'This Postiz workspace reached the channel limit of its plan, it has to be upgraded before another channel can be added'
+        );
+      }
+    }
+
     const createUpdate =
       await this._integrationService.createOrUpdateIntegration(
         additionalSettings,
