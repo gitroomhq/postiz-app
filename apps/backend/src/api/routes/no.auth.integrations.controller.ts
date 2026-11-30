@@ -116,6 +116,7 @@ export class NoAuthIntegrationsController {
       picture,
       username,
       additionalSettings,
+      scopes,
       // eslint-disable-next-line no-async-promise-executor
     } = await new Promise<AuthTokenDetails>(async (res) => {
       try {
@@ -156,6 +157,7 @@ export class NoAuthIntegrationsController {
               ...newAuth,
               refreshToken: auth.refreshToken,
               expiresIn: auth.expiresIn,
+              scopes: auth.scopes,
             });
           } catch (err: any) {
             return res({
@@ -313,6 +315,13 @@ export class NoAuthIntegrationsController {
             ? String(id)
             : undefined)
       );
+
+    // lets the dashboard ask for a reconnect when a feature needs more
+    if (scopes) {
+      await this._integrationService
+        .saveScopes(org.id, createUpdate.id, scopes)
+        .catch(() => {});
+    }
 
     this._refreshIntegrationService
       .startRefreshWorkflow(org.id, createUpdate.id, integrationProvider)

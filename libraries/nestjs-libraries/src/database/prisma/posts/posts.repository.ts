@@ -765,6 +765,12 @@ export class PostsRepository {
         : undefined;
 
     for (const value of body.value) {
+      // only the first post of the thread is commented on, it carries the
+      // automation. Left as it is when the caller doesn't send one.
+      const automation =
+        !posts.length && body.automationId !== undefined
+          ? { automationId: body.automationId || null }
+          : {};
       const updateData = (type: 'create' | 'update') => ({
         publishDate: dayjs(date).toDate(),
         integration: {
@@ -803,6 +809,7 @@ export class PostsRepository {
             }),
         image: JSON.stringify(value.image),
         settings: JSON.stringify(body.settings),
+        ...automation,
         organization: {
           connect: {
             id: orgId,

@@ -723,35 +723,41 @@ export const ManageModal: FC<AddEditModalProps> = (props) => {
 
       const group = existingData.group || makeId(10);
 
-      const posts = allValues.map((post: any) => ({
-        integration: {
-          id: post.id,
-        },
-        // every channel of an existing post updates its own post
-        group:
-          existingPosts.find((p) => p.integration === post.id)?.group || group,
-        ...(channelDates[post.id]
-          ? {
-              date: channelDates[post.id].utc().format('YYYY-MM-DDTHH:mm:ss'),
-            }
-          : {}),
-        settings: { ...(post.settings || {}) },
-        value: post.values.map((value: any) => ({
-          ...(value.id ? { id: value.id } : {}),
-          content: value.content,
-          delay: value.delay || 0,
-          image:
-            (value?.media || []).map(
-              ({ id, path, alt, thumbnail, thumbnailTimestamp }: any) => ({
-                id,
-                path,
-                alt,
-                thumbnail,
-                thumbnailTimestamp,
-              })
-            ) || [],
-        })),
-      }));
+      const posts = allValues.map((post: any) => {
+        // the automation is saved on the post, not with its settings
+        const { automationId, ...settings } = post.settings || {};
+        return {
+          integration: {
+            id: post.id,
+          },
+          // every channel of an existing post updates its own post
+          group:
+            existingPosts.find((p) => p.integration === post.id)?.group ||
+            group,
+          ...(channelDates[post.id]
+            ? {
+                date: channelDates[post.id].utc().format('YYYY-MM-DDTHH:mm:ss'),
+              }
+            : {}),
+          automationId: automationId || '',
+          settings,
+          value: post.values.map((value: any) => ({
+            ...(value.id ? { id: value.id } : {}),
+            content: value.content,
+            delay: value.delay || 0,
+            image:
+              (value?.media || []).map(
+                ({ id, path, alt, thumbnail, thumbnailTimestamp }: any) => ({
+                  id,
+                  path,
+                  alt,
+                  thumbnail,
+                  thumbnailTimestamp,
+                })
+              ) || [],
+          })),
+        };
+      });
 
       if (!dummy) {
         const validResponse = await fetch('/posts/valid', {

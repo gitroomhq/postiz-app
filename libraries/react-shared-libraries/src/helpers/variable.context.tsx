@@ -29,6 +29,7 @@ interface VariableContextInterface {
   language: string;
   dub: boolean;
   mediaProcessing: boolean;
+  automations?: boolean;
   sentryDsn: string;
   extensionId: string;
   googleAdsId?: string;
@@ -64,6 +65,7 @@ const VariableContext = createContext({
   language: '',
   dub: false,
   mediaProcessing: false,
+  automations: false,
   sentryDsn: '',
   extensionId: '',
   recaptchaSiteKey: '',

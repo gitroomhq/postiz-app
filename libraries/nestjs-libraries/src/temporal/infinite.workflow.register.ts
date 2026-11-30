@@ -23,6 +23,22 @@ export class InfiniteWorkflowRegister implements OnModuleInit {
           error_message: errorMessage(err),
         });
       }
+
+      try {
+        await this._temporalService.client
+          ?.getRawClient()
+          ?.workflow?.start('automationCleanupWorkflow', {
+            workflowId: 'automation-cleanup-workflow',
+            taskQueue: 'main',
+          });
+      } catch (err) {
+        logger.error('workflow_start_failed', {
+          workflow_type: 'automationCleanupWorkflow',
+          workflow_id: 'automation-cleanup-workflow',
+          error_type: errorType(err),
+          error_message: errorMessage(err),
+        });
+      }
     }
   }
 }

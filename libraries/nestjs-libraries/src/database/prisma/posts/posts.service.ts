@@ -60,6 +60,7 @@ import { postContentPlainText } from '@gitroom/helpers/utils/sanitize.post.conte
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { countLength } from '@gitroom/helpers/utils/count.length';
 import { logger, errorType, errorMessage } from '@gitroom/nestjs-libraries/sentry/logger';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 
 type PostWithConditionals = Post & {
   integration?: Integration;
@@ -77,7 +78,8 @@ export class PostsService {
     private _shortLinkService: ShortLinkService,
     private _openaiService: OpenaiService,
     private _temporalService: TemporalService,
-    private _refreshIntegrationService: RefreshIntegrationService
+    private _refreshIntegrationService: RefreshIntegrationService,
+    private _automationService: AutomationService
   ) {}
 
   searchForMissingThreeHoursPosts() {
@@ -843,7 +845,14 @@ export class PostsService {
       ),
       integrationPicture: posts[0]?.integration?.picture,
       integration: posts[0]?.integrationId,
-      settings: JSON.parse(posts[0]?.settings || '{}'),
+      // the editor keeps the automation with the channel's settings, it is
+      // taken out of them again when the post is saved
+      settings: {
+        ...JSON.parse(posts[0]?.settings || '{}'),
+        ...(posts[0]?.automationId
+          ? { automationId: posts[0].automationId }
+          : {}),
+      },
     };
   }
 
@@ -1259,6 +1268,22 @@ export class PostsService {
   ): Promise<any[]> {
     const postList = [];
     const batchId = uuidv4();
+
+    // an automation of another organization or platform is never attached,
+    // and one that was deleted since the editor loaded the post is removed
+    for (const post of body.posts) {
+      if (
+        post.automationId &&
+        !(await this._automationService.canAttach(
+          orgId,
+          post.automationId,
+          (post.settings as any)?.__type
+        ))
+      ) {
+        post.automationId = '';
+      }
+    }
+
     for (const post of body.posts) {
       // the posts to update can't belong to another organization, an id that
       // doesn't exist yet is a new post (the editor makes one for every post)
@@ -1313,6 +1338,14 @@ export class PostsService {
 
       if (!posts?.length) {
         return [] as any[];
+      }
+
+      // the platform sends the comments only to a subscribed channel, saving a
+      // post is also the moment to renew a subscription the platform dropped
+      if (post.automationId) {
+        this._automationService
+          .subscribeIntegration(orgId, post.integration.id)
+          .catch(() => {});
       }
 
       const existingIds = (post.value || []).map((p) => p.id).filter(Boolean);

@@ -334,6 +334,7 @@ type FeatureItem = {
 
 export const useBillingFeatures = (tier: string) => {
   const t = useT();
+  const { automations } = useVariables();
   const features = useMemo(() => {
     const currentPricing = pricing[tier];
     const channelsOr = currentPricing.channel;
@@ -396,8 +397,15 @@ export const useBillingFeatures = (tier: string) => {
         prefix: currentPricing?.clipping_minutes,
       });
     }
+    if (automations && currentPricing?.automation_runs) {
+      list.push({
+        key: 'billing_automation_runs_per_month',
+        defaultValue: 'comment automation runs per month',
+        prefix: currentPricing?.automation_runs.toLocaleString(),
+      });
+    }
     return list;
-  }, [tier]);
+  }, [tier, automations]);
 
   const renderFeature = (feature: FeatureItem) => {
     const translatedText = t(feature.key, feature.defaultValue);
