@@ -861,6 +861,7 @@
   "auth_method_apple": "Apple",
   "auth_method_farcaster": "Farcaster",
   "auth_method_wallet": "钱包",
+  "user_id": "用户 ID",
   "auth_method_generic": "单点登录",
   "done": "完成",
   "add_tag": "添加标签",

@@ -861,6 +861,7 @@
   "auth_method_apple": "Apple",
   "auth_method_farcaster": "Farcaster",
   "auth_method_wallet": "지갑",
+  "user_id": "사용자 ID",
   "auth_method_generic": "싱글 사인온",
   "done": "완료",
   "add_tag": "태그 추가",

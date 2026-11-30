@@ -861,6 +861,7 @@
   "auth_method_apple": "Apple",
   "auth_method_farcaster": "Farcaster",
   "auth_method_wallet": "Криптокошелёк",
+  "user_id": "Идентификатор пользователя",
   "auth_method_generic": "Единый вход",
   "done": "Готово",
   "add_tag": "Добавить тег",

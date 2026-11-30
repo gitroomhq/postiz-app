@@ -865,6 +865,7 @@ checksums:
     auth_method_apple: 4e2ced07ca66bd1cf0562882d019aff2
     auth_method_farcaster: b09af25fcb497663e8594b9fc514b969
     auth_method_wallet: 4599a5c87198f2113d1e54d435a24cd5
+    user_id: 37f5ba37f71cb50607af32a6a203b1d4
     auth_method_generic: 58c80e21cf5e88d556ae604726c18e4d
     done: ffd408fa29d5bc9039ef8ea1b9b699bb
     add_tag: 2cfa04ceea966149f2b5d40d9c131141
