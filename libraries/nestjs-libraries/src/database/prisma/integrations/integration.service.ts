@@ -34,6 +34,10 @@ import {
   EncryptionService,
   integrationEncryptedFields,
 } from '@gitroom/nestjs-libraries/services/encryption.service';
+import {
+  parseQueueConfig,
+  QueueConfig,
+} from '@gitroom/nestjs-libraries/queue/queue.slot';
 
 dayjs.extend(utc);
 
@@ -957,5 +961,19 @@ export class IntegrationService {
         ];
       }, [] as number[])
     );
+  }
+
+  // The channel's queue configuration (Integration.queueSettings,
+  // JSON) over the queue defaults — configuration alone governs
+  // the next assignment, no code change (see queue/queue.slot.ts).
+  async getQueueConfig(
+    orgId: string,
+    integrationsId: string
+  ): Promise<QueueConfig> {
+    const integration = await this._integrationRepository.getQueueSettings(
+      orgId,
+      integrationsId
+    );
+    return parseQueueConfig(integration?.queueSettings);
   }
 }

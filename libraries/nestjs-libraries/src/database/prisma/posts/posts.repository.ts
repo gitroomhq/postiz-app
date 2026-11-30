@@ -1100,6 +1100,31 @@ export class PostsRepository {
     );
   }
 
+  // The publish dates of a channel's still-queued posts — the
+  // "existing" set the queue calculator respects (queue mode,
+  // see queue/queue.slot.ts). Published and deleted posts are
+  // history, not competition for a slot.
+  async getScheduledPostDates(orgId: string, integrationId: string) {
+    const posts = await this._post.model.post.findMany({
+      where: {
+        organizationId: orgId,
+        integrationId,
+        state: 'QUEUE',
+        deletedAt: null,
+        publishDate: {
+          gte: dayjs.utc().toDate(),
+        },
+      },
+      select: {
+        publishDate: true,
+      },
+      orderBy: {
+        publishDate: 'asc',
+      },
+    });
+    return posts.map((p) => p.publishDate);
+  }
+
   getCommentsForPosts(postIds: string[]) {
     return this._comments.model.comments.findMany({
       where: {
