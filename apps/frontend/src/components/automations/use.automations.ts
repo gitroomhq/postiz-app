@@ -49,10 +49,13 @@ export interface AutomationRunsInterface {
   }[];
 }
 
+// loaded once on mount: with fallbackData and without revalidateIfStale, SWR
+// would never fetch at all
 const swrOptions = {
   revalidateOnFocus: false,
   revalidateOnReconnect: false,
   revalidateIfStale: false,
+  revalidateOnMount: true,
   refreshWhenHidden: false,
   refreshWhenOffline: false,
 };
