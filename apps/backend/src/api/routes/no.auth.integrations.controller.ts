@@ -281,7 +281,6 @@ export class NoAuthIntegrationsController {
     // The guard skips this route (no org on the request), and the plan was
     // checked when the auth URL was made, up to an hour ago
     if (
-      !refresh &&
       !(await this._integrationService.getIntegrationByInternalId(
         org.id,
         String(id)
