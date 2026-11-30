@@ -384,7 +384,7 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
               type="button"
               key={template.id}
               onClick={() => start(template.draft)}
-              className="flex flex-col gap-[6px] text-start p-[16px] rounded-[12px] bg-newTableHeader border border-newTableBorder hover:border-btnPrimary transition-colors"
+              className="flex flex-col gap-[6px] text-start p-[16px] rounded-[12px] bg-newTableHeader border border-newTableBorder hover:border-newTextColor/60 transition-colors"
             >
               <span className="text-[14px] font-[600]">{template.title}</span>
               <span className="text-[13px] text-textItemBlur">

@@ -178,7 +178,7 @@ export const AutomationSelect: FC = () => {
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="w-full flex items-center gap-[10px] min-h-[48px] px-[12px] py-[8px] rounded-[8px] border border-newTableBorder bg-newBgColorInner text-start hover:border-btnPrimary"
+          className="w-full flex items-center gap-[10px] min-h-[48px] px-[12px] py-[8px] rounded-[8px] border border-newTableBorder bg-newBgColorInner text-start hover:border-newTextColor/60"
         >
           <div className="flex-1 min-w-0 flex flex-col gap-[2px]">
             {selected ? (

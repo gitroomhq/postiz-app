@@ -94,18 +94,18 @@ const Choice: FC<{
       className={clsx(
         'flex-1 flex items-start gap-[10px] text-start p-[12px] rounded-[8px] border transition-colors min-h-[44px]',
         selected
-          ? 'border-btnPrimary bg-boxHover'
+          ? 'border-newTextColor/60 bg-boxHover'
           : 'border-newTableBorder hover:bg-boxHover'
       )}
     >
       <span
         className={clsx(
           'mt-[2px] w-[16px] h-[16px] shrink-0 rounded-full border-2 flex items-center justify-center',
-          selected ? 'border-btnPrimary' : 'border-textItemBlur'
+          selected ? 'border-newTextColor/60' : 'border-textItemBlur'
         )}
       >
         {selected && (
-          <span className="w-[8px] h-[8px] rounded-full bg-btnPrimary" />
+          <span className="w-[8px] h-[8px] rounded-full bg-newTextColor/60" />
         )}
       </span>
       <span className="flex flex-col gap-[2px] min-w-0">
@@ -189,7 +189,7 @@ const WordsInput: FC<{
   );
 
   return (
-    <div className="flex flex-wrap items-center gap-[6px] min-h-[44px] px-[8px] py-[6px] rounded-[8px] border border-newTableBorder bg-newBgColorInner focus-within:border-btnPrimary">
+    <div className="flex flex-wrap items-center gap-[6px] min-h-[44px] px-[8px] py-[6px] rounded-[8px] border border-newTableBorder bg-newBgColorInner focus-within:border-newTextColor/60">
       {words.map((word) => (
         <span
           key={word}
@@ -292,7 +292,7 @@ const Messages: FC<{
                 'w-full rounded-[8px] border bg-newBgColorInner px-[12px] py-[10px] text-[14px] outline-none resize-y min-h-[84px]',
                 error
                   ? 'border-red-400'
-                  : 'border-newTableBorder focus:border-btnPrimary'
+                  : 'border-newTableBorder focus:border-newTextColor/60'
               )}
             />
             <div className="flex gap-[8px] text-[12px]">
@@ -352,7 +352,7 @@ const ActionCard: FC<{
     <div
       className={clsx(
         'flex flex-col gap-[12px] p-[12px] rounded-[8px] border transition-colors',
-        on ? 'border-btnPrimary' : 'border-newTableBorder'
+        on ? 'border-newTextColor/60' : 'border-newTableBorder'
       )}
     >
       <label
@@ -370,7 +370,7 @@ const ActionCard: FC<{
               form.trigger('dmOn');
             },
           })}
-          className="mt-[2px] w-[18px] h-[18px] shrink-0 accent-btnPrimary cursor-pointer"
+          className="mt-[2px] w-[18px] h-[18px] shrink-0 accent-newTextColor cursor-pointer"
         />
         <span className="flex flex-col gap-[2px]">
           <span className="text-[14px] font-[600]">{title}</span>
@@ -708,7 +708,7 @@ export const AutomationModal: FC<{
                           className={clsx(
                             'flex items-center gap-[8px] h-[40px] ps-[6px] pe-[12px] rounded-full border text-[13px] max-w-full',
                             selected
-                              ? 'border-btnPrimary bg-boxHover'
+                              ? 'border-newTextColor/60 bg-boxHover'
                               : 'border-newTableBorder hover:bg-boxHover'
                           )}
                         >
