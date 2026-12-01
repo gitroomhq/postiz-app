@@ -1,6 +1,6 @@
 import { FC } from 'react';
 import { useWatch } from 'react-hook-form';
-import { capitalize } from 'lodash';
+import { capitalize, escape } from 'lodash';
 import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.values';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
@@ -40,15 +40,19 @@ export const YoutubePreview: FC<{
     );
 
     const finalValue =
-      newContent
-        .slice(start, end)
-        .replace(/\[\[\[([.\s\S]*?)]]]/, (match, match1) => {
+      escape(newContent.slice(start, end)).replace(
+        /\[\[\[([.\s\S]*?)]]]/,
+        (match, match1) => {
           return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
-        }) +
+        }
+      ) +
       `<mark class="bg-red-500" data-tooltip-id="tooltip" data-tooltip-content="This text will be cropped">` +
-      newContent.slice(end).replace(/\[\[\[([.\s\S]*?)]]]/, (match, match1) => {
-        return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
-      }) +
+      escape(newContent.slice(end)).replace(
+        /\[\[\[([.\s\S]*?)]]]/,
+        (match, match1) => {
+          return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
+        }
+      ) +
       `</mark>`;
 
     return { text: finalValue, images: p.image };
