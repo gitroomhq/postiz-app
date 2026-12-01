@@ -478,6 +478,7 @@ model Post {
   parentPostId               String?
   releaseId                  String?
   releaseURL                 String?
+  publishedAt                DateTime?
   // the automation that runs on the comments of this post, a plain column
   // without a foreign key so adding it never locks the posts table
   automationId               String?
