@@ -1090,5 +1090,14 @@
   "automation_needs_reconnect": "Vuelve a conectar este canal para usar esta automatización",
   "create_a_new_automation": "Crear una nueva automatización",
   "automation_mention_keyword": "Consejo: pide en tu publicación que comenten {{keyword}}, para que sepan qué escribir.",
-  "automation_selected_paused": "Esta automatización está en pausa. Actívala en Automatizaciones para responder a los comentarios de esta publicación."
+  "automation_selected_paused": "Esta automatización está en pausa. Actívala en Automatizaciones para responder a los comentarios de esta publicación.",
+  "existing_channels_plan_quota": "Canales existentes / Límite de canales del plan",
+  "no_channels_left_in_plan": "Tu plan no tiene canales disponibles para añadir otra página",
+  "select_pages": "Selecciona una o más páginas:",
+  "select_locations": "Selecciona una o más ubicaciones de tu negocio:",
+  "select_instagram_accounts": "Selecciona una o más cuentas de Instagram:",
+  "select_linkedin_pages": "Selecciona una o más páginas de LinkedIn:",
+  "configure_your_channels": "Configura tus canales",
+  "select_the_pages_or_accounts": "Selecciona las páginas o cuentas de {{provider}} que quieras conectar.",
+  "some_pages_could_not_be_added": "No se pudieron añadir {{count}} de las páginas seleccionadas: {{error}}"
 }

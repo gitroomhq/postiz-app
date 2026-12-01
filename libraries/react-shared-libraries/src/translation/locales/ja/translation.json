@@ -1090,5 +1090,14 @@
   "automation_needs_reconnect": "このオートメーションを使うにはチャンネルを再接続してください",
   "create_a_new_automation": "新しいオートメーションを作成",
   "automation_mention_keyword": "ヒント: 何を書けばいいかわかるように、投稿内で{{keyword}}とコメントするよう呼びかけましょう。",
-  "automation_selected_paused": "このオートメーションは一時停止中です。この投稿のコメントに返信するには、「オートメーション」でオンにしてください。"
+  "automation_selected_paused": "このオートメーションは一時停止中です。この投稿のコメントに返信するには、「オートメーション」でオンにしてください。",
+  "existing_channels_plan_quota": "登録済みチャネル数 / プランのチャネル上限",
+  "no_channels_left_in_plan": "ご利用のプランではチャネル数が上限に達しているため、これ以上ページを追加できません。",
+  "select_pages": "ページを選択：",
+  "select_locations": "ビジネス拠点を選択：",
+  "select_instagram_accounts": "Instagramアカウントを選択：",
+  "select_linkedin_pages": "LinkedInページを選択：",
+  "configure_your_channels": "チャネルを設定",
+  "select_the_pages_or_accounts": "連携する{{provider}}のページまたはアカウントを選択してください。",
+  "some_pages_could_not_be_added": "選択したページのうち、{{count}}件を追加できませんでした：{{error}}"
 }
