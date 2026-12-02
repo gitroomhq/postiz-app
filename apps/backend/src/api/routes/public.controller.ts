@@ -17,7 +17,6 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { Request, Response } from 'express';
-import { applyTrackCookies } from '@gitroom/nestjs-libraries/track/track.cookies';
 import { AgentGraphInsertService } from '@gitroom/nestjs-libraries/agent/agent.graph.insert.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -154,20 +153,28 @@ export class PublicController {
     @RealIP() ip: string,
     @UserAgent() userAgent: string,
     @Body()
-    body: { fbclid?: string; tt: TrackEnum; additional: Record<string, any> }
+    body: {
+      fbclid?: string;
+      twclid?: string;
+      tt: TrackEnum;
+      additional: Record<string, any>;
+    }
   ) {
-    const { uniqueId, fbc, fbp } = applyTrackCookies(req, res, body.fbclid);
+    const { uniqueId, identifiers } = this._trackService.identify(
+      req,
+      res,
+      body
+    );
     this._trackService
-      .track(
-        uniqueId,
+      .track({
+        eventId: uniqueId,
+        event: body?.tt,
         ip,
         userAgent,
-        body.tt,
-        body.additional,
-        fbc,
-        undefined,
-        fbp
-      )
+        value: body?.additional?.value,
+        currency: body?.additional?.currency,
+        identifiers,
+      })
       .catch((err) => {});
 
     res.status(200).json({

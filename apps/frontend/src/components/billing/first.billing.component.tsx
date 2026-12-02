@@ -23,6 +23,7 @@ import {
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useDubClickId } from '@gitroom/frontend/components/layout/dubAnalytics';
+import { useXClickId } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import useCookie from 'react-use-cookie';
@@ -63,6 +64,7 @@ export const FirstBillingComponent = () => {
   const [datafast_session_id] = useCookie('datafast_session_id', '');
   const [fbc] = useCookie('_fbc', '');
   const [fbp] = useCookie('_fbp', '');
+  const twclid = useXClickId();
 
   useEffect(() => {
     const stripePromise = loadStripe(stripeClient);
@@ -83,6 +85,7 @@ export const FirstBillingComponent = () => {
           ...(dub ? { dub } : {}),
           ...(fbc ? { fbc } : {}),
           ...(fbp ? { fbp } : {}),
+          ...(twclid ? { twclid } : {}),
         }),
       })
     ).json();

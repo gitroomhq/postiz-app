@@ -21,9 +21,9 @@ const enableOidcEmailClaims = () => Boolean(openAiOAuthClientId());
 const hubspotOAuthClientId = () =>
   process.env.HUBSPOT_OAUTH_CLIENT_ID?.trim();
 
-// Postiz access tokens never expire, but HubSpot wants an expires_in: ten
+// Postiz access tokens never expire, but OAuth clients want an expires_in: ten
 // years (a hundred would not fit in a 32-bit integer)
-const hubspotTokenExpiresIn = 10 * 365 * 24 * 60 * 60;
+const staticAppTokenExpiresIn = 10 * 365 * 24 * 60 * 60;
 
 // The HubSpot app itself (HubSpot project > app > Auth tab), not the Postiz
 // app above: its redirect URL finishes the install, see completeHubspotInstall
@@ -504,18 +504,7 @@ export class OAuthService {
       );
     }
 
-    if (!this.isPublicClient(app)) {
-      if (
-        !clientSecret ||
-        !app.clientSecret ||
-        app.clientSecret !== AuthService.fixedEncryption(clientSecret)
-      ) {
-        throw new HttpException(
-          { error: 'invalid_client' },
-          HttpStatus.UNAUTHORIZED
-        );
-      }
-    }
+    this.verifyClientSecret(app, clientSecret);
 
     if (code.startsWith('psc_')) {
       return this.exchangeSelfHostedCodeForToken(
@@ -633,31 +622,54 @@ export class OAuthService {
     };
   }
 
-  // HubSpot refuses a token response without a refresh token. Postiz access
+  // Public clients authenticate with PKCE, every other app with its secret
+  private verifyClientSecret(
+    app: Pick<
+      OAuthApp,
+      'clientId' | 'clientSecret' | 'dynamic' | 'tokenEndpointAuthMethod'
+    >,
+    clientSecret?: string
+  ) {
+    if (this.isPublicClient(app)) {
+      return;
+    }
+
+    if (
+      !clientSecret ||
+      !app.clientSecret ||
+      app.clientSecret !== AuthService.fixedEncryption(clientSecret)
+    ) {
+      throw new HttpException(
+        { error: 'invalid_client' },
+        HttpStatus.UNAUTHORIZED
+      );
+    }
+  }
+
+  // Static apps (Settings > Developers) get a refresh token and an expiry:
+  // HubSpot refuses a token response without a refresh token, and clients
+  // that find no expires_in treat the token as short-lived. Postiz access
   // tokens never expire, so the refresh token is the access token itself:
   // refreshing hands it back unchanged, and it stops working exactly when the
-  // access token does. No other client gets these fields
-  private refreshFields(app: Pick<OAuthApp, 'clientId'>, token: string) {
-    if (app.clientId !== hubspotOAuthClientId()) {
+  // access token does. Dynamic clients get neither field
+  private refreshFields(app: Pick<OAuthApp, 'dynamic'>, token: string) {
+    if (app.dynamic) {
       return {};
     }
 
     return {
       refresh_token: token,
-      expires_in: hubspotTokenExpiresIn,
+      expires_in: staticAppTokenExpiresIn,
     };
   }
 
-  // The refresh_token grant, HubSpot only (see refreshFields): the refresh
+  // The refresh_token grant, static apps only (see refreshFields): the refresh
   // token is looked up like an access token and handed back while it is valid
-  async refreshAccessToken(clientId?: string, refreshToken?: string) {
-    if (!clientId || clientId !== hubspotOAuthClientId()) {
-      throw new HttpException(
-        { error: 'unsupported_grant_type' },
-        HttpStatus.BAD_REQUEST
-      );
-    }
-
+  async refreshAccessToken(
+    clientId: string,
+    clientSecret?: string,
+    refreshToken?: string
+  ) {
     const app = await this._oauthRepository.getAppByClientId(clientId);
     if (!app) {
       throw new HttpException(
@@ -665,6 +677,15 @@ export class OAuthService {
         HttpStatus.UNAUTHORIZED
       );
     }
+
+    if (app.dynamic) {
+      throw new HttpException(
+        { error: 'unsupported_grant_type' },
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
+    this.verifyClientSecret(app, clientSecret);
 
     if (!refreshToken) {
       throw new HttpException(
