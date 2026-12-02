@@ -447,6 +447,7 @@ export class PostsRepository {
   async searchPosts(orgId: string, query: SearchPostsDto) {
     const limit = 20;
     const batch = 100;
+    const rounds = 10;
     const keywords = query.keywords.toLowerCase();
     const contains = { contains: query.keywords, mode: 'insensitive' as const };
     // the editor stores & < > as HTML entities
@@ -517,7 +518,7 @@ export class PostsRepository {
     let cursor = query.cursor || 0;
     let hasMore = true;
     let done = false;
-    while (!done) {
+    for (let round = 0; round < rounds && !done; round++) {
       const batchRows = await rows(cursor);
       for (const row of batchRows) {
         const key = `${row.group}:${row.integrationId}`;
