@@ -188,10 +188,11 @@ export class IntegrationRepository {
   }
 
   // another in-between row of the same login, for one more picked page; the
-  // tokens are copied as stored
+  // tokens are copied as stored (the caller checked that the login still
+  // needs a page)
   async copyInBetweenIntegration(org: string, id: string) {
     const row = await this._integration.model.integration.findFirst({
-      where: { id, organizationId: org, inBetweenSteps: true, deletedAt: null },
+      where: { id, organizationId: org, deletedAt: null },
       select: {
         internalId: true,
         type: true,

@@ -381,9 +381,9 @@ export class NoAuthIntegrationsController {
     let maxNew: number | undefined;
     if (integrationProvider.multiAdd && pages.length) {
       const connected = new Set(
-        (await this._integrationService.getIntegrationsList(org.id)).map(
-          (p) => p.internalId
-        )
+        (await this._integrationService.getIntegrationsList(org.id))
+          .filter((p) => !p.refreshNeeded)
+          .map((p) => p.internalId)
       );
       pages = pages.map((page) => ({
         ...page,

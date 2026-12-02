@@ -659,7 +659,11 @@ export class IntegrationService {
     const provider = this._integrationManager.getSocialIntegration(
       getIntegration.providerIdentifier
     );
-    if (!provider.multiAdd || !provider.fetchPageInformation) {
+    if (
+      !provider.multiAdd ||
+      !provider.fetchPageInformation ||
+      !this.needsPageSelection(getIntegration, provider)
+    ) {
       throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
     }
 
@@ -672,12 +676,14 @@ export class IntegrationService {
           getIntegration.token,
           page
         );
-        const isConnected =
-          !!information?.id &&
-          !!(await this._integrationRepository.getIntegrationByInternalId(
-            org,
-            String(information.id)
-          ));
+        const existing = information?.id
+          ? await this._integrationRepository.getIntegrationByInternalId(
+              org,
+              String(information.id)
+            )
+          : null;
+        // a disconnected channel holds no slot, reviving it needs one
+        const isConnected = !!existing && !existing.refreshNeeded;
         loaded.push(!!information?.id);
         connected.push(isConnected);
       } catch (err) {
