@@ -10,6 +10,8 @@ import {
 } from '@prisma/client';
 import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto';
 import { GetPostsListDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.list.dto';
+import { SearchPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/search.posts.dto';
+import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import weekOfYear from 'dayjs/plugin/weekOfYear';
@@ -440,6 +442,152 @@ export class PostsRepository {
       limit,
       hasMore: skip + posts.length < total,
     };
+  }
+
+  async searchPosts(orgId: string, query: SearchPostsDto) {
+    const limit = 20;
+    const batch = 100;
+    const keywords = query.keywords.toLowerCase();
+    const contains = { contains: query.keywords, mode: 'insensitive' as const };
+    // the editor stores & < > as HTML entities
+    const escaped = query.keywords
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+    // drops matches that only hit the HTML markup of the content
+    const isMatch = (p: { content?: string | null }) =>
+      stripHtmlValidation('none', p.content || '')
+        .toLowerCase()
+        .includes(keywords);
+
+    const filters = {
+      organizationId: orgId,
+      deletedAt: null as Date | null,
+      ...(query.startDate || query.endDate
+        ? {
+            publishDate: {
+              ...(query.startDate
+                ? { gte: dayjs.utc(query.startDate).toDate() }
+                : {}),
+              ...(query.endDate
+                ? { lte: dayjs.utc(query.endDate).toDate() }
+                : {}),
+            },
+          }
+        : {}),
+      integration: {
+        deletedAt: null as any,
+        organizationId: orgId,
+        ...(query.customer ? { customerId: query.customer } : {}),
+        ...(query.integrations ? { id: { in: query.integrations } } : {}),
+      },
+    };
+
+    // roots and their thread replies share group, integration and, normally,
+    // publishDate, so ordering by them keeps the rows of one post together
+    const rows = (skip: number) =>
+      this._post.model.post.findMany({
+        where: {
+          ...filters,
+          OR: [
+            { content: contains },
+            ...(escaped !== query.keywords
+              ? [{ content: { ...contains, contains: escaped } }]
+              : []),
+          ],
+        },
+        orderBy: [
+          { publishDate: 'desc' },
+          { group: 'asc' },
+          { integrationId: 'asc' },
+          { id: 'asc' },
+        ],
+        skip,
+        take: batch,
+        select: {
+          group: true,
+          integrationId: true,
+          content: true,
+        },
+      });
+
+    const keys: { group: string; integrationId: string }[] = [];
+    const seen = new Set<string>();
+    let lastKey = '';
+    let cursor = query.cursor || 0;
+    let hasMore = true;
+    let done = false;
+    while (!done) {
+      const batchRows = await rows(cursor);
+      for (const row of batchRows) {
+        const key = `${row.group}:${row.integrationId}`;
+        if (keys.length === limit && key !== lastKey) {
+          done = true;
+          break;
+        }
+        cursor++;
+        if (!seen.has(key) && isMatch(row)) {
+          seen.add(key);
+          lastKey = key;
+          keys.push({ group: row.group, integrationId: row.integrationId! });
+        }
+      }
+      if (!done && batchRows.length < batch) {
+        hasMore = false;
+        done = true;
+      }
+    }
+
+    const roots = keys.length
+      ? await this._post.model.post.findMany({
+          where: {
+            organizationId: orgId,
+            deletedAt: null,
+            parentPostId: null,
+            OR: keys,
+          },
+          select: {
+            id: true,
+            content: true,
+            publishDate: true,
+            releaseURL: true,
+            releaseId: true,
+            state: true,
+            intervalInDays: true,
+            group: true,
+            integrationId: true,
+            creationMethod: true,
+            tags: {
+              where: {
+                tag: {
+                  deletedAt: null,
+                },
+              },
+              select: {
+                tag: true,
+              },
+            },
+            integration: {
+              select: {
+                id: true,
+                providerIdentifier: true,
+                name: true,
+                picture: true,
+              },
+            },
+          },
+        })
+      : [];
+
+    const posts = keys
+      .map((k) =>
+        roots.find(
+          (p) => p.group === k.group && p.integrationId === k.integrationId
+        )
+      )
+      .filter((p) => p);
+
+    return { posts, hasMore, cursor };
   }
 
   async deletePost(orgId: string, group: string) {

@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "Riconnetti questo canale per usare questa automazione",
   "create_a_new_automation": "Crea una nuova automazione",
   "automation_mention_keyword": "Suggerimento: chiedi nel post di commentare {{keyword}}, così le persone sanno cosa scrivere.",
-  "automation_selected_paused": "Questa automazione è in pausa. Attivala in Automazioni per rispondere ai commenti di questo post."
+  "automation_selected_paused": "Questa automazione è in pausa. Attivala in Automazioni per rispondere ai commenti di questo post.",
+  "search_posts": "Cerca post",
+  "search_posts_placeholder": "Cerca post per parole chiave",
+  "search_posts_hint": "Digita almeno 2 caratteri per cercare nei tuoi post",
+  "no_posts_found": "Nessun post trovato",
+  "no_more_posts_found": "Non sono stati trovati altri post",
+  "load_more": "Carica altri",
+  "search_posts_from": "Da",
+  "search_posts_to": "A"
 }

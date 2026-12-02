@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "Reconnectez ce canal pour utiliser cette automatisation",
   "create_a_new_automation": "Créer une nouvelle automatisation",
   "automation_mention_keyword": "Astuce : demandez aux gens de commenter {{keyword}} dans votre publication, pour qu'ils sachent quoi écrire.",
-  "automation_selected_paused": "Cette automatisation est en pause. Activez-la dans Automatisations pour répondre aux commentaires de cette publication."
+  "automation_selected_paused": "Cette automatisation est en pause. Activez-la dans Automatisations pour répondre aux commentaires de cette publication.",
+  "search_posts": "Rechercher des publications",
+  "search_posts_placeholder": "Rechercher des publications par mots-clés",
+  "search_posts_hint": "Saisissez au moins 2 caractères pour rechercher dans vos publications",
+  "no_posts_found": "Aucune publication trouvée",
+  "no_more_posts_found": "Aucune autre publication trouvée",
+  "load_more": "Charger plus",
+  "search_posts_from": "Du",
+  "search_posts_to": "Au"
 }

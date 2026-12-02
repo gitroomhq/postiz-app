@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "Bu otomasyonu kullanmak için bu kanalı yeniden bağlayın",
   "create_a_new_automation": "Yeni bir otomasyon oluştur",
   "automation_mention_keyword": "İpucu: Ne yazacaklarını bilmeleri için gönderinizde insanlardan {{keyword}} yazarak yorum yapmalarını isteyin.",
-  "automation_selected_paused": "Bu otomasyon duraklatıldı. Bu gönderinin yorumlarını yanıtlamak için Otomasyonlar bölümünden açın."
+  "automation_selected_paused": "Bu otomasyon duraklatıldı. Bu gönderinin yorumlarını yanıtlamak için Otomasyonlar bölümünden açın.",
+  "search_posts": "Gönderilerde ara",
+  "search_posts_placeholder": "Gönderilerde anahtar kelimelerle ara",
+  "search_posts_hint": "Gönderilerinizde arama yapmak için en az 2 karakter yazın",
+  "no_posts_found": "Hiç gönderi bulunamadı",
+  "no_more_posts_found": "Başka gönderi bulunamadı",
+  "load_more": "Daha fazla yükle",
+  "search_posts_from": "Başlangıç",
+  "search_posts_to": "Bitiş"
 }

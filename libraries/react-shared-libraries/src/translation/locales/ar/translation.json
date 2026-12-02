@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "أعد ربط هذه القناة لاستخدام هذه الأتمتة",
   "create_a_new_automation": "إنشاء أتمتة جديدة",
   "automation_mention_keyword": "نصيحة: اطلب من الناس في منشورك التعليق بـ {{keyword}}، حتى يعرفوا ماذا يكتبون.",
-  "automation_selected_paused": "هذه الأتمتة متوقفة مؤقتًا. شغّلها من الأتمتة للرد على تعليقات هذا المنشور."
+  "automation_selected_paused": "هذه الأتمتة متوقفة مؤقتًا. شغّلها من الأتمتة للرد على تعليقات هذا المنشور.",
+  "search_posts": "البحث في المنشورات",
+  "search_posts_placeholder": "ابحث في المنشورات باستخدام كلمات مفتاحية",
+  "search_posts_hint": "اكتب حرفين على الأقل للبحث في منشوراتك",
+  "no_posts_found": "لم يتم العثور على أي منشورات",
+  "no_more_posts_found": "لا توجد منشورات أخرى",
+  "load_more": "تحميل المزيد",
+  "search_posts_from": "من",
+  "search_posts_to": "إلى"
 }

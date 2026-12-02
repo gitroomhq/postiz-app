@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "Reconecte este canal para usar esta automação",
   "create_a_new_automation": "Criar uma nova automação",
   "automation_mention_keyword": "Dica: peça na sua publicação para as pessoas comentarem {{keyword}}, assim elas sabem o que escrever.",
-  "automation_selected_paused": "Esta automação está pausada. Ative-a em Automações para responder aos comentários desta publicação."
+  "automation_selected_paused": "Esta automação está pausada. Ative-a em Automações para responder aos comentários desta publicação.",
+  "search_posts": "Pesquisar publicações",
+  "search_posts_placeholder": "Pesquisar publicações por palavras-chave",
+  "search_posts_hint": "Digite pelo menos 2 caracteres para pesquisar suas publicações",
+  "no_posts_found": "Nenhuma publicação encontrada",
+  "no_more_posts_found": "Não há mais publicações",
+  "load_more": "Carregar mais",
+  "search_posts_from": "De",
+  "search_posts_to": "Até"
 }

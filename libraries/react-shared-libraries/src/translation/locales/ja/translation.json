@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "このオートメーションを使うにはチャンネルを再接続してください",
   "create_a_new_automation": "新しいオートメーションを作成",
   "automation_mention_keyword": "ヒント: 何を書けばいいかわかるように、投稿内で{{keyword}}とコメントするよう呼びかけましょう。",
-  "automation_selected_paused": "このオートメーションは一時停止中です。この投稿のコメントに返信するには、「オートメーション」でオンにしてください。"
+  "automation_selected_paused": "このオートメーションは一時停止中です。この投稿のコメントに返信するには、「オートメーション」でオンにしてください。",
+  "search_posts": "投稿を検索",
+  "search_posts_placeholder": "キーワードで投稿を検索",
+  "search_posts_hint": "自分の投稿を検索するには、2文字以上入力してください",
+  "no_posts_found": "投稿が見つかりませんでした",
+  "no_more_posts_found": "これ以上投稿はありません",
+  "load_more": "もっと読み込む",
+  "search_posts_from": "開始日",
+  "search_posts_to": "終了日"
 }

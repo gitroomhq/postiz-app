@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "Vuelve a conectar este canal para usar esta automatización",
   "create_a_new_automation": "Crear una nueva automatización",
   "automation_mention_keyword": "Consejo: pide en tu publicación que comenten {{keyword}}, para que sepan qué escribir.",
-  "automation_selected_paused": "Esta automatización está en pausa. Actívala en Automatizaciones para responder a los comentarios de esta publicación."
+  "automation_selected_paused": "Esta automatización está en pausa. Actívala en Automatizaciones para responder a los comentarios de esta publicación.",
+  "search_posts": "Buscar publicaciones",
+  "search_posts_placeholder": "Buscar publicaciones por palabras clave",
+  "search_posts_hint": "Escribe al menos 2 caracteres para buscar en tus publicaciones",
+  "no_posts_found": "No se encontraron publicaciones",
+  "no_more_posts_found": "No se encontraron más publicaciones",
+  "load_more": "Cargar más",
+  "search_posts_from": "Desde",
+  "search_posts_to": "Hasta"
 }

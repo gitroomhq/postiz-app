@@ -1090,5 +1090,13 @@
   "automation_needs_reconnect": "重新连接此频道以使用此自动化",
   "create_a_new_automation": "创建新自动化",
   "automation_mention_keyword": "提示：在帖子里请大家评论 {{keyword}}，这样他们就知道该写什么。",
-  "automation_selected_paused": "此自动化已暂停。请在“自动化”中开启它，以回复此帖子的评论。"
+  "automation_selected_paused": "此自动化已暂停。请在“自动化”中开启它，以回复此帖子的评论。",
+  "search_posts": "搜索帖子",
+  "search_posts_placeholder": "按关键词搜索帖子",
+  "search_posts_hint": "请输入至少 2 个字符来搜索你的帖子",
+  "no_posts_found": "未找到帖子",
+  "no_more_posts_found": "没有更多帖子了",
+  "load_more": "加载更多",
+  "search_posts_from": "从",
+  "search_posts_to": "到"
 }
