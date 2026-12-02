@@ -637,6 +637,9 @@ export class IntegrationService {
     allPages: any[],
     canAddChannel: () => Promise<boolean>
   ) {
+    if (allPages.length > 100) {
+      throw new HttpException('Too many pages selected', HttpStatus.BAD_REQUEST);
+    }
     const pages = allPages.filter(
       (page, index) =>
         allPages.findIndex((p) => JSON.stringify(p) === JSON.stringify(page)) ===
@@ -644,9 +647,6 @@ export class IntegrationService {
     );
     if (!pages.length) {
       throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
-    }
-    if (pages.length > 100) {
-      throw new HttpException('Too many pages selected', HttpStatus.BAD_REQUEST);
     }
 
     const getIntegration = await this._integrationRepository.getIntegrationById(
@@ -665,12 +665,14 @@ export class IntegrationService {
 
     // one page at a time, the provider rate-limits the login's token
     const connected: boolean[] = [];
+    const loaded: boolean[] = [];
     for (const page of pages) {
       try {
         const information = await provider.fetchPageInformation(
           getIntegration.token,
           page
         );
+        loaded.push(!!information?.id);
         connected.push(
           !!information?.id &&
             !!(await this._integrationRepository.getIntegrationByInternalId(
@@ -679,11 +681,14 @@ export class IntegrationService {
             ))
         );
       } catch (err) {
+        loaded.push(false);
         connected.push(false);
       }
     }
 
-    const own = Math.max(0, connected.indexOf(false));
+    const firstNew = loaded.findIndex((ok, i) => ok && !connected[i]);
+    const own =
+      firstNew > -1 ? firstNew : Math.max(0, loaded.indexOf(true));
     const failed: { index: number; error: string }[] = [];
     const fail = (index: number, err: any) =>
       failed.push({
