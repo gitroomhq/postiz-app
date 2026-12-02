@@ -672,14 +672,14 @@ export class IntegrationService {
           getIntegration.token,
           page
         );
-        loaded.push(!!information?.id);
-        connected.push(
+        const isConnected =
           !!information?.id &&
-            !!(await this._integrationRepository.getIntegrationByInternalId(
-              org,
-              String(information.id)
-            ))
-        );
+          !!(await this._integrationRepository.getIntegrationByInternalId(
+            org,
+            String(information.id)
+          ));
+        loaded.push(!!information?.id);
+        connected.push(isConnected);
       } catch (err) {
         loaded.push(false);
         connected.push(false);

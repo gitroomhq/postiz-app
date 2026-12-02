@@ -297,6 +297,11 @@ export const ContinueIntegration: FC<{
         const { failed } = data?.pages
           ? await response.json().catch(() => ({}))
           : { failed: [] };
+        if (failed?.length && failed.length >= data.pages.length) {
+          setErrorMessage(failed[0].error);
+          setError(true);
+          return;
+        }
         navigateOrShow(
           `/launches?added=${provider}&msg=${
             failed?.length
@@ -417,6 +422,45 @@ export const ContinueIntegration: FC<{
     );
   }
 
+  if (error) {
+    return (
+      <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
+        {/* Background gradient decoration */}
+        <div className="absolute inset-0 opacity-30">
+          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#612BD3] rounded-full blur-[120px]" />
+          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-[#FC69FF] rounded-full blur-[120px]" />
+        </div>
+
+        <div className="relative z-10 text-center">
+          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-red-500/20 flex items-center justify-center">
+            <svg
+              className="w-[40px] h-[40px] text-red-500"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
+                clipRule="evenodd"
+              />
+            </svg>
+          </div>
+          <div className="text-[28px] font-semibold mb-[12px]">
+            {t('could_not_add_provider', 'Could not add provider')}
+          </div>
+          <div className="text-[16px] text-gray-400 max-w-[400px]">
+            {errorMessage ||
+              t(
+                'you_are_being_redirected_back',
+                'An error occurred. Please try again.'
+              )}
+          </div>
+          {logged && <Redirect url="/launches" delay={3000} />}
+        </div>
+      </div>
+    );
+  }
+
   // Show the two-step selection UI
   if (twoStepState && Provider) {
     return (
@@ -497,45 +541,6 @@ export const ContinueIntegration: FC<{
               />
             </IntegrationContext.Provider>
           </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
-        {/* Background gradient decoration */}
-        <div className="absolute inset-0 opacity-30">
-          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#612BD3] rounded-full blur-[120px]" />
-          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-[#FC69FF] rounded-full blur-[120px]" />
-        </div>
-
-        <div className="relative z-10 text-center">
-          <div className="w-[80px] h-[80px] mx-auto mb-[24px] rounded-full bg-red-500/20 flex items-center justify-center">
-            <svg
-              className="w-[40px] h-[40px] text-red-500"
-              fill="currentColor"
-              viewBox="0 0 20 20"
-            >
-              <path
-                fillRule="evenodd"
-                d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </div>
-          <div className="text-[28px] font-semibold mb-[12px]">
-            {t('could_not_add_provider', 'Could not add provider')}
-          </div>
-          <div className="text-[16px] text-gray-400 max-w-[400px]">
-            {errorMessage ||
-              t(
-                'you_are_being_redirected_back',
-                'An error occurred. Please try again.'
-              )}
-          </div>
-          {logged && <Redirect url="/launches" delay={3000} />}
         </div>
       </div>
     );
