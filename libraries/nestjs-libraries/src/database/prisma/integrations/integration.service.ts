@@ -634,9 +634,21 @@ export class IntegrationService {
   async saveProviderPages(
     org: string,
     id: string,
-    pages: any[],
+    allPages: any[],
     canAddChannel: () => Promise<boolean>
   ) {
+    const pages = allPages.filter(
+      (page, index) =>
+        allPages.findIndex((p) => JSON.stringify(p) === JSON.stringify(page)) ===
+        index
+    );
+    if (!pages.length) {
+      throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
+    }
+    if (pages.length > 100) {
+      throw new HttpException('Too many pages selected', HttpStatus.BAD_REQUEST);
+    }
+
     const getIntegration = await this._integrationRepository.getIntegrationById(
       org,
       id
@@ -683,28 +695,30 @@ export class IntegrationService {
       if (i === own) {
         continue;
       }
-      if (!connected[i] && !(await canAddChannel())) {
-        failed.push({
-          index: i,
-          error: 'The channel limit of your plan was reached',
-        });
-        continue;
-      }
-      const copy = await this._integrationRepository.copyInBetweenIntegration(
-        org,
-        id
-      );
-      if (!copy) {
-        fail(i, null);
-        continue;
-      }
+      let copy: { id: string } | null = null;
       try {
+        if (!connected[i] && !(await canAddChannel())) {
+          failed.push({
+            index: i,
+            error: 'The channel limit of your plan was reached',
+          });
+          continue;
+        }
+        copy = await this._integrationRepository.copyInBetweenIntegration(
+          org,
+          id
+        );
+        if (!copy) {
+          fail(i, null);
+          continue;
+        }
         await this.saveProviderPage(org, copy.id, pages[i]);
       } catch (err) {
-        await this._integrationRepository.removeInBetweenIntegration(
-          org,
-          copy.id
-        );
+        if (copy) {
+          await this._integrationRepository
+            .removeInBetweenIntegration(org, copy.id)
+            .catch(() => null);
+        }
         fail(i, err);
       }
     }
