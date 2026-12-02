@@ -1,4 +1,5 @@
 import React, { FC, useCallback, useEffect, useMemo } from 'react';
+import { HttpStatusCode } from 'axios';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TopTitle } from '@gitroom/frontend/components/launches/helpers/top.title.component';
 import { IntegrationContext } from '@gitroom/frontend/components/launches/helpers/use.integration';
@@ -101,8 +102,22 @@ const ModalContent: FC<{
           body: JSON.stringify(data),
         }
       );
+      if (
+        response.status !== HttpStatusCode.Ok &&
+        response.status !== HttpStatusCode.Created
+      ) {
+        if (response.status !== HttpStatusCode.PaymentRequired) {
+          const errorData = await response.json().catch(() => ({}));
+          toaster.show(
+            errorData.message || 'Failed to save channel configuration',
+            'warning'
+          );
+        }
+        closeModal();
+        return;
+      }
       if (data?.pages) {
-        const { failed } = await response.json();
+        const { failed } = await response.json().catch(() => ({}));
         if (failed?.length) {
           toaster.show(
             t(
