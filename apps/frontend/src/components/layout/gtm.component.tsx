@@ -42,7 +42,19 @@ export const GoogleTagManagerComponent: FC<{ gtmId?: string }> = ({
   }
   return (
     <>
-      <Script src="/g.js" strategy="afterInteractive" />
+      <Script
+        src="/g.js"
+        strategy="afterInteractive"
+        // g.js is downloaded on build, when that failed load it from Google
+        onError={() => {
+          const script = document.createElement('script');
+          script.async = true;
+          script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(
+            gtmId
+          )}`;
+          document.head.appendChild(script);
+        }}
+      />
 
       <Script id="google-ads-gtag" strategy="afterInteractive">
         {`
