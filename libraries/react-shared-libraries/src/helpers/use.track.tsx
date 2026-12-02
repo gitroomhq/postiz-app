@@ -3,13 +3,15 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useCallback } from 'react';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
+import { useXPixelEvent } from '@gitroom/frontend/components/layout/x.pixel.component';
 export const useTrack = () => {
   const user = useUser();
   const fetch = useFetch();
-  const { facebookPixel } = useVariables();
+  const { facebookPixel, xPixel } = useVariables();
+  const xPixelEvent = useXPixelEvent();
   return useCallback(
     async (track: TrackEnum, additional?: Record<string, any>) => {
-      if (!facebookPixel) {
+      if (!facebookPixel && !xPixel) {
         return;
       }
       try {
@@ -36,10 +38,11 @@ export const useTrack = () => {
             eventID: uq,
           });
         }
+        xPixelEvent(track, additional, uq);
       } catch (e) {
         console.log(e);
       }
     },
-    [user]
+    [user, xPixel, xPixelEvent]
   );
 };

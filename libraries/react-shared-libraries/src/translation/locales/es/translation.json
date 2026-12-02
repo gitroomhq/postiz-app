@@ -863,6 +863,7 @@
   "auth_method_apple": "Apple",
   "auth_method_farcaster": "Farcaster",
   "auth_method_wallet": "Billetera",
+  "user_id": "ID de usuario",
   "auth_method_generic": "Inicio de sesión único",
   "done": "Listo",
   "add_tag": "Agregar etiqueta",

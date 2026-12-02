@@ -220,6 +220,7 @@ export class AutomationRepository {
       },
       select: {
         id: true,
+        name: true,
         organizationId: true,
         providerIdentifier: true,
       },
@@ -273,6 +274,23 @@ export class AutomationRepository {
       where: {
         organizationId: orgId,
         platform,
+        activated: true,
+        deletedAt: null,
+      },
+    });
+  }
+
+  // whether any of these organizations has a live automation on one of the
+  // platforms, for the webhook intake
+  countLiveAutomations(orgIds: string[], platforms: string[]) {
+    return this._automation.model.automation.count({
+      where: {
+        organizationId: {
+          in: orgIds,
+        },
+        platform: {
+          in: platforms,
+        },
         activated: true,
         deletedAt: null,
       },

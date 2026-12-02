@@ -13,8 +13,10 @@ import { Fragment } from 'react';
 import UtmSaver from '@gitroom/helpers/utils/utm.saver';
 import { DubAnalytics } from '@gitroom/frontend/components/layout/dubAnalytics';
 import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.component';
+import { XPixelComponent } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
 import { cookies } from 'next/headers';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import {
   cookieName,
   fallbackLng,
@@ -68,6 +70,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           mcpUrl={process.env.MCP_URL}
           dub={!!process.env.STRIPE_PUBLISHABLE_KEY}
           facebookPixel={process.env.NEXT_PUBLIC_FACEBOOK_PIXEL!}
+          xPixel={process.env.NEXT_PUBLIC_X_PIXEL || ''}
+          xPixelEvents={process.env.NEXT_PUBLIC_X_PIXEL_EVENTS || ''}
           telegramBotName={process.env.TELEGRAM_BOT_NAME!}
           neynarClientId={process.env.NEYNAR_CLIENT_ID!}
           appleClientId={process.env.APPLE_CLIENT_ID!}
@@ -80,10 +84,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
-          automations={
-            !!process.env.AUTOMATIONS_VERIFY_TOKEN &&
-            process.env.AUTOMATIONS_WEBHOOKS_ONLY !== 'true'
-          }
+          automations={automationsEnabled()}
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&
@@ -94,6 +95,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           <HtmlComponent />
           <DubAnalytics />
           <FacebookComponent />
+          <XPixelComponent />
           <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
           <Plausible
             domain={!!process.env.IS_GENERAL ? 'postiz.com' : 'gitroom.com'}

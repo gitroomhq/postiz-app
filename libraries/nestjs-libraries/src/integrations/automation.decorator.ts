@@ -1,4 +1,5 @@
 import 'reflect-metadata';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 
 export type AutomationActionType = 'reply' | 'dm';
 
@@ -13,19 +14,6 @@ export interface AutomationActionParams {
   // false when the platform shows links in this message as plain text
   linksClickable: boolean;
 }
-
-// The platforms' webhooks are answered once the token they send back when
-// they are subscribed is set
-export const automationWebhooksEnabled = () =>
-  !!process.env.AUTOMATIONS_VERIFY_TOKEN;
-
-// Automations are turned on for the whole instance by that token. With
-// AUTOMATIONS_WEBHOOKS_ONLY only the webhooks are answered (so they can be set
-// up in the platform's dashboard before the permissions are approved): nobody
-// can create or run automations and no connect asks for their permissions.
-export const automationsEnabled = () =>
-  automationWebhooksEnabled() &&
-  process.env.AUTOMATIONS_WEBHOOKS_ONLY !== 'true';
 
 // The scopes to ask for at connect: the optional ones are only asked for when
 // automations are on, and a connect never fails because they were not granted

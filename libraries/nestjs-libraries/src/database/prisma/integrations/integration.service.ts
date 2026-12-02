@@ -16,7 +16,7 @@ import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/n
 import dayjs from 'dayjs';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
-import { automationsEnabled } from '@gitroom/nestjs-libraries/integrations/automation.decorator';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import {
   NotEnoughScopes,
   RefreshToken,
@@ -576,6 +576,26 @@ export class IntegrationService {
       org,
       String(getIntegrationInformation.id)
     );
+
+    // The account is already a channel of another provider (the other login
+    // of the same platform): updateIntegration only takes over a channel of
+    // the same provider, the save would fail on the unique account id
+    const connected =
+      await this._integrationRepository.getIntegrationByInternalId(
+        org,
+        String(getIntegrationInformation.id)
+      );
+    if (
+      connected &&
+      connected.id !== id &&
+      connected.providerIdentifier !== getIntegration.providerIdentifier
+    ) {
+      throw new HttpException(
+        'This account is already connected as another channel, please delete one of them first',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     const saved = await this._integrationRepository.updateIntegration(
       id,
       {
