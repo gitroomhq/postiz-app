@@ -131,6 +131,29 @@ const underlineMap = {
   '0': '0̲',
 };
 
+// parse5 leaves < and > as they are inside attribute values, where the
+// patterns below would read them as tags
+const escapeAttributes = (html: string) => {
+  const out: string[] = [];
+  let inTag = false;
+  let inQuote = false;
+  for (const char of html) {
+    if (inQuote) {
+      inQuote = char !== '"';
+      out.push(char === '<' ? '&lt;' : char === '>' ? '&gt;' : char);
+      continue;
+    }
+    if (inTag) {
+      inQuote = char === '"';
+      inTag = char !== '>';
+    } else {
+      inTag = char === '<';
+    }
+    out.push(char);
+  }
+  return out.join('');
+};
+
 export const stripHtmlValidation = (
   type: 'none' | 'normal' | 'markdown' | 'html',
   val: string,
@@ -144,7 +167,7 @@ export const stripHtmlValidation = (
     return val;
   }
 
-  const serialized = serialize(parseFragment(val));
+  const serialized = escapeAttributes(serialize(parseFragment(val)));
   // list items are flattened to one line below, so a break inside one is a space
   const value =
     type === 'html'
