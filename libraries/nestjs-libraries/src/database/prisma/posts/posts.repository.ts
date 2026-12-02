@@ -11,7 +11,7 @@ import {
 import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto';
 import { GetPostsListDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.list.dto';
 import { SearchPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/search.posts.dto';
-import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
+import striptags from 'striptags';
 import dayjs from 'dayjs';
 import isoWeek from 'dayjs/plugin/isoWeek';
 import weekOfYear from 'dayjs/plugin/weekOfYear';
@@ -457,7 +457,13 @@ export class PostsRepository {
       .replace(/>/g, '&gt;');
     // drops matches that only hit the HTML markup of the content
     const isMatch = (p: { content?: string | null }) =>
-      stripHtmlValidation('none', p.content || '')
+      striptags(p.content || '')
+        .replace(/&gt;/gi, '>')
+        .replace(/&lt;/gi, '<')
+        .replace(/&amp;/gi, '&')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
         .toLowerCase()
         .includes(keywords);
 
