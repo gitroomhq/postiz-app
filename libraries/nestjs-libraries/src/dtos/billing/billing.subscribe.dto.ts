@@ -15,9 +15,9 @@ export class BillingSubscribeDto {
   datafast_session_id: string;
   datafast_visitor_id: string;
 
-  // Facebook pixel cookies (_fbc / _fbp), saved on the subscription for the
-  // trial and conversion events. A value that doesn't fit Stripe metadata
-  // (500 chars) is dropped instead of failing the checkout.
+  // Ads pixel ids (Facebook _fbc / _fbp, X _twclid), saved on the
+  // subscription for the trial and conversion events. A value that doesn't
+  // fit Stripe metadata (500 chars) is dropped instead of failing the checkout.
   @Transform(({ value }) =>
     typeof value === 'string' && value.length <= 500 ? value : undefined
   )
@@ -27,4 +27,9 @@ export class BillingSubscribeDto {
     typeof value === 'string' && value.length <= 500 ? value : undefined
   )
   fbp: string;
+
+  @Transform(({ value }) =>
+    typeof value === 'string' && value.length <= 500 ? value : undefined
+  )
+  twclid: string;
 }

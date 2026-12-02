@@ -1,102 +1,71 @@
-import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
-import { User } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
-import { createHash } from 'crypto';
-import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import { Request, Response } from 'express';
+import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { trackCookieOptions } from '@gitroom/nestjs-libraries/track/track.cookies';
+import { PixelProviderManager } from '@gitroom/nestjs-libraries/track/pixel.provider.manager';
+import { PixelEvent } from '@gitroom/nestjs-libraries/track/pixel.provider.interface';
 
-// The Conversions API is called directly instead of through
-// facebook-nodejs-business-sdk: the SDK registers a process wide
-// uncaughtException handler on first use that re-throws every error of the
-// app (killing the process before Sentry reports it), and its requests have
-// no timeout.
 @Injectable()
 export class TrackService {
-  private hashValue(value: string) {
-    return createHash('sha256')
-      .update(value.trim().toLowerCase())
-      .digest('hex');
-  }
+  constructor(private _pixelProviderManager: PixelProviderManager) {}
 
-  // A _fbc cookie is sent as is, a bare fbclid has to be wrapped as
-  // fb.<subdomainIndex>.<creationTime ms>.<fbclid> (index 1 when built on a server)
-  private toFbc(fbc: string) {
-    return fbc.startsWith('fb.') ? fbc : `fb.1.${Date.now()}.${fbc}`;
-  }
-
-  // Never throws and never rejects: a pixel failure (bad token, Meta outage,
-  // timeout) must not break the request or the webhook that fired it, so
-  // callers fire it in the background.
-  async track(
-    uniqueId: string,
-    ip: string,
-    agent: string,
-    tt: TrackEnum,
-    additional: Record<string, any>,
-    fbc?: string,
-    user?: User,
-    fbp?: string
-  ) {
-    const accessToken = process.env.FACEBOOK_PIXEL_ACCESS_TOKEN;
-    const pixelId = process.env.NEXT_PUBLIC_FACEBOOK_PIXEL;
-    const userAgent = agent || user?.agent;
-    // website events are rejected without a user agent
-    if (!accessToken || !pixelId || !userAgent) {
-      return;
-    }
-
+  // Sets the visitor cookies and returns the ids the server events are
+  // matched with: the visitor id (also the event id the browser pixels get,
+  // so the platforms keep one copy) and the ad click / browser ids of every
+  // configured platform. Never throws: a cookie or provider failure costs the
+  // ids, not the request.
+  identify(req: Request, res: Response, body: Record<string, any>) {
+    const uniqueId: string = req?.cookies?.track || makeId(10);
     try {
-      const clientIp = ip || user?.ip;
-      const response = await fetch(
-        `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${pixelId}/events`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            access_token: accessToken,
-            data: [
-              {
-                event_name: TrackEnum[tt],
-                event_time: Math.floor(Date.now() / 1000),
-                event_id: uniqueId || user?.id,
-                event_source_url: process.env.FRONTEND_URL,
-                action_source: 'website',
-                user_data: {
-                  client_user_agent: userAgent,
-                  ...(clientIp ? { client_ip_address: clientIp } : {}),
-                  ...(user?.email?.includes('@')
-                    ? { em: [this.hashValue(user.email)] }
-                    : {}),
-                  ...(fbc ? { fbc: this.toFbc(fbc) } : {}),
-                  ...(fbp ? { fbp } : {}),
-                },
-                ...(additional?.value
-                  ? {
-                      custom_data: {
-                        value: additional.value,
-                        currency: (additional.currency || 'USD').toUpperCase(),
-                      },
-                    }
-                  : {}),
-              },
-            ],
-          }),
-          signal: AbortSignal.timeout(10000),
-        }
-      );
-
-      if (!response.ok) {
-        console.error(
-          `Facebook pixel rejected ${TrackEnum[tt]}:`,
-          await response.text()
-        );
-        return;
+      if (!req?.cookies?.track) {
+        res.cookie('track', uniqueId, trackCookieOptions(365, true));
       }
 
-      await response.body?.cancel();
+      const identifiers = this._pixelProviderManager
+        .getProviders()
+        .reduce((all, { name, provider }) => {
+          try {
+            return { ...all, ...provider.identify(req, res, body || {}) };
+          } catch (err) {
+            console.error(`Pixel provider ${name} failed to identify:`, err);
+            return all;
+          }
+        }, {} as Record<string, string | undefined>);
+
+      return { uniqueId, identifiers };
     } catch (err) {
-      console.error(`Facebook pixel failed to send ${TrackEnum[tt]}:`, err);
+      console.error('Pixel failed to identify the visitor:', err);
+      return {
+        uniqueId,
+        identifiers: {} as Record<string, string | undefined>,
+      };
+    }
+  }
+
+  // Sends the event to every configured platform. Never throws and never
+  // rejects: a pixel failure (bad token, outage, timeout) must not break the
+  // request or the webhook that fired it, so callers fire it in the background.
+  async track(event: PixelEvent) {
+    try {
+      await Promise.all(
+        this._pixelProviderManager
+          .getProviders()
+          .map(async ({ name, provider }) => {
+            try {
+              await provider.track(event);
+            } catch (err) {
+              console.error(
+                `Pixel provider ${name} failed to send ${
+                  TrackEnum[event.event]
+                }:`,
+                err
+              );
+            }
+          })
+      );
+    } catch (err) {
+      console.error(`Pixel failed to send ${TrackEnum[event.event]}:`, err);
     }
   }
 }
