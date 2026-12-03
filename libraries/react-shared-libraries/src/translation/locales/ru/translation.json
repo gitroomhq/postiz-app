@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "Выберите одну или несколько страниц LinkedIn:",
   "configure_your_channels": "Настройте свои каналы",
   "select_the_pages_or_accounts": "Выберите страницы или аккаунты {{provider}}, которые хотите подключить.",
-  "some_pages_could_not_be_added": "Не удалось добавить некоторые из выбранных страниц (количество: {{count}}). Ошибка: {{error}}"
+  "some_pages_could_not_be_added": "Не удалось добавить некоторые из выбранных страниц (количество: {{count}}). Ошибка: {{error}}",
+  "no_clips_rendered": "Нет отрендеренных клипов",
+  "clips_count": "Клипы: {{count}}",
+  "open_media": "Открыть медиафайл",
+  "design_editor_image_not_saved": "Изображение создано в редакторе дизайна, но не сохранено",
+  "credits_usage": "Расход кредитов",
+  "now": "сейчас",
+  "previous_period": "Предыдущий период",
+  "next_period": "Следующий период",
+  "no_credits_usage": "В этом периоде кредиты не расходовались",
+  "type": "Тип",
+  "amount": "Количество",
+  "granted_type": "Начисление: {{type}}",
+  "credits_usage_tab": "Расход кредитов",
+  "grant_credits_tab": "Начислить кредиты"
 }

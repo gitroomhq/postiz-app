@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "LinkedInページを選択：",
   "configure_your_channels": "チャネルを設定",
   "select_the_pages_or_accounts": "連携する{{provider}}のページまたはアカウントを選択してください。",
-  "some_pages_could_not_be_added": "選択したページのうち、{{count}}件を追加できませんでした：{{error}}"
+  "some_pages_could_not_be_added": "選択したページのうち、{{count}}件を追加できませんでした：{{error}}",
+  "no_clips_rendered": "レンダリングされたクリップはありません",
+  "clips_count": "{{count}}件のクリップ",
+  "open_media": "メディアを開く",
+  "design_editor_image_not_saved": "デザインエディターで生成されましたが、保存されていません",
+  "credits_usage": "利用状況",
+  "now": "現在",
+  "previous_period": "前の期間",
+  "next_period": "次の期間",
+  "no_credits_usage": "この期間の利用はありません",
+  "type": "種類",
+  "amount": "数量",
+  "granted_type": "付与済みの{{type}}",
+  "credits_usage_tab": "利用状況",
+  "grant_credits_tab": "クレジットを付与"
 }

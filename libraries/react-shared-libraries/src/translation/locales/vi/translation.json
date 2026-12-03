@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "Chọn trang LinkedIn:",
   "configure_your_channels": "Thiết lập kênh của bạn",
   "select_the_pages_or_accounts": "Chọn trang hoặc tài khoản {{provider}} mà bạn muốn kết nối.",
-  "some_pages_could_not_be_added": "Không thể thêm {{count}} trang trong số các trang đã chọn: {{error}}"
+  "some_pages_could_not_be_added": "Không thể thêm {{count}} trang trong số các trang đã chọn: {{error}}",
+  "no_clips_rendered": "Chưa có clip nào được kết xuất",
+  "clips_count": "{{count}} clip",
+  "open_media": "Mở tệp phương tiện",
+  "design_editor_image_not_saved": "Được tạo trong trình chỉnh sửa thiết kế, chưa lưu",
+  "credits_usage": "Mức sử dụng",
+  "now": "bây giờ",
+  "previous_period": "Kỳ trước",
+  "next_period": "Kỳ sau",
+  "no_credits_usage": "Không có lượt sử dụng trong kỳ này",
+  "type": "Loại",
+  "amount": "Số lượng",
+  "granted_type": "Đã cấp {{type}}",
+  "credits_usage_tab": "Mức sử dụng",
+  "grant_credits_tab": "Cấp tín dụng"
 }

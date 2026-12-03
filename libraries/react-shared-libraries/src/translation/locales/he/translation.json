@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "בחירת דפי LinkedIn:",
   "configure_your_channels": "הגדרת הערוצים שלך",
   "select_the_pages_or_accounts": "יש לבחור את הדפים או החשבונות ב־{{provider}} שברצונך לחבר.",
-  "some_pages_could_not_be_added": "לא ניתן היה להוסיף {{count}} מהדפים שנבחרו: {{error}}"
+  "some_pages_could_not_be_added": "לא ניתן היה להוסיף {{count}} מהדפים שנבחרו: {{error}}",
+  "no_clips_rendered": "לא בוצע רינדור של קליפים",
+  "clips_count": "{{count}} קליפים",
+  "open_media": "פתיחת מדיה",
+  "design_editor_image_not_saved": "התמונה נוצרה בעורך העיצוב אך לא נשמרה",
+  "credits_usage": "שימוש",
+  "now": "עכשיו",
+  "previous_period": "התקופה הקודמת",
+  "next_period": "התקופה הבאה",
+  "no_credits_usage": "לא היה שימוש בתקופה זו",
+  "type": "סוג",
+  "amount": "כמות",
+  "granted_type": "הוקצה: {{type}}",
+  "credits_usage_tab": "שימוש",
+  "grant_credits_tab": "הקצאת קרדיטים"
 }

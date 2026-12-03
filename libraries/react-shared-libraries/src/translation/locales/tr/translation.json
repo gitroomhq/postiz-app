@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "LinkedIn sayfalarını seçin:",
   "configure_your_channels": "Kanallarınızı yapılandırın",
   "select_the_pages_or_accounts": "Bağlamak istediğiniz {{provider}} sayfalarını veya hesaplarını seçin.",
-  "some_pages_could_not_be_added": "Seçilen sayfalardan {{count}} tanesi eklenemedi: {{error}}"
+  "some_pages_could_not_be_added": "Seçilen sayfalardan {{count}} tanesi eklenemedi: {{error}}",
+  "no_clips_rendered": "Hiçbir klip işlenmedi",
+  "clips_count": "{{count}} klip",
+  "open_media": "Medyayı aç",
+  "design_editor_image_not_saved": "Tasarım düzenleyicisinde oluşturuldu ancak kaydedilmedi",
+  "credits_usage": "Kullanım",
+  "now": "şimdi",
+  "previous_period": "Önceki dönem",
+  "next_period": "Sonraki dönem",
+  "no_credits_usage": "Bu dönemde kullanım yok",
+  "type": "Tür",
+  "amount": "Miktar",
+  "granted_type": "{{type}} verildi",
+  "credits_usage_tab": "Kullanım",
+  "grant_credits_tab": "Kredi ver"
 }

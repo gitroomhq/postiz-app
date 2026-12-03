@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "اختر صفحة واحدة أو أكثر على لينكدإن:",
   "configure_your_channels": "إعداد قنواتك",
   "select_the_pages_or_accounts": "اختر الصفحات أو الحسابات على {{provider}} التي تريد ربطها.",
-  "some_pages_could_not_be_added": "تعذّرت إضافة {{count}} من الصفحات المحددة: {{error}}"
+  "some_pages_could_not_be_added": "تعذّرت إضافة {{count}} من الصفحات المحددة: {{error}}",
+  "no_clips_rendered": "لم يتم تصيير أي مقاطع",
+  "clips_count": "{{count}} مقطع",
+  "open_media": "فتح الوسائط",
+  "design_editor_image_not_saved": "تم إنشاؤها في محرر التصميم، ولم تُحفظ",
+  "credits_usage": "الاستخدام",
+  "now": "الآن",
+  "previous_period": "الفترة السابقة",
+  "next_period": "الفترة التالية",
+  "no_credits_usage": "لا يوجد استخدام خلال هذه الفترة",
+  "type": "النوع",
+  "amount": "الكمية",
+  "granted_type": "تم منح {{type}}",
+  "credits_usage_tab": "الاستخدام",
+  "grant_credits_tab": "منح الرصيد"
 }

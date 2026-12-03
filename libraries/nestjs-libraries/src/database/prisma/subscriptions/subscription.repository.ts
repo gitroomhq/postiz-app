@@ -13,6 +13,8 @@ export class SubscriptionRepository {
     private readonly _user: PrismaRepository<'user'>,
     private readonly _credits: PrismaRepository<'credits'>,
     private _usedCodes: PrismaRepository<'usedCodes'>,
+    private _media: PrismaRepository<'media'>,
+    private _clipping: PrismaRepository<'clipping'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -395,6 +397,77 @@ export class SubscriptionRepository {
     });
 
     return -(load?._sum?.credits || 0);
+  }
+
+  // Only unlinked image and video usage of the same organization, so an id
+  // sent by a client cannot point another organization's credit at its media
+  updateCreditsUsage(
+    organizationId: string,
+    ids: string[],
+    data: { mediaId?: string; source?: string }
+  ) {
+    return this._credits.model.credits.updateMany({
+      where: {
+        id: { in: ids },
+        organizationId,
+        type: { in: ['ai_images', 'ai_videos'] },
+        credits: { gt: 0 },
+        mediaId: null,
+      },
+      data,
+    });
+  }
+
+  getCreditsUsage(organizationId: string, from: dayjs.Dayjs, to?: dayjs.Dayjs) {
+    return this._credits.model.credits.findMany({
+      where: {
+        organizationId,
+        createdAt: {
+          gte: from.toDate(),
+          ...(to ? { lt: to.toDate() } : {}),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        type: true,
+        credits: true,
+        createdAt: true,
+        mediaId: true,
+        source: true,
+      },
+    });
+  }
+
+  async hasCreditsBefore(organizationId: string, before: dayjs.Dayjs) {
+    return !!(await this._credits.model.credits.findFirst({
+      where: {
+        organizationId,
+        createdAt: { lt: before.toDate() },
+      },
+      select: { id: true },
+    }));
+  }
+
+  getMediaPaths(organizationId: string, ids: string[]) {
+    return this._media.model.media.findMany({
+      where: { id: { in: ids }, organizationId },
+      select: { id: true, path: true },
+    });
+  }
+
+  getClippingsClips(organizationId: string, ids: string[]) {
+    return this._clipping.model.clipping.findMany({
+      where: { id: { in: ids }, organizationId },
+      select: {
+        id: true,
+        clips: {
+          where: { status: 'completed', path: { not: null } },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, title: true, path: true },
+        },
+      },
+    });
   }
 
   deleteCreditsFrom(organizationId: string, from: dayjs.Dayjs, type: string) {

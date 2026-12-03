@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "选择 LinkedIn 页面：",
   "configure_your_channels": "配置您的渠道",
   "select_the_pages_or_accounts": "请选择要连接的 {{provider}} 页面或账号。",
-  "some_pages_could_not_be_added": "所选页面中有 {{count}} 个无法添加：{{error}}"
+  "some_pages_could_not_be_added": "所选页面中有 {{count}} 个无法添加：{{error}}",
+  "no_clips_rendered": "未渲染任何片段",
+  "clips_count": "{{count}} 个片段",
+  "open_media": "打开媒体",
+  "design_editor_image_not_saved": "在设计编辑器中生成，尚未保存",
+  "credits_usage": "用量",
+  "now": "现在",
+  "previous_period": "上一周期",
+  "next_period": "下一周期",
+  "no_credits_usage": "本周期无使用记录",
+  "type": "类型",
+  "amount": "数量",
+  "granted_type": "已发放 {{type}}",
+  "credits_usage_tab": "用量",
+  "grant_credits_tab": "发放点数"
 }

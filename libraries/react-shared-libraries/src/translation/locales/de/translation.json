@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "LinkedIn-Seite(n) auswählen:",
   "configure_your_channels": "Kanäle konfigurieren",
   "select_the_pages_or_accounts": "Wählen Sie die Seiten oder Konten bei {{provider}} aus, die Sie verbinden möchten.",
-  "some_pages_could_not_be_added": "{{count}} der ausgewählten Seiten konnten nicht hinzugefügt werden: {{error}}"
+  "some_pages_could_not_be_added": "{{count}} der ausgewählten Seiten konnten nicht hinzugefügt werden: {{error}}",
+  "no_clips_rendered": "Keine Clips gerendert",
+  "clips_count": "{{count}} Clips",
+  "open_media": "Medien öffnen",
+  "design_editor_image_not_saved": "Im Design-Editor erstellt, nicht gespeichert",
+  "credits_usage": "Verbrauch",
+  "now": "jetzt",
+  "previous_period": "Vorheriger Zeitraum",
+  "next_period": "Nächster Zeitraum",
+  "no_credits_usage": "Kein Verbrauch in diesem Zeitraum",
+  "type": "Typ",
+  "amount": "Menge",
+  "granted_type": "{{type}} gewährt",
+  "credits_usage_tab": "Verbrauch",
+  "grant_credits_tab": "Guthaben gewähren"
 }

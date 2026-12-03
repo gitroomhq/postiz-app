@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "LinkedIn 페이지 선택:",
   "configure_your_channels": "채널 설정",
   "select_the_pages_or_accounts": "연결할 {{provider}} 페이지 또는 계정을 선택하세요.",
-  "some_pages_could_not_be_added": "선택한 페이지 중 {{count}}개를 추가할 수 없습니다: {{error}}"
+  "some_pages_could_not_be_added": "선택한 페이지 중 {{count}}개를 추가할 수 없습니다: {{error}}",
+  "no_clips_rendered": "렌더링된 클립 없음",
+  "clips_count": "클립 {{count}}개",
+  "open_media": "미디어 열기",
+  "design_editor_image_not_saved": "디자인 편집기에서 생성되었으나 저장되지 않음",
+  "credits_usage": "사용량",
+  "now": "지금",
+  "previous_period": "이전 기간",
+  "next_period": "다음 기간",
+  "no_credits_usage": "이 기간의 사용 내역 없음",
+  "type": "유형",
+  "amount": "수량",
+  "granted_type": "지급된 {{type}}",
+  "credits_usage_tab": "사용량",
+  "grant_credits_tab": "크레딧 지급"
 }

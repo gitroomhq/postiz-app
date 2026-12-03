@@ -62,14 +62,21 @@ export class GenerateImageTool implements AgentToolInterface {
           );
 
           const file = await this.storage.uploadSimple(
-            'data:image/png;base64,' + image
+            'data:image/png;base64,' + image.output
           );
 
-          return await this._mediaService.saveFile(
+          const media = await this._mediaService.saveFile(
             org.id,
             file.split('/').pop(),
             file
           );
+          await this._subscriptionService.linkCreditsToMedia(
+            org.id,
+            [image.creditId],
+            media.id
+          );
+
+          return media;
         } catch (err) {
           if (err instanceof HttpException && err.getStatus() === 402) {
             return {

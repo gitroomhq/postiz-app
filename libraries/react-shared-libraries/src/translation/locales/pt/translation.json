@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "Selecione as páginas do LinkedIn:",
   "configure_your_channels": "Configure seus canais",
   "select_the_pages_or_accounts": "Selecione as páginas ou contas de {{provider}} que você quer conectar.",
-  "some_pages_could_not_be_added": "Não foi possível adicionar {{count}} das páginas selecionadas: {{error}}"
+  "some_pages_could_not_be_added": "Não foi possível adicionar {{count}} das páginas selecionadas: {{error}}",
+  "no_clips_rendered": "Nenhum clipe renderizado",
+  "clips_count": "{{count}} clipes",
+  "open_media": "Abrir mídia",
+  "design_editor_image_not_saved": "Gerada no editor de design, mas não salva",
+  "credits_usage": "Uso",
+  "now": "agora",
+  "previous_period": "Período anterior",
+  "next_period": "Próximo período",
+  "no_credits_usage": "Nenhum uso neste período",
+  "type": "Tipo",
+  "amount": "Quantidade",
+  "granted_type": "{{type}} concedido",
+  "credits_usage_tab": "Uso",
+  "grant_credits_tab": "Conceder créditos"
 }

@@ -1099,5 +1099,19 @@
   "select_linkedin_pages": "লিংকডইন পেজ নির্বাচন করুন:",
   "configure_your_channels": "আপনার চ্যানেল সেট আপ করুন",
   "select_the_pages_or_accounts": "আপনি যে {{provider}} পেজ বা অ্যাকাউন্টগুলো সংযুক্ত করতে চান, সেগুলো নির্বাচন করুন।",
-  "some_pages_could_not_be_added": "নির্বাচিত পেজগুলোর মধ্যে {{count}}টি যোগ করা যায়নি: {{error}}"
+  "some_pages_could_not_be_added": "নির্বাচিত পেজগুলোর মধ্যে {{count}}টি যোগ করা যায়নি: {{error}}",
+  "no_clips_rendered": "কোনো ক্লিপ রেন্ডার করা হয়নি",
+  "clips_count": "{{count}}টি ক্লিপ",
+  "open_media": "মিডিয়া খুলুন",
+  "design_editor_image_not_saved": "ডিজাইন এডিটরে তৈরি করা হয়েছে, কিন্তু সংরক্ষণ করা হয়নি",
+  "credits_usage": "ব্যবহার",
+  "now": "এখন",
+  "previous_period": "আগের সময়কাল",
+  "next_period": "পরবর্তী সময়কাল",
+  "no_credits_usage": "এই সময়কালে কোনো ক্রেডিট ব্যবহার করা হয়নি",
+  "type": "ধরন",
+  "amount": "পরিমাণ",
+  "granted_type": "বরাদ্দকৃত {{type}}",
+  "credits_usage_tab": "ব্যবহার",
+  "grant_credits_tab": "ক্রেডিট বরাদ্দ করুন"
 }

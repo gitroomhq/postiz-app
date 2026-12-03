@@ -1101,5 +1101,19 @@
   "select_linkedin_pages": "Select Linkedin Page(s):",
   "configure_your_channels": "Configure Your Channel(s)",
   "select_the_pages_or_accounts": "Select the {{provider}} page(s) or account(s) you want to connect.",
-  "some_pages_could_not_be_added": "{{count}} of the selected pages could not be added: {{error}}"
+  "some_pages_could_not_be_added": "{{count}} of the selected pages could not be added: {{error}}",
+  "no_clips_rendered": "No clips rendered",
+  "clips_count": "{{count}} clips",
+  "open_media": "Open media",
+  "design_editor_image_not_saved": "Generated in the design editor, not saved",
+  "credits_usage": "Usage",
+  "now": "now",
+  "previous_period": "Previous period",
+  "next_period": "Next period",
+  "no_credits_usage": "No usage in this period",
+  "type": "Type",
+  "amount": "Amount",
+  "granted_type": "Granted {{type}}",
+  "credits_usage_tab": "Usage",
+  "grant_credits_tab": "Grant credits"
 }
