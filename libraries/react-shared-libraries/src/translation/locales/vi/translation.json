@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "Không còn bài viết nào khác",
   "load_more": "Tải thêm",
   "search_posts_from": "Từ",
-  "search_posts_to": "Đến"
+  "search_posts_to": "Đến",
+  "existing_channels_plan_quota": "Số kênh hiện có / Giới hạn số kênh của gói",
+  "no_channels_left_in_plan": "Gói của bạn đã đạt giới hạn số kênh nên không thể thêm trang.",
+  "select_pages": "Chọn trang:",
+  "select_locations": "Chọn địa điểm kinh doanh:",
+  "select_instagram_accounts": "Chọn tài khoản Instagram:",
+  "select_linkedin_pages": "Chọn trang LinkedIn:",
+  "configure_your_channels": "Thiết lập kênh của bạn",
+  "select_the_pages_or_accounts": "Chọn trang hoặc tài khoản {{provider}} mà bạn muốn kết nối.",
+  "some_pages_could_not_be_added": "Không thể thêm {{count}} trang trong số các trang đã chọn: {{error}}"
 }

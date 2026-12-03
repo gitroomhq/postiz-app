@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "আর কোনো পোস্ট পাওয়া যায়নি",
   "load_more": "আরও লোড করুন",
   "search_posts_from": "থেকে",
-  "search_posts_to": "পর্যন্ত"
+  "search_posts_to": "পর্যন্ত",
+  "existing_channels_plan_quota": "বর্তমান চ্যানেল / প্ল্যানের চ্যানেল কোটা",
+  "no_channels_left_in_plan": "আরেকটি পেজ যোগ করার জন্য আপনার প্ল্যানে কোনো চ্যানেল খালি নেই",
+  "select_pages": "পেজ নির্বাচন করুন:",
+  "select_locations": "ব্যবসার অবস্থান নির্বাচন করুন:",
+  "select_instagram_accounts": "ইনস্টাগ্রাম অ্যাকাউন্ট নির্বাচন করুন:",
+  "select_linkedin_pages": "লিংকডইন পেজ নির্বাচন করুন:",
+  "configure_your_channels": "আপনার চ্যানেল সেট আপ করুন",
+  "select_the_pages_or_accounts": "আপনি যে {{provider}} পেজ বা অ্যাকাউন্টগুলো সংযুক্ত করতে চান, সেগুলো নির্বাচন করুন।",
+  "some_pages_could_not_be_added": "নির্বাচিত পেজগুলোর মধ্যে {{count}}টি যোগ করা যায়নি: {{error}}"
 }

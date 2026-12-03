@@ -69,6 +69,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
   identifier = 'facebook';
   name = 'Facebook Page';
   isBetweenSteps = true;
+  multiAdd = true;
   pageRequiredToPost = true;
   noRefreshBeforeCall = true;
   // Page insights keep two years and allow 90 days per since/until request

@@ -1100,5 +1100,14 @@
   "no_more_posts_found": "No more posts found",
   "load_more": "Load more",
   "search_posts_from": "From",
-  "search_posts_to": "To"
+  "search_posts_to": "To",
+  "existing_channels_plan_quota": "Existing Channels / Plan Channel Quota",
+  "no_channels_left_in_plan": "There are no channels left in your plan for another page",
+  "select_pages": "Select Page(s):",
+  "select_locations": "Select Business Location(s):",
+  "select_instagram_accounts": "Select Instagram Account(s):",
+  "select_linkedin_pages": "Select Linkedin Page(s):",
+  "configure_your_channels": "Configure Your Channel(s)",
+  "select_the_pages_or_accounts": "Select the {{provider}} page(s) or account(s) you want to connect.",
+  "some_pages_could_not_be_added": "{{count}} of the selected pages could not be added: {{error}}"
 }

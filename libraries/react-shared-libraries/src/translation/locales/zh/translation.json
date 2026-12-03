@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "没有更多帖子了",
   "load_more": "加载更多",
   "search_posts_from": "从",
-  "search_posts_to": "到"
+  "search_posts_to": "到",
+  "existing_channels_plan_quota": "现有渠道数 / 套餐渠道配额",
+  "no_channels_left_in_plan": "您的套餐渠道配额已用完，无法添加更多页面",
+  "select_pages": "选择页面：",
+  "select_locations": "选择营业地点：",
+  "select_instagram_accounts": "选择 Instagram 账号：",
+  "select_linkedin_pages": "选择 LinkedIn 页面：",
+  "configure_your_channels": "配置您的渠道",
+  "select_the_pages_or_accounts": "请选择要连接的 {{provider}} 页面或账号。",
+  "some_pages_could_not_be_added": "所选页面中有 {{count}} 个无法添加：{{error}}"
 }

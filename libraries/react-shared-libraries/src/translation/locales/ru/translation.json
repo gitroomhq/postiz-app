@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "Больше публикаций нет",
   "load_more": "Загрузить ещё",
   "search_posts_from": "С",
-  "search_posts_to": "По"
+  "search_posts_to": "По",
+  "existing_channels_plan_quota": "Подключённые каналы / лимит каналов по тарифу",
+  "no_channels_left_in_plan": "Лимит каналов по вашему тарифу исчерпан. Добавить ещё одну страницу нельзя.",
+  "select_pages": "Выберите одну или несколько страниц:",
+  "select_locations": "Выберите один или несколько филиалов:",
+  "select_instagram_accounts": "Выберите один или несколько аккаунтов Instagram:",
+  "select_linkedin_pages": "Выберите одну или несколько страниц LinkedIn:",
+  "configure_your_channels": "Настройте свои каналы",
+  "select_the_pages_or_accounts": "Выберите страницы или аккаунты {{provider}}, которые хотите подключить.",
+  "some_pages_could_not_be_added": "Не удалось добавить некоторые из выбранных страниц (количество: {{count}}). Ошибка: {{error}}"
 }

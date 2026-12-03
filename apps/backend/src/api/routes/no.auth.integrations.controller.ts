@@ -374,6 +374,25 @@ export class NoAuthIntegrationsController {
       await ioRedis.del(`redirect:${body.state}`);
     }
 
+    // Several pages can be picked: the picker marks the pages that are
+    // already channels (a page id is the channel's internal id) and caps the
+    // others at the free slots plus the one this login holds, without the
+    // workspace's plan details reaching a connect link
+    let maxNew: number | undefined;
+    if (integrationProvider.multiAdd && pages.length) {
+      const connected = new Set(
+        (await this._integrationService.getIntegrationsList(org.id))
+          .filter((p) => !p.refreshNeeded)
+          .map((p) => p.internalId)
+      );
+      pages = pages.map((page) => ({
+        ...page,
+        connected: connected.has(String(page.id)),
+      }));
+      const left = await this._permissionsService.channelsLeft(org.id);
+      maxNew = left === undefined ? undefined : Math.max(1, left + 1);
+    }
+
     const extensionToken = integrationProvider.isChromeExtension
       ? AuthService.signJWT({
           integrationId: createUpdate.id,
@@ -397,11 +416,15 @@ export class NoAuthIntegrationsController {
       ...safeIntegration,
       onboarding: onboarding === 'true',
       pages,
+      ...(integrationProvider.multiAdd ? { multiAdd: true, maxNew } : {}),
       ...(returnURL ? { returnURL } : {}),
       ...(extensionToken ? { extensionToken } : {}),
     };
   }
 
+  // Capped per IP, since a save can ask the platform about many pages
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 30, ttl: 3600000 } })
   @Post('/public/provider/:id/connect')
   async saveProviderPage(@Param('id') id: string, @Body() body: any) {
     if (!body.state) {
@@ -414,6 +437,20 @@ export class NoAuthIntegrationsController {
     }
 
     const org = await this._organizationService.getOrgById(organization);
+
+    if (Array.isArray(body.pages)) {
+      return this._integrationService.saveProviderPages(
+        org.id,
+        id,
+        body.pages,
+        async () =>
+          (
+            await this._permissionsService.check(org.id, org.createdAt, 'USER', [
+              [AuthorizationActions.Create, Sections.CHANNEL],
+            ])
+          ).can(AuthorizationActions.Create, Sections.CHANNEL)
+      );
+    }
 
     return this._integrationService.saveProviderPage(org.id, id, body);
   }

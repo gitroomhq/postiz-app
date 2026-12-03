@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "Keine weiteren Beiträge gefunden",
   "load_more": "Mehr laden",
   "search_posts_from": "Von",
-  "search_posts_to": "Bis"
+  "search_posts_to": "Bis",
+  "existing_channels_plan_quota": "Vorhandene Kanäle / Kanallimit Ihres Tarifs",
+  "no_channels_left_in_plan": "Das Kanallimit Ihres Tarifs ist erreicht. Sie können keine weitere Seite hinzufügen.",
+  "select_pages": "Seite(n) auswählen:",
+  "select_locations": "Unternehmensstandort(e) auswählen:",
+  "select_instagram_accounts": "Instagram-Konto oder -Konten auswählen:",
+  "select_linkedin_pages": "LinkedIn-Seite(n) auswählen:",
+  "configure_your_channels": "Kanäle konfigurieren",
+  "select_the_pages_or_accounts": "Wählen Sie die Seiten oder Konten bei {{provider}} aus, die Sie verbinden möchten.",
+  "some_pages_could_not_be_added": "{{count}} der ausgewählten Seiten konnten nicht hinzugefügt werden: {{error}}"
 }

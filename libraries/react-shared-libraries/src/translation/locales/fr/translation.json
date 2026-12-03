@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "Aucune autre publication trouvée",
   "load_more": "Charger plus",
   "search_posts_from": "Du",
-  "search_posts_to": "Au"
+  "search_posts_to": "Au",
+  "existing_channels_plan_quota": "Canaux existants / Quota de canaux de l’abonnement",
+  "no_channels_left_in_plan": "Vous avez atteint le nombre maximal de canaux inclus dans votre abonnement et ne pouvez pas ajouter de page.",
+  "select_pages": "Sélectionnez une ou plusieurs pages :",
+  "select_locations": "Sélectionnez un ou plusieurs établissements :",
+  "select_instagram_accounts": "Sélectionnez un ou plusieurs comptes Instagram :",
+  "select_linkedin_pages": "Sélectionnez une ou plusieurs pages LinkedIn :",
+  "configure_your_channels": "Configurez vos canaux",
+  "select_the_pages_or_accounts": "Sélectionnez les pages ou les comptes {{provider}} que vous souhaitez connecter.",
+  "some_pages_could_not_be_added": "Impossible d’ajouter {{count}} des pages sélectionnées : {{error}}"
 }

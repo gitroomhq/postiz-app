@@ -1103,3 +1103,12 @@ checksums:
     load_more: 365c2d8dfc53ac7e9188acd5274e2837
     search_posts_from: 3d84daca8c92c8609deeab4b294b4afb
     search_posts_to: 24ef32707b456cff90a91d438df59bbe
+    existing_channels_plan_quota: 9464b9df9ee862a16f61d2a6dbddd095
+    no_channels_left_in_plan: 3c14e3deef3471923548ed0867f0f368
+    select_pages: 9aea2030d182097a1eab00404bb5fca0
+    select_locations: 53663eea473d4032981554bad0391f2f
+    select_instagram_accounts: fd7bd3fdcb7b8e43310f05b5ce6eb32e
+    select_linkedin_pages: f4fb6f646aceb968dfc5903fb0b6f626
+    configure_your_channels: dfad098bd73e9a92b4d307849449081f
+    select_the_pages_or_accounts: bd8d3c689d2b777a8b72e04b63abe73c
+    some_pages_could_not_be_added: 4cdd2c3e1219cd79c2729b960bf891df

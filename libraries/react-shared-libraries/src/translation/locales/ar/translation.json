@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "لا توجد منشورات أخرى",
   "load_more": "تحميل المزيد",
   "search_posts_from": "من",
-  "search_posts_to": "إلى"
+  "search_posts_to": "إلى",
+  "existing_channels_plan_quota": "القنوات الحالية / الحد الأقصى لعدد القنوات في الخطة",
+  "no_channels_left_in_plan": "لقد بلغت الحد الأقصى لعدد القنوات في خطتك، لذا لا يمكنك إضافة صفحة أخرى",
+  "select_pages": "اختر صفحة واحدة أو أكثر:",
+  "select_locations": "اختر موقعًا واحدًا أو أكثر لنشاطك التجاري:",
+  "select_instagram_accounts": "اختر حسابًا واحدًا أو أكثر على إنستغرام:",
+  "select_linkedin_pages": "اختر صفحة واحدة أو أكثر على لينكدإن:",
+  "configure_your_channels": "إعداد قنواتك",
+  "select_the_pages_or_accounts": "اختر الصفحات أو الحسابات على {{provider}} التي تريد ربطها.",
+  "some_pages_could_not_be_added": "تعذّرت إضافة {{count}} من الصفحات المحددة: {{error}}"
 }

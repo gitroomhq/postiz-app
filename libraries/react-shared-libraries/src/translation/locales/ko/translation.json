@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "더 이상 검색 결과가 없습니다",
   "load_more": "더 보기",
   "search_posts_from": "시작일",
-  "search_posts_to": "종료일"
+  "search_posts_to": "종료일",
+  "existing_channels_plan_quota": "기존 채널 수 / 요금제에서 허용하는 채널 수",
+  "no_channels_left_in_plan": "현재 요금제의 채널 한도에 도달하여 페이지를 더 추가할 수 없습니다.",
+  "select_pages": "페이지 선택:",
+  "select_locations": "사업장 위치 선택:",
+  "select_instagram_accounts": "Instagram 계정 선택:",
+  "select_linkedin_pages": "LinkedIn 페이지 선택:",
+  "configure_your_channels": "채널 설정",
+  "select_the_pages_or_accounts": "연결할 {{provider}} 페이지 또는 계정을 선택하세요.",
+  "some_pages_could_not_be_added": "선택한 페이지 중 {{count}}개를 추가할 수 없습니다: {{error}}"
 }

@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "これ以上投稿はありません",
   "load_more": "もっと読み込む",
   "search_posts_from": "開始日",
-  "search_posts_to": "終了日"
+  "search_posts_to": "終了日",
+  "existing_channels_plan_quota": "登録済みチャネル数 / プランのチャネル上限",
+  "no_channels_left_in_plan": "ご利用のプランではチャネル数が上限に達しているため、これ以上ページを追加できません。",
+  "select_pages": "ページを選択：",
+  "select_locations": "ビジネス拠点を選択：",
+  "select_instagram_accounts": "Instagramアカウントを選択：",
+  "select_linkedin_pages": "LinkedInページを選択：",
+  "configure_your_channels": "チャネルを設定",
+  "select_the_pages_or_accounts": "連携する{{provider}}のページまたはアカウントを選択してください。",
+  "some_pages_could_not_be_added": "選択したページのうち、{{count}}件を追加できませんでした：{{error}}"
 }

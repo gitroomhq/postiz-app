@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "Non sono stati trovati altri post",
   "load_more": "Carica altri",
   "search_posts_from": "Da",
-  "search_posts_to": "A"
+  "search_posts_to": "A",
+  "existing_channels_plan_quota": "Canali esistenti / Limite di canali del piano",
+  "no_channels_left_in_plan": "Hai raggiunto il limite di canali del tuo piano e non puoi aggiungere un’altra pagina",
+  "select_pages": "Seleziona una o più pagine:",
+  "select_locations": "Seleziona una o più sedi aziendali:",
+  "select_instagram_accounts": "Seleziona uno o più account Instagram:",
+  "select_linkedin_pages": "Seleziona una o più pagine LinkedIn:",
+  "configure_your_channels": "Configura i tuoi canali",
+  "select_the_pages_or_accounts": "Seleziona le pagine o gli account di {{provider}} che vuoi collegare.",
+  "some_pages_could_not_be_added": "Non è stato possibile aggiungere {{count}} delle pagine selezionate: {{error}}"
 }

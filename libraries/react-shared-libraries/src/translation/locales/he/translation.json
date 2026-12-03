@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "לא נמצאו פוסטים נוספים",
   "load_more": "טעינת פוסטים נוספים",
   "search_posts_from": "מתאריך",
-  "search_posts_to": "עד תאריך"
+  "search_posts_to": "עד תאריך",
+  "existing_channels_plan_quota": "ערוצים קיימים / מכסת הערוצים בתוכנית",
+  "no_channels_left_in_plan": "מכסת הערוצים בתוכנית שלך מלאה, ולכן לא ניתן להוסיף דף נוסף",
+  "select_pages": "בחירת דפים:",
+  "select_locations": "בחירת מיקומי העסק:",
+  "select_instagram_accounts": "בחירת חשבונות Instagram:",
+  "select_linkedin_pages": "בחירת דפי LinkedIn:",
+  "configure_your_channels": "הגדרת הערוצים שלך",
+  "select_the_pages_or_accounts": "יש לבחור את הדפים או החשבונות ב־{{provider}} שברצונך לחבר.",
+  "some_pages_could_not_be_added": "לא ניתן היה להוסיף {{count}} מהדפים שנבחרו: {{error}}"
 }

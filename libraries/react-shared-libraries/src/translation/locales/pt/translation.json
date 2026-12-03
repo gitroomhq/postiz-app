@@ -1098,5 +1098,14 @@
   "no_more_posts_found": "Não há mais publicações",
   "load_more": "Carregar mais",
   "search_posts_from": "De",
-  "search_posts_to": "Até"
+  "search_posts_to": "Até",
+  "existing_channels_plan_quota": "Canais existentes / Limite de canais do plano",
+  "no_channels_left_in_plan": "Seu plano atingiu o limite de canais e não permite adicionar outra página",
+  "select_pages": "Selecione as páginas:",
+  "select_locations": "Selecione as unidades da empresa:",
+  "select_instagram_accounts": "Selecione as contas do Instagram:",
+  "select_linkedin_pages": "Selecione as páginas do LinkedIn:",
+  "configure_your_channels": "Configure seus canais",
+  "select_the_pages_or_accounts": "Selecione as páginas ou contas de {{provider}} que você quer conectar.",
+  "some_pages_could_not_be_added": "Não foi possível adicionar {{count}} das páginas selecionadas: {{error}}"
 }
