@@ -28,6 +28,7 @@ import { FinishTrial } from '@gitroom/frontend/components/billing/finish.trial';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { useDubClickId } from '@gitroom/frontend/components/layout/dubAnalytics';
+import { useXClickId } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { LogoutComponent } from '@gitroom/frontend/components/layout/logout.component';
 import useCookie from 'react-use-cookie';
 import { usePaymentAction } from '@gitroom/frontend/components/billing/use.payment.action';
@@ -432,6 +433,7 @@ export const MainBillingComponent: FC<{
   const dub = useDubClickId();
   const [fbc] = useCookie('_fbc', '');
   const [fbp] = useCookie('_fbp', '');
+  const twclid = useXClickId();
   const events = useFireEvents();
   const modal = useModals();
   const router = useRouter();
@@ -670,6 +672,7 @@ export const MainBillingComponent: FC<{
               ...(dub ? { dub } : {}),
               ...(fbc ? { fbc } : {}),
               ...(fbp ? { fbp } : {}),
+              ...(twclid ? { twclid } : {}),
             }),
           })
         ).json();

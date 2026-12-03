@@ -6,6 +6,11 @@ import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/o
 import { Organization } from '@prisma/client';
 import dayjs from 'dayjs';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import {
+  AuthorizationActions,
+  Sections,
+  SubscriptionException,
+} from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
 @Injectable()
 export class SubscriptionService {
@@ -21,12 +26,42 @@ export class SubscriptionService {
     );
   }
 
-  useCredit<T>(
+  async useCredit<T>(
     organization: Organization,
     type = 'ai_images',
-    func: (creditId: string) => Promise<T>
+    func: (creditId: string) => Promise<T>,
+    enforce = true
   ): Promise<T> {
-    return this._subscriptionRepository.useCredit(organization, type, func);
+    const limit = enforce
+      ? await this.creditsLimit(organization, type)
+      : undefined;
+
+    const credit =
+      enforce && !limit
+        ? null
+        : await this._subscriptionRepository.reserveCredit(
+            organization.id,
+            type,
+            limit || undefined
+          );
+
+    if (!credit) {
+      throw new SubscriptionException({
+        action: AuthorizationActions.Create,
+        section:
+          type === 'ai_videos' ? Sections.VIDEOS_PER_MONTH : Sections.AI,
+      });
+    }
+
+    try {
+      return await func(credit.id);
+    } catch (err) {
+      await this._subscriptionRepository.refundCredits(
+        organization.id,
+        credit.id
+      );
+      throw err;
+    }
   }
 
   getCode(code: string) {
@@ -370,7 +405,7 @@ export class SubscriptionService {
     return this._subscriptionRepository.getSubscription(organizationId);
   }
 
-  private currentPeriodStart(subscriptionCreatedAt: Date) {
+  currentPeriodStart(subscriptionCreatedAt: Date) {
     let date = dayjs(subscriptionCreatedAt);
     while (date.isBefore(dayjs())) {
       date = date.add(1, 'month');
@@ -518,33 +553,47 @@ export class SubscriptionService {
     };
   }
 
-  async checkCredits(organization: Organization, checkType = 'ai_images') {
+  private async creditsLimit(organization: Organization, checkType: string) {
     // @ts-ignore
     const type = organization?.subscription?.subscriptionTier || 'FREE';
 
     if (type === 'FREE') {
+      return null;
+    }
+
+    // an organization resolved by its API key comes without the subscription dates
+    const createdAt =
+      // @ts-ignore
+      organization.subscription.createdAt ||
+      (await this._subscriptionRepository.getSubscription(organization.id))
+        ?.createdAt;
+
+    return {
+      from: this.currentPeriodStart(createdAt),
+      max:
+        checkType === 'ai_images'
+          ? pricing[type].image_generation_count
+          : checkType === 'clipping_minutes'
+          ? pricing[type].clipping_minutes
+          : pricing[type].generate_videos,
+    };
+  }
+
+  async checkCredits(organization: Organization, checkType = 'ai_images') {
+    const limit = await this.creditsLimit(organization, checkType);
+
+    if (!limit) {
       return { credits: 0 };
     }
 
-    const checkFromMonth = this.currentPeriodStart(
-      // @ts-ignore
-      organization.subscription.createdAt
-    );
-    const imageGenerationCount =
-      checkType === 'ai_images'
-        ? pricing[type].image_generation_count
-        : checkType === 'clipping_minutes'
-        ? pricing[type].clipping_minutes
-        : pricing[type].generate_videos;
-
     const totalUse = await this._subscriptionRepository.getCreditsFrom(
       organization.id,
-      checkFromMonth,
+      limit.from,
       checkType
     );
 
     return {
-      credits: imageGenerationCount - totalUse,
+      credits: limit.max - totalUse,
     };
   }
 

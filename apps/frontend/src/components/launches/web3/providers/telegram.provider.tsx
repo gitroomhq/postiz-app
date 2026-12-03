@@ -4,7 +4,6 @@ import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
 import { Web3ProviderInterface } from '@gitroom/frontend/components/launches/web3/web3.provider.interface';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { timer } from '@gitroom/helpers/utils/timer';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
 import copy from 'copy-to-clipboard';
@@ -13,9 +12,10 @@ import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
   const { onComplete, nonce } = props;
+  const [pairWord, state] = nonce.split('||');
   const { telegramBotName } = useVariables();
   const fetch = useFetch();
-  const word = useRef(makeId(4));
+  const word = useRef(pairWord);
   const stop = useRef(false);
   const [step, setStep] = useState(false);
   const toaster = useToaster();
@@ -46,7 +46,7 @@ export const TelegramProvider: FC<Web3ProviderInterface> = (props) => {
         return;
       }
       if (data.chatId) {
-        onComplete(data.chatId, nonce);
+        onComplete(data.chatId, state);
         return;
       }
       await timer(2000);

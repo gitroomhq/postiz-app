@@ -6,7 +6,9 @@
   "scripts": {
     "dev": "dotenv -e ../../.env -- next dev -p 4200",
     "fetch-gtm": "node scripts/fetch-gtm.mjs",
-    "postinstall": "node scripts/fetch-gtm.mjs",
+    "fetch-pixels": "node scripts/fetch-pixels.mjs",
+    "postinstall": "node scripts/fetch-gtm.mjs && node scripts/fetch-pixels.mjs",
+    "prebuild": "node scripts/fetch-gtm.mjs && node scripts/fetch-pixels.mjs",
     "build": "next build",
     "build:sentry": "dotenv -e ../../.env -- next build",
     "start": "dotenv -e ../../.env -- next start -p 4200",

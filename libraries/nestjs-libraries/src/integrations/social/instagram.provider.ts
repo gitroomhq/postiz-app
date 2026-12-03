@@ -1,6 +1,9 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  AutomationComment,
+  AutomationEvent,
+  AutomationWebhookRequest,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -18,7 +21,14 @@ import {
 import { InstagramDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/instagram.dto';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import {
+  FacebookProvider,
+  META_GRAPH_API_VERSION,
+} from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import {
+  AutomationAction,
+  requestedScopes,
+} from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
@@ -35,7 +45,10 @@ export class InstagramProvider
 {
   identifier = 'instagram';
   name = 'Instagram\n(Facebook Business)';
+  // one Instagram webhook callback per Meta app, for both logins
+  automationWebhookGroup = 'instagram';
   isBetweenSteps = true;
+  multiAdd = true;
   pageRequiredToPost = true;
   noRefreshBeforeCall = true;
   toolTip = 'Instagram must be business and connected to a Facebook page';
@@ -48,6 +61,8 @@ export class InstagramProvider
     'instagram_manage_comments',
     'instagram_manage_insights',
   ];
+  // automations: page webhooks and private replies to comments
+  optionalScopes = ['pages_manage_metadata', 'instagram_manage_messages'];
   override maxConcurrentJob = 400;
   editor = 'normal' as const;
   dto = InstagramDto;
@@ -489,7 +504,10 @@ export class InstagramProvider
           `${process.env.FRONTEND_URL}/integrations/social/instagram`
         )}` +
         `&state=${state}` +
-        `&scope=${encodeURIComponent(this.scopes.join(','))}`,
+        `&scope=${encodeURIComponent(requestedScopes(this).join(','))}` +
+        // a permission declined once is only asked again with rerequest, a
+        // reconnect must be able to grant the optional ones
+        `&auth_type=rerequest`,
       codeVerifier: makeSecureId(10),
       state,
     };
@@ -549,6 +567,7 @@ export class InstagramProvider
       expiresIn: dayjs().add(59, 'days').unix() - dayjs().unix(),
       picture: picture?.data?.url || '',
       username: '',
+      scopes: permissions,
     };
   }
 
@@ -1714,5 +1733,170 @@ export class InstagramProvider
       console.error('Error fetching Instagram post analytics:', err);
       return [];
     }
+  }
+
+  async automationVerification(
+    request: AutomationWebhookRequest,
+    secret = process.env.FACEBOOK_APP_SECRET
+  ) {
+    return FacebookProvider.metaWebhookVerification(request, secret);
+  }
+
+  // the channel's token is the page's, Instagram Login channels have no such
+  // read, their permissions stay the ones they connected with
+  async grantedScopes(integration: Integration) {
+    const [accessToken] = integration.token.split('___');
+    return FacebookProvider.metaGrantedScopes(accessToken);
+  }
+
+  automationEvents(payload: any): AutomationEvent[] {
+    const comments = (payload?.entry || []).flatMap((entry: any) => {
+      // Facebook Login apps deliver a "changes" array, Instagram Login apps
+      // can deliver the field and value directly on the entry
+      const changes = entry?.changes?.length
+        ? entry.changes
+        : entry?.field
+        ? [{ field: entry.field, value: entry.value }]
+        : [];
+
+      return changes
+        .filter((change: any) => {
+          const value = change?.value;
+          return (
+            change?.field === 'comments' &&
+            FacebookProvider.isMetaId(entry?.id) &&
+            FacebookProvider.isMetaId(value?.id || value?.comment_id) &&
+            FacebookProvider.isMetaId(value?.media?.id) &&
+            // top level comments only: the automation's own reply is a reply
+            !value?.parent_id &&
+            // the person is needed to answer them once
+            FacebookProvider.isMetaId(value?.from?.id) &&
+            // never the account itself
+            String(value?.from?.id || '') !== String(entry.id)
+          );
+        })
+        .map((change: any): AutomationEvent => {
+          const value = change.value;
+          const commentId = String(value.id || value.comment_id);
+          return {
+            type: 'comment',
+            accountId: String(entry.id),
+            postIds: [String(value.media.id)],
+            commentId,
+            senderId: String(value.from.id),
+            senderName: value.from?.username,
+            text: String(value.text || ''),
+          };
+        });
+    });
+
+    return [...comments, ...FacebookProvider.metaMessageEvents(payload)];
+  }
+
+  async subscribeToAutomations(
+    integration: Integration,
+    type = 'graph.facebook.com',
+    fields = ['feed'],
+    appId = process.env.FACEBOOK_APP_ID
+  ) {
+    const [accessToken] = integration.token.split('___');
+
+    // installs the app on the account (the page for Facebook Login), the
+    // Instagram fields themselves are chosen in the app dashboard
+    await FacebookProvider.metaSubscribe(
+      this.fetch.bind(this),
+      type,
+      accessToken,
+      appId,
+      fields,
+      // a page token (Facebook Login) shares the page with its Facebook channel
+      type === 'graph.facebook.com'
+    );
+  }
+
+  async automationCommentExists(
+    integration: Integration,
+    comment: AutomationComment,
+    type = 'graph.facebook.com'
+  ) {
+    const [accessToken] = integration.token.split('___');
+    return FacebookProvider.metaCommentExists(
+      `https://${type}/${META_GRAPH_API_VERSION}/${encodeURIComponent(
+        comment.id
+      )}?fields=from,media,timestamp&access_token=${accessToken}`,
+      comment,
+      { from: 'from', post: 'media', time: 'timestamp' }
+    );
+  }
+
+  @AutomationAction({
+    type: 'reply',
+    title: 'Reply to the comment',
+    description: 'A public reply under the comment',
+    scopes: ['instagram_manage_comments', 'pages_manage_metadata'],
+    maxLength: 2200,
+    linksClickable: false,
+  })
+  async automationReply(
+    integration: Integration,
+    comment: AutomationComment,
+    message: string,
+    type = 'graph.facebook.com'
+  ) {
+    const [accessToken] = integration.token.split('___');
+    const { id } = await (
+      await this.fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/${
+          encodeURIComponent(comment.id)
+        }/replies?message=${encodeURIComponent(
+          message
+        )}&access_token=${accessToken}`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(60000),
+        },
+        'automation reply'
+      )
+    ).json();
+
+    return { id };
+  }
+
+  @AutomationAction({
+    type: 'dm',
+    title: 'Send a DM',
+    description: 'A private message to the person who commented',
+    scopes: ['instagram_manage_messages', 'pages_manage_metadata'],
+    maxLength: 1000,
+    linksClickable: true,
+  })
+  async automationDm(
+    integration: Integration,
+    comment: AutomationComment,
+    message: string,
+    type = 'graph.facebook.com'
+  ) {
+    const [accessToken] = integration.token.split('___');
+
+    // a private reply: one per comment, within 7 days of it
+    const { message_id, recipient_id } = await (
+      await this.fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/me/messages?access_token=${accessToken}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            recipient: { comment_id: comment.id },
+            message: { text: message },
+          }),
+          signal: AbortSignal.timeout(60000),
+        },
+        'automation dm'
+      )
+    ).json();
+
+    return { id: message_id, recipientId: recipient_id };
   }
 }

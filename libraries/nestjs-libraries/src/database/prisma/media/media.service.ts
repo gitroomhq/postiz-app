@@ -120,7 +120,8 @@ export class MediaService {
             output: await this._openAi.generateImage(prompt),
             creditId,
           };
-        }
+        },
+        !!process.env.STRIPE_PUBLISHABLE_KEY
       );
 
       return generating;

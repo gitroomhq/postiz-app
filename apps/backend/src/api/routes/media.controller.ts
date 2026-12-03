@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
   Param,
   Post,
   Query,
@@ -61,26 +62,34 @@ export class MediaController {
       return false;
     }
 
-    const image = await this._mediaService.generateImage(
-      prompt,
-      org,
-      isPicturePrompt
-    );
-
-    // only the design editor calls this route directly, and it keeps the
-    // image on its canvas until the design is saved
-    if (!isPicturePrompt) {
-      await this._subscriptionService.setCreditSource(
-        org.id,
-        image.creditId,
-        'design_editor'
+    try {
+      const image = await this._mediaService.generateImage(
+        prompt,
+        org,
+        isPicturePrompt
       );
-    }
 
-    return {
-      output: 'data:image/png;base64,' + image.output,
-      creditId: image.creditId,
-    };
+      // only the design editor calls this route directly, and it keeps the
+      // image on its canvas until the design is saved
+      if (!isPicturePrompt) {
+        await this._subscriptionService.setCreditSource(
+          org.id,
+          image.creditId,
+          'design_editor'
+        );
+      }
+
+      return {
+        output: 'data:image/png;base64,' + image.output,
+        creditId: image.creditId,
+      };
+    } catch (err) {
+      // the last credit went to a request that was running at the same moment
+      if (err instanceof HttpException && err.getStatus() === 402) {
+        return false;
+      }
+      throw err;
+    }
   }
 
   @Post('/generate-image-with-prompt')

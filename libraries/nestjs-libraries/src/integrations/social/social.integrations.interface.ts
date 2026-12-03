@@ -105,6 +105,7 @@ export type AuthTokenDetails = {
   expiresIn?: number; // The duration in seconds for which the access token is valid
   picture?: string;
   username: string;
+  scopes?: string[]; // The permissions the user granted, when the platform reports them
   additionalSettings?: {
     title: string;
     description: string;
@@ -253,9 +254,14 @@ export interface SocialProvider
   toolTip?: string;
   oneTimeToken?: boolean;
   isBetweenSteps: boolean;
+  // several pages of one login can be picked at once, each saved as a channel
+  multiAdd?: boolean;
   pageRequiredToPost?: boolean;
   isPageId?: (internalId: string) => boolean;
   scopes: string[];
+  // Asked for at connect only when automations are on (see requestedScopes),
+  // never required: a connect without them still works
+  optionalScopes?: string[];
   externalUrl?: (
     url: string
   ) => Promise<{ client_id: string; client_secret: string }>;
@@ -273,4 +279,47 @@ export interface SocialProvider
     accessToken: string,
     data: any
   ): Promise<FetchPageInformationResult>;
+  // Automations: the platform webhooks of comments and messages
+  grantedScopes?(integration: Integration): Promise<string[] | undefined>; // The permissions the channel's token has now, asked from the platform: fills them for channels connected before they were saved
+  automationWebhookGroup?: string; // Providers with the same group share one webhook callback and take each other's deliveries, so they must read the same payload format (Meta apps have a single Instagram callback for Facebook Login and Instagram Login)
+  automationVerification?(
+    request: AutomationWebhookRequest
+  ): Promise<string | boolean>; // GET: the challenge to answer or false, POST: whether the signature is valid
+  automationEvents?(payload: any): AutomationEvent[]; // Every comment and message of one webhook delivery
+  subscribeToAutomations?(integration: Integration): Promise<void>; // Without it the platform sends no webhook for this channel
+  automationCommentExists?(
+    integration: Integration,
+    comment: AutomationComment
+  ): Promise<boolean>; // Asked before answering: the comment is still there, from that person, on that post and recent. A forged or replayed webhook is never answered
+}
+
+export interface AutomationWebhookRequest {
+  method: string;
+  query: Record<string, any>;
+  headers: Record<string, any>;
+  body?: any;
+  rawBody?: Buffer;
+}
+
+export type AutomationEvent =
+  | {
+      type: 'comment';
+      accountId: string; // The channel's internalId
+      postIds: string[]; // The releaseIds the commented post can be stored with
+      commentId: string;
+      senderId: string;
+      senderName?: string;
+      text: string;
+    }
+  | {
+      type: 'message';
+      accountId: string;
+      senderId: string;
+      text: string;
+    };
+
+export interface AutomationComment {
+  id: string;
+  postId: string;
+  senderId: string;
 }

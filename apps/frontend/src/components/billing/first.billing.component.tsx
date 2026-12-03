@@ -23,6 +23,7 @@ import {
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useDubClickId } from '@gitroom/frontend/components/layout/dubAnalytics';
+import { useXClickId } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import useCookie from 'react-use-cookie';
@@ -63,6 +64,7 @@ export const FirstBillingComponent = () => {
   const [datafast_session_id] = useCookie('datafast_session_id', '');
   const [fbc] = useCookie('_fbc', '');
   const [fbp] = useCookie('_fbp', '');
+  const twclid = useXClickId();
 
   useEffect(() => {
     const stripePromise = loadStripe(stripeClient);
@@ -83,6 +85,7 @@ export const FirstBillingComponent = () => {
           ...(dub ? { dub } : {}),
           ...(fbc ? { fbc } : {}),
           ...(fbp ? { fbp } : {}),
+          ...(twclid ? { twclid } : {}),
         }),
       })
     ).json();
@@ -334,6 +337,7 @@ type FeatureItem = {
 
 export const useBillingFeatures = (tier: string) => {
   const t = useT();
+  const { automations } = useVariables();
   const features = useMemo(() => {
     const currentPricing = pricing[tier];
     const channelsOr = currentPricing.channel;
@@ -396,8 +400,15 @@ export const useBillingFeatures = (tier: string) => {
         prefix: currentPricing?.clipping_minutes,
       });
     }
+    if (automations && currentPricing?.automation_runs) {
+      list.push({
+        key: 'billing_automation_runs_per_month',
+        defaultValue: 'comment automation runs per month',
+        prefix: currentPricing?.automation_runs.toLocaleString(),
+      });
+    }
     return list;
-  }, [tier]);
+  }, [tier, automations]);
 
   const renderFeature = (feature: FeatureItem) => {
     const translatedText = t(feature.key, feature.defaultValue);

@@ -5,6 +5,7 @@ import {
   Param,
   Post,
   Query,
+  RawBodyRequest,
   Req,
   Res,
   StreamableFile,
@@ -16,7 +17,6 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { Request, Response } from 'express';
-import { applyTrackCookies } from '@gitroom/nestjs-libraries/track/track.cookies';
 import { AgentGraphInsertService } from '@gitroom/nestjs-libraries/agent/agent.graph.insert.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -27,6 +27,7 @@ import { OnlyURL } from '@gitroom/nestjs-libraries/dtos/webhooks/webhooks.dto';
 import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 
 const pump = promisify(pipeline);
 
@@ -37,7 +38,8 @@ export class PublicController {
     private _trackService: TrackService,
     private _agentGraphInsertService: AgentGraphInsertService,
     private _postsService: PostsService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _automationService: AutomationService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -51,12 +53,69 @@ export class PublicController {
     return this._agentGraphInsertService.newPost(body.text);
   }
 
+  // The platform checks the callback when its webhooks are subscribed
+  @Get('/automations/:platform')
+  async verifyAutomationWebhook(
+    @Param('platform') platform: string,
+    @Req() req: RawBodyRequest<Request>,
+    @Res() res: Response
+  ) {
+    const verification = await this._automationService.verifyWebhook(
+      platform,
+      req
+    );
+    if (typeof verification !== 'string') {
+      return res.status(403).send();
+    }
+
+    return res.status(200).type('text/plain').send(verification);
+  }
+
+  // Comments and messages of the channels, signed by the platform
+  @Post('/automations/:platform')
+  async automationWebhook(
+    @Param('platform') platform: string,
+    @Req() req: RawBodyRequest<Request>,
+    @Res() res: Response
+  ) {
+    if (!this._automationService.receivesWebhooks(platform)) {
+      return res.status(404).send();
+    }
+
+    if ((await this._automationService.verifyWebhook(platform, req)) !== true) {
+      // a wrong app secret would drop every event without a trace
+      this._automationService.logRejectedWebhook().catch(() => {});
+      return res.status(403).send();
+    }
+
+    // parsed only once the signature is valid
+    let payload: any;
+    try {
+      payload = JSON.parse(req.rawBody!.toString('utf8'));
+    } catch (err) {
+      return res.status(400).send();
+    }
+
+    try {
+      return res
+        .status(200)
+        .json(await this._automationService.processWebhook(platform, payload));
+    } catch (err) {
+      // the platform delivers the events again
+      console.error(
+        `[automations] could not queue a webhook of ${platform}:`,
+        (err as Error)?.message
+      );
+      return res.status(500).send();
+    }
+  }
+
   @Get(`/posts/:id`)
   async getPreview(@Param('id') id: string) {
     // the batch only links the posts in the dashboard, it stays out of the
     // public preview
     return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, ...p }) => ({
+      ({ childrenPost, batchId, automationId, ...p }) => ({
         ...p,
         ...(p.integration
           ? {
@@ -94,20 +153,28 @@ export class PublicController {
     @RealIP() ip: string,
     @UserAgent() userAgent: string,
     @Body()
-    body: { fbclid?: string; tt: TrackEnum; additional: Record<string, any> }
+    body: {
+      fbclid?: string;
+      twclid?: string;
+      tt: TrackEnum;
+      additional: Record<string, any>;
+    }
   ) {
-    const { uniqueId, fbc, fbp } = applyTrackCookies(req, res, body.fbclid);
+    const { uniqueId, identifiers } = this._trackService.identify(
+      req,
+      res,
+      body
+    );
     this._trackService
-      .track(
-        uniqueId,
+      .track({
+        eventId: uniqueId,
+        event: body?.tt,
         ip,
         userAgent,
-        body.tt,
-        body.additional,
-        fbc,
-        undefined,
-        fbp
-      )
+        value: body?.additional?.value,
+        currency: body?.additional?.currency,
+        identifiers,
+      })
       .catch((err) => {});
 
     res.status(200).json({

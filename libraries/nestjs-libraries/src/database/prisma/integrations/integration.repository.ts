@@ -187,6 +187,53 @@ export class IntegrationRepository {
     });
   }
 
+  // another in-between row of the same login, for one more picked page; the
+  // tokens are copied as stored (the caller checked that the login still
+  // needs a page)
+  async copyInBetweenIntegration(org: string, id: string) {
+    const row = await this._integration.model.integration.findFirst({
+      where: { id, organizationId: org, deletedAt: null },
+      select: {
+        internalId: true,
+        type: true,
+        name: true,
+        providerIdentifier: true,
+        token: true,
+        refreshToken: true,
+        tokenExpiration: true,
+        profile: true,
+        picture: true,
+        postingTimes: true,
+        rootInternalId: true,
+        customInstanceDetails: true,
+        additionalSettings: true,
+        scopes: true,
+        customerId: true,
+      },
+    });
+    if (!row) {
+      return null;
+    }
+    return this._integration.model.integration.create({
+      data: {
+        ...row,
+        internalId: `${row.internalId}_${makeId(10)}`,
+        organizationId: org,
+        inBetweenSteps: true,
+        refreshNeeded: false,
+      },
+      select: { id: true },
+    });
+  }
+
+  // a copy whose page could not be saved
+  removeInBetweenIntegration(org: string, id: string) {
+    return this._integration.model.integration.updateMany({
+      where: { id, organizationId: org, inBetweenSteps: true },
+      data: { deletedAt: new Date() },
+    });
+  }
+
   // `read` is the channel as it was when the page was picked: the page lookup
   // runs in between, and a channel that became another one meanwhile (another
   // provider, another id) must not get the picked page and its token
@@ -200,7 +247,14 @@ export class IntegrationRepository {
       (params.picture.indexOf(process.env.CLOUDFLARE_BUCKET_URL!) === -1 ||
         params.picture.indexOf(process.env.FRONTEND_URL!) === -1)
     ) {
-      params.picture = await this.storage.uploadSimple(params.picture);
+      // like a connect: a picture that can't be stored never fails the save,
+      // the channel keeps the picture it has
+      params.picture = await this.storage
+        .uploadSimple(params.picture)
+        .catch((err) => {
+          console.log('Failed to upload profile picture:', params.picture, err);
+          return undefined;
+        });
     }
 
     const stillPicked = {
@@ -216,6 +270,7 @@ export class IntegrationRepository {
         rootInternalId: true,
         refreshToken: true,
         tokenExpiration: true,
+        scopes: true,
       },
     });
 
@@ -283,6 +338,8 @@ export class IntegrationRepository {
         ...(fresh?.tokenExpiration
           ? { tokenExpiration: fresh.tokenExpiration }
           : {}),
+        // the permissions of the login that picked the page
+        ...(fresh?.scopes ? { scopes: fresh.scopes } : {}),
         disabled: false,
         deletedAt: null,
         refreshNeeded: false,
@@ -290,6 +347,35 @@ export class IntegrationRepository {
     });
 
     return count ? { id: existing ? existing.id : id } : null;
+  }
+
+  // only a channel that still has none saved: a reconnect in the meantime
+  // saved the newer ones
+  fillScopes(org: string, id: string, scopes: string[]) {
+    return this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        scopes: null,
+        deletedAt: null,
+      },
+      data: {
+        scopes: JSON.stringify(scopes),
+      },
+    });
+  }
+
+  // the permissions granted at connect, as the platform reported them
+  saveScopes(org: string, id: string, scopes: string[]) {
+    return this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+      },
+      data: {
+        scopes: JSON.stringify(scopes),
+      },
+    });
   }
 
   disconnectChannel(org: string, id: string) {

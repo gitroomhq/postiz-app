@@ -4,7 +4,6 @@ import {
   PrismaTransaction,
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import dayjs from 'dayjs';
-import { Organization } from '@prisma/client';
 
 @Injectable()
 export class SubscriptionRepository {
@@ -15,7 +14,8 @@ export class SubscriptionRepository {
     private readonly _credits: PrismaRepository<'credits'>,
     private _usedCodes: PrismaRepository<'usedCodes'>,
     private _media: PrismaRepository<'media'>,
-    private _clipping: PrismaRepository<'clipping'>
+    private _clipping: PrismaRepository<'clipping'>,
+    private _transaction: PrismaTransaction
   ) {}
 
   getUserAccount(userId: string) {
@@ -275,29 +275,57 @@ export class SubscriptionRepository {
     return load?.[0]?._sum?.credits || 0;
   }
 
-  async useCredit<T>(
-    org: Organization,
-    type = 'ai_images',
-    func: (creditId: string) => Promise<T>
+  // Requests at the same moment would all see the same sum and all get a
+  // credit, so the update takes the row of the organization first: the next
+  // request waits on it until this one commits and then counts its credit too
+  reserveCredit(
+    organizationId: string,
+    type: string,
+    limit?: { from: dayjs.Dayjs; max: number }
   ) {
-    const data = await this._credits.model.credits.create({
-      data: {
-        organizationId: org.id,
-        credits: 1,
-        type,
-      },
-    });
+    const data = {
+      organizationId,
+      credits: 1,
+      type,
+    };
 
-    try {
-      return await func(data.id);
-    } catch (err) {
-      await this._credits.model.credits.delete({
+    if (!limit) {
+      return this._credits.model.credits.create({
+        data,
+        select: { id: true },
+      });
+    }
+
+    return this._transaction.model.$transaction(async (tx) => {
+      await tx.organization.update({
+        where: { id: organizationId },
+        data: { updatedAt: new Date() },
+        select: { id: true },
+      });
+
+      const used = await tx.credits.groupBy({
+        by: ['organizationId'],
         where: {
-          id: data.id,
+          organizationId,
+          type,
+          createdAt: {
+            gte: limit.from.toDate(),
+          },
+        },
+        _sum: {
+          credits: true,
         },
       });
-      throw err;
-    }
+
+      if ((used?.[0]?._sum?.credits || 0) >= limit.max) {
+        return null;
+      }
+
+      return tx.credits.create({
+        data,
+        select: { id: true },
+      });
+    });
   }
 
   // The caller picks the id, so charging the same work twice is one row

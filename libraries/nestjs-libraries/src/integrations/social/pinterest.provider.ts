@@ -35,6 +35,7 @@ type PinterestPendingData = {
   };
   imagePaths: string[];
   coverPath?: string;
+  altText?: string;
   // Arm -> confirm -> publish handshake (same as the Facebook story flow):
   // finalizePost arms without mutating, checkPostStatus witnesses, and only a
   // witnessed attempt runs the create - so a create that dies with an unknown
@@ -357,6 +358,7 @@ export class PinterestProvider
           },
           imagePaths: (postDetails?.[0]?.media || []).map((m) => m.path),
           coverPath: picture?.path,
+          altText: (findMp4 || picture)?.alt?.slice(0, 500) || undefined,
         } as PinterestPendingData,
       },
     ];
@@ -482,6 +484,7 @@ export class PinterestProvider
           ...(pendingData.settings.dominant_color
             ? { dominant_color: pendingData.settings.dominant_color }
             : {}),
+          ...(pendingData.altText ? { alt_text: pendingData.altText } : {}),
           board_id: pendingData.settings.board,
           media_source: pendingData.mediaId
             ? {
