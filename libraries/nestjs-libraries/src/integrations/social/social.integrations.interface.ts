@@ -254,6 +254,8 @@ export interface SocialProvider
   toolTip?: string;
   oneTimeToken?: boolean;
   isBetweenSteps: boolean;
+  // several pages of one login can be picked at once, each saved as a channel
+  multiAdd?: boolean;
   pageRequiredToPost?: boolean;
   isPageId?: (internalId: string) => boolean;
   scopes: string[];

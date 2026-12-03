@@ -1090,5 +1090,14 @@
   "automation_needs_reconnect": "Bu otomasyonu kullanmak için bu kanalı yeniden bağlayın",
   "create_a_new_automation": "Yeni bir otomasyon oluştur",
   "automation_mention_keyword": "İpucu: Ne yazacaklarını bilmeleri için gönderinizde insanlardan {{keyword}} yazarak yorum yapmalarını isteyin.",
-  "automation_selected_paused": "Bu otomasyon duraklatıldı. Bu gönderinin yorumlarını yanıtlamak için Otomasyonlar bölümünden açın."
+  "automation_selected_paused": "Bu otomasyon duraklatıldı. Bu gönderinin yorumlarını yanıtlamak için Otomasyonlar bölümünden açın.",
+  "existing_channels_plan_quota": "Mevcut Kanallar / Planın Kanal Kotası",
+  "no_channels_left_in_plan": "Planınızda başka bir sayfa eklemek için boş kanal hakkı kalmadı",
+  "select_pages": "Sayfaları seçin:",
+  "select_locations": "İşletme konumlarını seçin:",
+  "select_instagram_accounts": "Instagram hesaplarını seçin:",
+  "select_linkedin_pages": "LinkedIn sayfalarını seçin:",
+  "configure_your_channels": "Kanallarınızı yapılandırın",
+  "select_the_pages_or_accounts": "Bağlamak istediğiniz {{provider}} sayfalarını veya hesaplarını seçin.",
+  "some_pages_could_not_be_added": "Seçilen sayfalardan {{count}} tanesi eklenemedi: {{error}}"
 }

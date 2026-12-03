@@ -25,6 +25,7 @@ export class LinkedinPageProvider
   override identifier = 'linkedin-page';
   override name = 'LinkedIn Page';
   override isBetweenSteps = true;
+  multiAdd = true;
   pageRequiredToPost = true;
   override refreshWait = true;
   // LinkedIn keeps 12 months of statistics, so the previous period loads too

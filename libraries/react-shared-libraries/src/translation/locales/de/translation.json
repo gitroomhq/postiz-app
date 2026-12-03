@@ -1090,5 +1090,14 @@
   "automation_needs_reconnect": "Verbinde diesen Kanal erneut, um diese Automatisierung zu nutzen",
   "create_a_new_automation": "Neue Automatisierung erstellen",
   "automation_mention_keyword": "Tipp: Bitte die Leute in deinem Beitrag, {{keyword}} zu kommentieren, damit sie wissen, was sie schreiben sollen.",
-  "automation_selected_paused": "Diese Automatisierung ist pausiert. Aktiviere sie unter Automatisierungen, um auf die Kommentare zu diesem Beitrag zu antworten."
+  "automation_selected_paused": "Diese Automatisierung ist pausiert. Aktiviere sie unter Automatisierungen, um auf die Kommentare zu diesem Beitrag zu antworten.",
+  "existing_channels_plan_quota": "Vorhandene Kanäle / Kanallimit Ihres Tarifs",
+  "no_channels_left_in_plan": "Das Kanallimit Ihres Tarifs ist erreicht. Sie können keine weitere Seite hinzufügen.",
+  "select_pages": "Seite(n) auswählen:",
+  "select_locations": "Unternehmensstandort(e) auswählen:",
+  "select_instagram_accounts": "Instagram-Konto oder -Konten auswählen:",
+  "select_linkedin_pages": "LinkedIn-Seite(n) auswählen:",
+  "configure_your_channels": "Kanäle konfigurieren",
+  "select_the_pages_or_accounts": "Wählen Sie die Seiten oder Konten bei {{provider}} aus, die Sie verbinden möchten.",
+  "some_pages_could_not_be_added": "{{count}} der ausgewählten Seiten konnten nicht hinzugefügt werden: {{error}}"
 }
