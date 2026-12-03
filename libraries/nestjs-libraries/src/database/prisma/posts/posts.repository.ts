@@ -449,7 +449,12 @@ export class PostsRepository {
     const batch = 100;
     const rounds = 10;
     const keywords = query.keywords.toLowerCase();
-    const contains = { contains: query.keywords, mode: 'insensitive' as const };
+    // \ % and _ are pattern characters in the database's contains
+    const like = (value: string) => value.replace(/[\\%_]/g, '\\$&');
+    const contains = {
+      contains: like(query.keywords),
+      mode: 'insensitive' as const,
+    };
     // the editor stores & < > as HTML entities
     const escaped = query.keywords
       .replace(/&/g, '&amp;')
@@ -499,7 +504,7 @@ export class PostsRepository {
           OR: [
             { content: contains },
             ...(escaped !== query.keywords
-              ? [{ content: { ...contains, contains: escaped } }]
+              ? [{ content: { ...contains, contains: like(escaped) } }]
               : []),
           ],
         },
