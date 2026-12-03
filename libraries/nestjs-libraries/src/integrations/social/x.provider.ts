@@ -1524,7 +1524,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
       ...(token ? { pagination_token: token } : {}),
     });
 
-    const list = tweets.data.data || [];
+    const list = tweets.tweets;
 
     // A page can hold fewer than 100 posts while more follow (replies and
     // reposts are filtered out of it), so page until there is no next_token.
@@ -1619,7 +1619,7 @@ export class XProvider extends SocialAbstract implements SocialProvider {
 
       return Object.entries(metrics).map(([key, value]) => ({
         label: key.replace('_count', '').replace('_', ' ').toUpperCase(),
-        percentageChange: 5,
+        percentageChange: 0,
         // a start and an end value, the window's total: not a daily series
         notDaily: true,
         data: [

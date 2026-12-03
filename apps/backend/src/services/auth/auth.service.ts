@@ -10,6 +10,7 @@ import dayjs from 'dayjs';
 import { ForgotReturnPasswordDto } from '@gitroom/nestjs-libraries/dtos/auth/forgot-return.password.dto';
 import { EmailService } from '@gitroom/nestjs-libraries/services/email.service';
 import { NewsletterService } from '@gitroom/nestjs-libraries/newsletter/newsletter.service';
+import { logger, errorType, errorMessage } from '@gitroom/nestjs-libraries/sentry/logger';
 import { AttributionService } from '@gitroom/nestjs-libraries/services/attribution/attribution.service';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
@@ -158,6 +159,11 @@ export class AuthService {
         id: string;
       };
     } catch (err) {
+      logger.warn('auth_rejected', {
+        rejected_scope: 'jwt_verify',
+        error_type: errorType(err),
+        error_message: errorMessage(err),
+      });
       return false;
     }
   }
@@ -205,7 +211,13 @@ export class AuthService {
     );
 
     this._track('register', providerUser.email, body.datafast_visitor_id).catch(
-      (err) => {}
+      (err) => {
+        logger.warn('tracking_call_failed', {
+          tracking_event: 'register',
+          error_type: errorType(err),
+          error_message: errorMessage(err),
+        });
+      }
     );
 
     this._attributionService
@@ -219,7 +231,11 @@ export class AuthService {
         await providerInstance.postRegistration(providerToken, create.id);
       }
     } catch (err) {
-      // Don't fail registration if postRegistration fails
+      logger.error('post_registration_failed', {
+        user_id: create.id,
+        error_type: errorType(err),
+        error_message: errorMessage(err),
+      });
     }
 
     return create.users[0].user;
@@ -261,7 +277,13 @@ export class AuthService {
             },
           }),
         });
-      } catch (err) {}
+      } catch (err) {
+        logger.warn('tracking_call_failed', {
+          tracking_event: name,
+          error_type: errorType(err),
+          error_message: errorMessage(err),
+        });
+      }
     }
   }
 
@@ -308,7 +330,13 @@ export class AuthService {
       }
       await this._userService.activateUser(user.id);
       user.activated = true;
-      this._track('register', user.email, tracking).catch((err) => {});
+      this._track('register', user.email, tracking).catch((err) => {
+        logger.warn('tracking_call_failed', {
+          tracking_event: 'register',
+          error_type: errorType(err),
+          error_message: errorMessage(err),
+        });
+      });
       await NewsletterService.register(user.email);
       return this.jwt(user as any);
     }

@@ -11,6 +11,8 @@ import { ClippingActivity } from '@gitroom/orchestrator/activities/clipping.acti
 import { AutomationActivity } from '@gitroom/orchestrator/activities/automation.activity';
 import { VideoModule } from '@gitroom/nestjs-libraries/videos/video.module';
 import { HealthController } from '@gitroom/orchestrator/health.controller';
+import { SentryModule } from '@sentry/nestjs/setup';
+import { FILTER } from '@gitroom/nestjs-libraries/sentry/sentry.exception';
 
 const activities = [
   PostActivity,
@@ -24,14 +26,15 @@ const activities = [
 ];
 @Module({
   imports: [
+    SentryModule.forRoot(),
     DatabaseModule,
     VideoModule,
     getTemporalModule(true, require.resolve('./workflows'), activities),
   ],
   controllers: [HealthController],
-  providers: [...activities],
+  providers: [...activities, FILTER],
   get exports() {
-    return [...this.providers, ...this.imports];
+    return [...activities, ...this.imports];
   },
 })
 export class AppModule {}

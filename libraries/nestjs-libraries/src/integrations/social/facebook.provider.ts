@@ -1168,7 +1168,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
             : d.name === 'page_daily_follows'
             ? 'Page followers'
             : 'Media views',
-        percentageChange: 5,
+        percentageChange: 0,
         // daily unique viewers double count when days are added
         aggregation:
           d.name === 'page_total_media_view_unique' ? 'average' : 'sum',
