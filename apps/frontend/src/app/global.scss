@@ -816,6 +816,12 @@ html[dir='rtl'] [dir='ltr'] {
   background: transparent !important;
 }
 
+/* native picker icons follow the theme */
+.dark input[type='date'],
+.dark input[type='time'] {
+  color-scheme: dark;
+}
+
 .menu-shadow {
   border-radius: 12px;
   box-shadow: 0 8px 30px 0 rgba(0, 0, 0, 0.5);
