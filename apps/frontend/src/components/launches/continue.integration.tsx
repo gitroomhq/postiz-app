@@ -324,9 +324,6 @@ export const ContinueIntegration: FC<{
     [twoStepState, fetch, modifiedParams, provider, navigateOrShow]
   );
 
-  // Several pages only for a signed-in person adding to their own workspace,
-  // not through a connect link; capped at the slot this login holds plus the
-  // free ones, counted like the channel limit check
   // Several pages when the provider supports it, in the app and through
   // connect links alike: the login's answer marks the pages that are already
   // channels and caps the new ones
