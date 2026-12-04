@@ -34,6 +34,7 @@ import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { ShortLinkService } from '@gitroom/nestjs-libraries/short-linking/short.link.service';
 import { WebhookController } from '@gitroom/backend/api/routes/webhooks.controller';
 import { AutomationsController } from '@gitroom/backend/api/routes/automations.controller';
+import { AdsController } from '@gitroom/backend/api/routes/ads.controller';
 import { SignatureController } from '@gitroom/backend/api/routes/signature.controller';
 import { AutopostController } from '@gitroom/backend/api/routes/autopost.controller';
 import { SetsController } from '@gitroom/backend/api/routes/sets.controller';
@@ -71,6 +72,7 @@ const authenticatedController = [
   CopilotController,
   WebhookController,
   AutomationsController,
+  AdsController,
   SignatureController,
   AutopostController,
   SetsController,

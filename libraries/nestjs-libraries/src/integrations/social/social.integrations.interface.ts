@@ -1,4 +1,5 @@
 import { Integration } from '@prisma/client';
+import { AdsPostSource } from '@gitroom/nestjs-libraries/services/ads/ads.provider.interface';
 
 export interface ClientInformation {
   client_id: string;
@@ -289,6 +290,12 @@ export interface SocialProvider
     integration: Integration,
     comment: AutomationComment
   ): Promise<boolean>; // Asked before answering: the comment is still there, from that person, on that post and recent. A forged or replayed webhook is never answered
+  // Ads: promoting a published post
+  adsNetwork?: string; // The ads provider (AdsProvider identifier) that can promote this channel's published posts
+  adsSource?(
+    integration: Pick<Integration, 'internalId'>,
+    releaseId: string
+  ): AdsPostSource | null; // The published post as the ads provider takes it, null when this post can't be promoted
 }
 
 export interface AutomationWebhookRequest {

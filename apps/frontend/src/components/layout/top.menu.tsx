@@ -17,7 +17,8 @@ interface MenuItemInterface {
 }
 
 export const useMenuItem = () => {
-  const { isGeneral, automations } = useVariables();
+  const { isGeneral, automations, ads } = useVariables();
+  const user = useUser();
   const t = useT();
 
   const firstMenu = [
@@ -102,6 +103,29 @@ export const useMenuItem = () => {
         </svg>
       ),
       path: '/automations',
+    },
+    {
+      name: t('ads', 'Ads'),
+      // hidden until the ad platforms approve the permissions
+      hide: !ads || !user?.ads,
+      icon: (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width="21"
+          height="21"
+          viewBox="0 0 21 21"
+          fill="none"
+        >
+          <path
+            d="M15.5 6.5V14.5M15.5 6.5L7.5 8.5H4.5C3.39543 8.5 2.5 9.39543 2.5 10.5C2.5 11.6046 3.39543 12.5 4.5 12.5H7.5L15.5 14.5M15.5 6.5L18.5 5.5V15.5L15.5 14.5M7.5 12.5L8.5 17.5H10.5L9.75 12.9"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      ),
+      path: '/ads',
     },
     {
       name: t('media', 'Media'),

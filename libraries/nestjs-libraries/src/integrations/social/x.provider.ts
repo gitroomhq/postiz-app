@@ -1544,6 +1544,21 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     ];
   };
 
+  adsNetwork = 'x';
+
+  // the first post of a thread is the one promoted
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    if (!releaseId || !/^\d+$/.test(releaseId)) {
+      return null;
+    }
+    return {
+      network: 'x',
+      type: 'tweet',
+      id: releaseId,
+      accountId: integration.internalId,
+    };
+  }
+
   analyticsDays() {
     return process.env.DISABLE_X_ANALYTICS ? [] : [7, 30, 90];
   }

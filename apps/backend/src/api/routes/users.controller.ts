@@ -35,6 +35,7 @@ import {
   AuthorizationActions,
   Sections,
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
+import { adsEnabledForOrganization } from '@gitroom/helpers/utils/ads.enabled';
 
 @ApiTags('User')
 @Controller('/user')
@@ -113,6 +114,9 @@ export class UsersController {
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,
       streakSince: organization?.streakSince || null,
+      // ADS_ENABLED and ADS_ORGANIZATIONS: hidden until the ad platforms
+      // approve the permissions
+      ads: adsEnabledForOrganization(organization.id),
       publicApi:
         // @ts-ignore
         organization?.users[0]?.role === 'SUPERADMIN' ||

@@ -1748,6 +1748,22 @@ export class InstagramProvider
     return FacebookProvider.metaGrantedScopes(accessToken);
   }
 
+  adsNetwork = 'meta';
+
+  // the media id of the published post, promoted through the Page the
+  // Instagram account is connected to
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    if (!releaseId) {
+      return null;
+    }
+    return {
+      network: 'meta',
+      type: 'instagram_media',
+      id: releaseId,
+      accountId: integration.internalId,
+    };
+  }
+
   automationEvents(payload: any): AutomationEvent[] {
     const comments = (payload?.entry || []).flatMap((entry: any) => {
       // Facebook Login apps deliver a "changes" array, Instagram Login apps

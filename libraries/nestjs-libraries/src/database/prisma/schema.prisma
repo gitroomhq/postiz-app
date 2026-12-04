@@ -35,6 +35,10 @@ model Organization {
   plugs               Plugs[]
   automations         Automation[]
   automationRuns      AutomationRun[]
+  adsConnections      AdsConnection[]
+  adAccounts          AdAccount[]
+  adChanges           AdChange[]
+  adSpendLimits       AdSpendLimit[]
   post                Post[]               @relation("organization")
   submittedPost       Post[]               @relation("submittedForOrg")
   sets                Sets[]
@@ -1910,6 +1914,41 @@ enum CreationMethod {
   CLI
 }
 
+enum AdChangeAction {
+  PAUSE
+  ACTIVATE
+  SET_BUDGET
+  ARCHIVE
+  BOOST_POST
+  CREATE_CAMPAIGN
+  CREATE_AD
+}
+
+enum AdRiskClass {
+  REDUCES_SPEND
+  NO_SPEND
+  ADDS_SPEND
+  DESTRUCTIVE
+}
+
+enum AdChangeStatus {
+  // a promotion waiting for its scheduled post to be published
+  WAITING_FOR_POST
+  PROPOSED
+  APPROVED
+  APPLYING
+  APPLIED
+  // an admin declined it
+  REJECTED
+  // whoever asked took it back
+  WITHDRAWN
+  // nobody approved it in time
+  EXPIRED
+  // the target changed on the network after it was proposed
+  DRIFTED
+  FAILED
+}
+
 enum AutomationRunStatus {
   QUEUED
   SENT
@@ -1935,4 +1974,135 @@ model Announcement {
   description String
   color       AnnouncementColor @default(INFO)
   createdAt   DateTime          @default(now())
+}
+
+// A login on an ad network (Meta, Google...) that connected ad accounts. It is
+// not a channel: the permissions to run ads are other permissions, and a
+// channel's connect must not fail for everyone that declines them.
+model AdsConnection {
+  id              String        @id @default(uuid())
+  organizationId  String
+  provider        String
+  // the login's id on the network
+  internalId      String
+  name            String
+  picture         String?
+  // encrypted like Integration.token, emptied when the connection is removed
+  token           String
+  refreshToken    String?
+  tokenExpiration DateTime?
+  // JSON array of the permissions granted at the last connect
+  scopes          String?
+  // the network refused the token, the connection has to be made again
+  refreshNeeded   Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  deletedAt       DateTime?
+  organization    Organization  @relation(fields: [organizationId], references: [id])
+  adAccounts      AdAccount[]
+
+  @@unique([organizationId, provider, internalId])
+  @@index([deletedAt])
+}
+
+// An ad account the organization chose to manage, read through the
+// connection that selected it last
+model AdAccount {
+  id             String        @id @default(uuid())
+  organizationId String
+  connectionId   String
+  provider       String
+  // the network's id of the ad account
+  externalId     String
+  name           String
+  currency       String
+  // IANA name, the network counts the days of the results in it
+  timezoneName   String
+  status         String
+  platformStatus String?
+  business       String?
+  // who its ads run as (its Page, its X or Pinterest profile), copied to
+  // Postiz's storage like a channel's picture
+  picture        String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  deletedAt      DateTime?
+  organization   Organization  @relation(fields: [organizationId], references: [id])
+  connection     AdsConnection @relation(fields: [connectionId], references: [id])
+  changes        AdChange[]
+  spendLimit     AdSpendLimit?
+
+  @@unique([organizationId, provider, externalId])
+  @@index([connectionId])
+  @@index([deletedAt])
+}
+
+// Every change Postiz makes on an ad network is proposed first: who asked,
+// what it does to the spend, who approved it and what the network answered.
+// It is also the record of everything done through Postiz.
+model AdChange {
+  id             String       @id @default(uuid())
+  organizationId String
+  adAccountId    String
+  provider       String
+  action         AdChangeAction
+  // what it does to the spend, it decides who has to approve it
+  riskClass      AdRiskClass
+  // JSON, what to change and how the target looked when it was proposed
+  payload        String
+  // the change in words, as it is shown before it is approved
+  summary        String
+  // of the payload: what was approved is exactly what is applied
+  checksum       String
+  status         AdChangeStatus
+  // the Postiz post a boost promotes (plain id, like Post.automationId)
+  postId         String?
+  // the user who asked, or who connected the agent (MCP) that asked; empty
+  // for an agent on an API key
+  createdById    String?
+  createdByAgent Boolean      @default(false)
+  // the agent's app (its OAuth client name), and why it asked
+  agentName      String?
+  reason         String?
+  // who rejected or withdrew it, and the note for whoever asked
+  rejectedById   String?
+  note           String?
+  approvedById   String?
+  approvedAt     DateTime?
+  appliedAt      DateTime?
+  error          String?
+  // JSON, what the network created or answered
+  result         String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  deletedAt      DateTime?
+  organization   Organization @relation(fields: [organizationId], references: [id])
+  adAccount      AdAccount    @relation(fields: [adAccountId], references: [id])
+
+  @@index([organizationId, status])
+  @@index([adAccountId])
+  @@index([postId])
+}
+
+// The most a change made through Postiz may commit on an ad account, in the
+// ad account's currency. Changes that add spend are checked against it, for
+// people and agents alike.
+model AdSpendLimit {
+  id                 String       @id @default(uuid())
+  organizationId     String
+  adAccountId        String       @unique
+  maxDailyBudget     Float?
+  maxLifetimeBudget  Float?
+  // the most a budget may be raised at once, in percent
+  maxIncreasePercent Int?
+  // agents may apply changes that add spend (within the limits) without a
+  // person approving each one
+  agentApply         Boolean      @default(false)
+  updatedById        String?
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime     @updatedAt
+  organization       Organization @relation(fields: [organizationId], references: [id])
+  adAccount          AdAccount    @relation(fields: [adAccountId], references: [id])
+
+  @@index([organizationId])
 }

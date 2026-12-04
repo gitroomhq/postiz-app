@@ -19,6 +19,8 @@ export const UserContext = createContext<
       allowTrial: boolean;
       isTrailing: boolean;
       streakSince: string | null;
+      // the organization can use ads (ADS_ENABLED and ADS_ORGANIZATIONS)
+      ads?: boolean;
     })
 >(undefined);
 export const ContextWrapper: FC<{

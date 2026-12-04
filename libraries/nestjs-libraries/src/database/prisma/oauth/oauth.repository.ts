@@ -238,6 +238,7 @@ export class OAuthRepository {
         oauthApp: {
           select: {
             clientId: true,
+            name: true,
             dynamic: true,
             redirectUris: true,
           },

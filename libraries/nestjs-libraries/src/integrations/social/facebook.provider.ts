@@ -1587,6 +1587,21 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     return FacebookProvider.metaGrantedScopes(integration.token);
   }
 
+  adsNetwork = 'meta';
+
+  // a feed post's id is {pageId}_{postId}, stories can't be promoted
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    if (!releaseId || !releaseId.includes('_')) {
+      return null;
+    }
+    return {
+      network: 'meta',
+      type: 'facebook_post',
+      id: releaseId,
+      accountId: integration.internalId,
+    };
+  }
+
   automationEvents(payload: any): AutomationEvent[] {
     const comments = (payload?.entry || []).flatMap((entry: any) =>
       (entry?.changes || [])

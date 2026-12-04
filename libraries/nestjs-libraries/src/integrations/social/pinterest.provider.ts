@@ -577,6 +577,20 @@ export class PinterestProvider
     }
   }
 
+  adsNetwork = 'pinterest';
+
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    if (!releaseId) {
+      return null;
+    }
+    return {
+      network: 'pinterest',
+      type: 'pin',
+      id: releaseId,
+      accountId: integration.internalId,
+    };
+  }
+
   analyticsDays() {
     return [7, 30, 90];
   }

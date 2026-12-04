@@ -58,7 +58,15 @@ export const startMcp = async (app: INestApplication) => {
     if (token.startsWith('pos_')) {
       const authorization = await oauthService.getOrgByOAuthToken(token);
       if (!authorization) return null;
-      return authorization.organization;
+      // the app and the person behind the agent, kept on what it changes
+      // (ads); tools only read the organization's id
+      return {
+        ...authorization.organization,
+        mcpAgent: {
+          name: authorization.oauthApp.name,
+          userId: authorization.userId,
+        },
+      };
     }
     return organizationService.getOrgByApiKey(token);
   };
@@ -79,7 +87,33 @@ export const startMcp = async (app: INestApplication) => {
   // The Claude connector directory does not accept AI media generation tools,
   // so the directory-facing endpoint hides them. Direct connections
   // (/mcp, /mcp/:id, /sse/:id) and the ChatGPT app keep the full toolset.
+  // The ads tools wait for the ad networks' permission reviews and for the
+  // directories' own review: the directory-facing endpoints (Claude and
+  // ChatGPT) leave them out, direct connections get them when ADS_ENABLED
+  const adsTools = [
+    'adAccountsListTool',
+    'adsConnectTool',
+    'adsCapabilitiesTool',
+    'adsResultsTool',
+    'adCampaignsListTool',
+    'adsTargetingSearchTool',
+    'adChangeProposeTool',
+    'promotePostTool',
+    'adCampaignCreateTool',
+    'adCreateTool',
+    'adChangesListTool',
+    'adSpendLimitTool',
+  ];
+  const without = <T extends Record<string, unknown>>(
+    source: T,
+    hidden: string[]
+  ) =>
+    Object.fromEntries(
+      Object.entries(source).filter(([name]) => !hidden.includes(name))
+    ) as T;
+
   const claudeHiddenTools = [
+    ...adsTools,
     'generateImageTool',
     'generateVideoTool',
     'videoStatusTool',
@@ -91,9 +125,7 @@ export const startMcp = async (app: INestApplication) => {
     'clippingWidgetTicketTool',
   ];
   const withoutClaudeHidden = <T extends Record<string, unknown>>(source: T) =>
-    Object.fromEntries(
-      Object.entries(source).filter(([name]) => !claudeHiddenTools.includes(name))
-    ) as T;
+    without(source, claudeHiddenTools);
   const claudeTools = withoutClaudeHidden(tools);
 
   const backendUrl = process.env.NEXT_PUBLIC_OVERRIDE_BACKEND_URL || process.env.NEXT_PUBLIC_BACKEND_URL;
@@ -160,6 +192,15 @@ export const startMcp = async (app: INestApplication) => {
     appResources,
   });
 
+  // the ChatGPT app submission's endpoints, without the ads tools
+  const chatgptServer = new MCPServer({
+    name: 'Postiz MCP',
+    version: '1.0.0',
+    protocolVersion: '2026-07-28',
+    tools: without(tools, adsTools),
+    appResources,
+  });
+
   // a widget of a hidden tool is hidden with it
   const { [CLIPPING_WIDGET_URI]: hiddenWidget, ...claudeAppResources } = appResources as Record<string, (typeof appResources)[typeof UPLOAD_WIDGET_URI]>;
 
@@ -174,6 +215,7 @@ export const startMcp = async (app: INestApplication) => {
   // Self-hosted connections, built from the agent tools so the ui:// widgets
   // (which upload to this server) are left out
   let selfHostedServer: MCPServer | undefined;
+  let chatgptSelfHostedServer: MCPServer | undefined;
   let claudeSelfHostedServer: MCPServer | undefined;
   if (selfHostedRelayEnabled()) {
     const selfHostedTools = mcpRelayService.tools(agentTools);
@@ -182,6 +224,12 @@ export const startMcp = async (app: INestApplication) => {
       version: '1.0.0',
       protocolVersion: '2026-07-28',
       tools: selfHostedTools,
+    });
+    chatgptSelfHostedServer = new MCPServer({
+      name: 'Postiz MCP',
+      version: '1.0.0',
+      protocolVersion: '2026-07-28',
+      tools: without(selfHostedTools, adsTools),
     });
     claudeSelfHostedServer = new MCPServer({
       name: 'Postiz MCP',
@@ -276,9 +324,9 @@ export const startMcp = async (app: INestApplication) => {
     }
   > = {
     // ChatGPT app submission (pre-defined client credentials, no DCR)
-    '/mcp-oauth-chatgpt': { middleware: createResourceMiddleware('/mcp-oauth-chatgpt', '/mcp-oauth-chatgpt'), mcpServer: oauthServer, selfHostedServer },
+    '/mcp-oauth-chatgpt': { middleware: createResourceMiddleware('/mcp-oauth-chatgpt', '/mcp-oauth-chatgpt'), mcpServer: chatgptServer, selfHostedServer: chatgptSelfHostedServer },
     // Former ChatGPT path, kept for connectors that were created against it
-    '/mcp-oauth': { middleware: createResourceMiddleware('/mcp-oauth', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },
+    '/mcp-oauth': { middleware: createResourceMiddleware('/mcp-oauth', '/mcp-oauth-dynamic'), mcpServer: chatgptServer, selfHostedServer: chatgptSelfHostedServer },
     // Claude connector directory submission
     '/mcp-oauth-claude': { middleware: createResourceMiddleware('/mcp-oauth-claude', '/mcp-oauth-dynamic'), mcpServer: claudeOauthServer, selfHostedServer: claudeSelfHostedServer },
     // Clients that register themselves through DCR (/oauth/register) - not

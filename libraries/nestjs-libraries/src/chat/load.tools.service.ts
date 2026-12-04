@@ -8,6 +8,7 @@ import { ModuleRef } from '@nestjs/core';
 import { toolList } from '@gitroom/nestjs-libraries/chat/tools/tool.list';
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import dayjs from 'dayjs';
+import { adsEnabled } from '@gitroom/helpers/utils/ads.enabled';
 
 export const AgentState = object({
   proverbs: array(string()).default([]),
@@ -114,6 +115,15 @@ export class LoadToolsService {
           'If the user confirm, ask if they would like to get a modal with populated content without scheduling the post yet or if they want to schedule it right away.',
         ],
         !!ui
+      )}
+      ${renderArray(
+        [
+          'Ads: the user runs ads on their own ad accounts (Meta, X, Pinterest...), the ad network charges them directly and Postiz takes no fee. Start with adAccountsListTool; if there is none, give a link with adsConnectTool.',
+          'Ads: show results with adsResultsTool and adCampaignsListTool, in the ad account\'s currency.',
+          'Ads: before promoting a post (promotePostTool), creating a campaign (adCampaignCreateTool) or adding an ad to an existing ad set (adCreateTool), get the options with adsCapabilitiesTool and adsTargetingSearchTool, ask the user every declaration it lists, then show the full plan (what, budget, dates, audience, whether it starts spending) and get their confirmation.',
+          'Ads: every change is a proposal. When the result has status PROPOSED, tell the user it waits for a person to approve it and give them the approvalUrl; never say it is live. Follow it with adChangesListTool.',
+        ],
+        adsEnabled()
       )}
 `;
       },

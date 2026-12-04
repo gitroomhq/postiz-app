@@ -31,6 +31,12 @@ import { ClippingService } from '@gitroom/nestjs-libraries/database/prisma/clipp
 import { ClippingRepository } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.repository';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 import { AutomationRepository } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.repository';
+import { AdsService } from '@gitroom/nestjs-libraries/database/prisma/ads/ads.service';
+import { AdsRepository } from '@gitroom/nestjs-libraries/database/prisma/ads/ads.repository';
+import { AdsProviderManager } from '@gitroom/nestjs-libraries/services/ads/ads.provider.manager';
+import { MetaAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/meta.ads.provider';
+import { XAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/x.ads.provider';
+import { PinterestAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/pinterest.ads.provider';
 import { AgenciesService } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.service';
 import { AgenciesRepository } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.repository';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
@@ -106,6 +112,12 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     ClippingRepository,
     AutomationService,
     AutomationRepository,
+    AdsService,
+    AdsRepository,
+    AdsProviderManager,
+    MetaAdsProvider,
+    XAdsProvider,
+    PinterestAdsProvider,
     FalService,
     EmailService,
     EncryptionService,

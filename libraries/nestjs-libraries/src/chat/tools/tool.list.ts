@@ -24,6 +24,18 @@ import { PostAnalyticsTool } from '@gitroom/nestjs-libraries/chat/tools/post.ana
 import { UploadWidgetTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.tool';
 import { UploadWidgetTicketTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.ticket.tool';
 import { UploadWidgetStatusTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.status.tool';
+import { AdAccountsListTool } from '@gitroom/nestjs-libraries/chat/tools/ad.accounts.list.tool';
+import { AdsConnectTool } from '@gitroom/nestjs-libraries/chat/tools/ads.connect.tool';
+import { AdsCapabilitiesTool } from '@gitroom/nestjs-libraries/chat/tools/ads.capabilities.tool';
+import { AdsResultsTool } from '@gitroom/nestjs-libraries/chat/tools/ads.results.tool';
+import { AdCampaignsListTool } from '@gitroom/nestjs-libraries/chat/tools/ad.campaigns.list.tool';
+import { AdsTargetingSearchTool } from '@gitroom/nestjs-libraries/chat/tools/ads.targeting.search.tool';
+import { AdChangeProposeTool } from '@gitroom/nestjs-libraries/chat/tools/ad.change.propose.tool';
+import { PromotePostTool } from '@gitroom/nestjs-libraries/chat/tools/promote.post.tool';
+import { AdCampaignCreateTool } from '@gitroom/nestjs-libraries/chat/tools/ad.campaign.create.tool';
+import { AdCreateTool } from '@gitroom/nestjs-libraries/chat/tools/ad.create.tool';
+import { AdChangesListTool } from '@gitroom/nestjs-libraries/chat/tools/ad.changes.list.tool';
+import { AdSpendLimitTool } from '@gitroom/nestjs-libraries/chat/tools/ad.spend.limit.tool';
 
 export const toolList = [
   IntegrationListTool,
@@ -52,4 +64,16 @@ export const toolList = [
   UploadWidgetTool,
   UploadWidgetTicketTool,
   UploadWidgetStatusTool,
+  AdAccountsListTool,
+  AdsConnectTool,
+  AdsCapabilitiesTool,
+  AdsResultsTool,
+  AdCampaignsListTool,
+  AdsTargetingSearchTool,
+  AdChangeProposeTool,
+  PromotePostTool,
+  AdCampaignCreateTool,
+  AdCreateTool,
+  AdChangesListTool,
+  AdSpendLimitTool,
 ];
