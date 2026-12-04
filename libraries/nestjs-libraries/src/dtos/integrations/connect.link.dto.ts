@@ -1,4 +1,10 @@
-import { IsDefined, IsIn, IsOptional, IsUrl } from 'class-validator';
+import {
+  IsBoolean,
+  IsDefined,
+  IsIn,
+  IsOptional,
+  IsUrl,
+} from 'class-validator';
 import {
   allProviders,
   EmptySettings,
@@ -21,4 +27,9 @@ export class ConnectLinkDto {
     require_tld: false,
   })
   redirectUrl?: string;
+
+  // Lets one sign-in add several pages of the providers that support it
+  @IsOptional()
+  @IsBoolean()
+  allowMultiple?: boolean;
 }

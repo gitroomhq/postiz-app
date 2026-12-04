@@ -47,6 +47,11 @@ export class TrackService {
   // rejects: a pixel failure (bad token, outage, timeout) must not break the
   // request or the webhook that fired it, so callers fire it in the background.
   async track(event: PixelEvent) {
+    // a /t call without an event the app knows has nothing to send
+    if (typeof TrackEnum[event?.event] !== 'string') {
+      return;
+    }
+
     try {
       await Promise.all(
         this._pixelProviderManager

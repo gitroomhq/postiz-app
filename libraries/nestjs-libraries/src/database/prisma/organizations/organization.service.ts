@@ -182,6 +182,50 @@ export class OrganizationService {
     return { added: true };
   }
 
+  async updateTeamMemberRole(
+    org: Organization,
+    userId: string,
+    role: 'USER' | 'ADMIN'
+  ) {
+    // @ts-ignore
+    if (org.users[0].role !== 'SUPERADMIN') {
+      throw new HttpException(
+        'Only the super admin can change team member roles',
+        400
+      );
+    }
+
+    const team = await this._organizationRepository.getTeam(org.id);
+    const member = team?.users?.find((u) => u.user.id === userId);
+    if (!member) {
+      throw new HttpException('User is not part of this organization', 400);
+    }
+
+    if (member.role === 'SUPERADMIN') {
+      throw new HttpException('The super admin role cannot be changed', 400);
+    }
+
+    if (member.role === role) {
+      return { role };
+    }
+
+    await this._organizationRepository.updateTeamMemberRole(
+      org.id,
+      userId,
+      role
+    );
+
+    await this._notificationsService.sendEmail(
+      member.user.email,
+      'Your role has been changed',
+      `Your role in the organization "${org.name}" has been changed to ${
+        role === 'ADMIN' ? 'Admin' : 'User'
+      }.`
+    );
+
+    return { role };
+  }
+
   async deleteTeamMember(org: Organization, userId: string) {
     const userOrgs = await this._organizationRepository.getOrgsByUserId(userId);
     const findOrgToDelete = userOrgs.find((orgUser) => orgUser.id === org.id);

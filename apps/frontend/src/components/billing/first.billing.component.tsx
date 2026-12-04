@@ -1,6 +1,13 @@
 'use client';
 
-import React, { FC, useCallback, useEffect, useMemo, useState } from 'react';
+import React, {
+  FC,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
@@ -25,6 +32,8 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useDubClickId } from '@gitroom/frontend/components/layout/dubAnalytics';
 import { useXClickId } from '@gitroom/frontend/components/layout/x.pixel.component';
 import { useLinkedInClickId } from '@gitroom/frontend/components/layout/linkedin.pixel.component';
+import { useTrack } from '@gitroom/react/helpers/use.track';
+import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import useCookie from 'react-use-cookie';
@@ -67,6 +76,20 @@ export const FirstBillingComponent = () => {
   const [fbp] = useCookie('_fbp', '');
   const twclid = useXClickId();
   const li_fat_id = useLinkedInClickId();
+  const track = useTrack();
+  // a declined card is submitted again, the checkout started once
+  const checkoutTracked = useRef(false);
+
+  const trackCheckout = useCallback(() => {
+    if (checkoutTracked.current) {
+      return;
+    }
+    checkoutTracked.current = true;
+    track(TrackEnum.InitiateCheckout, {
+      value: pricing[tier][period === 'MONTHLY' ? 'month_price' : 'year_price'],
+      currency: 'USD',
+    });
+  }, [track, tier, period]);
 
   useEffect(() => {
     const stripePromise = loadStripe(stripeClient);
@@ -239,6 +262,7 @@ export const FirstBillingComponent = () => {
               secret={data.client_secret}
               showCoupon={period === 'MONTHLY'}
               autoApplyCoupon={data.auto_apply_coupon}
+              onSubmit={trackCheckout}
             />
           ) : (
             <LoadingComponent />
