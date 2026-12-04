@@ -39,6 +39,7 @@ import {
 import { uniqBy } from 'lodash';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { PermissionsService } from '@gitroom/backend/services/auth/permissions/permissions.service';
 
 @ApiTags('Integrations')
 @Controller('/integrations')
@@ -48,7 +49,8 @@ export class IntegrationsController {
     private _integrationService: IntegrationService,
     private _postService: PostsService,
     private _refreshIntegrationService: RefreshIntegrationService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _permissionsService: PermissionsService
   ) {}
 
   @Post('/provider/:id/connect')
@@ -58,6 +60,19 @@ export class IntegrationsController {
     @Param('id') id: string,
     @Body() body: any
   ) {
+    if (Array.isArray(body?.pages)) {
+      return this._integrationService.saveProviderPages(
+        org.id,
+        id,
+        body.pages,
+        async () =>
+          (
+            await this._permissionsService.check(org.id, org.createdAt, 'USER', [
+              [AuthorizationActions.Create, Sections.CHANNEL],
+            ])
+          ).can(AuthorizationActions.Create, Sections.CHANNEL)
+      );
+    }
     return this._integrationService.saveProviderPage(org.id, id, body);
   }
 

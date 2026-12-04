@@ -8,8 +8,8 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    
+    # private copies may run on a runner of their own; public ones and forks never do
+    runs-on: ${{ github.event.repository.private && vars.RUNNER || 'ubuntu-latest' }}
 
     strategy:
       matrix:

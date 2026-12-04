@@ -28,6 +28,8 @@ export const InstagramContinue = withContinueProvider<
   swrKey: 'load-instagram-pages',
   titleKey: 'select_instagram_account',
   titleDefault: 'Select Instagram Account:',
+  titleMultipleKey: 'select_instagram_accounts',
+  titleMultipleDefault: 'Select Instagram Account(s):',
   emptyStateMessages: [
     {
       key: 'we_couldn_t_find_any_business_connected_to_the_selected_pages',
@@ -55,6 +57,7 @@ export const InstagramContinue = withContinueProvider<
           },
         }
       : undefined,
+  multiple: true,
   getItemId: (item) => item.id,
   getSelectionValue: (item) => ({ id: item.id, pageId: item.pageId }),
   transformSaveData: (selection) => selection,

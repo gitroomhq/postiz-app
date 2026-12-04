@@ -10,7 +10,9 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import i18next from 'i18next';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { BottomSheet } from '@gitroom/frontend/components/ui/bottom.sheet.component';
-import { FilterIcon } from '@gitroom/frontend/components/ui/icons';
+import { FilterIcon, SearchIcon } from '@gitroom/frontend/components/ui/icons';
+import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import { SearchPostsModal } from '@gitroom/frontend/components/launches/search.posts.modal';
 
 // Helper function to get start and end dates based on display type
 function getDateRange(
@@ -47,6 +49,7 @@ export const Filters = () => {
   const calendar = useCalendar();
   const t = useT();
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const modal = useModals();
 
   // Set dayjs locale based on current language
   const currentLanguage = i18next.resolvedLanguage || 'en';
@@ -263,6 +266,18 @@ export const Filters = () => {
 
   const isListView = calendar.display === 'list';
 
+  const openSearch = useCallback(() => {
+    modal.openModal({
+      id: 'search-posts',
+      title: t('search_posts', 'Search posts'),
+      closeOnClickOutside: true,
+      closeOnEscape: true,
+      withCloseButton: true,
+      children: <SearchPostsModal calendar={calendar} />,
+      size: '80%',
+    });
+  }, [modal, t, calendar]);
+
   const setListStateFilter = useCallback(
     (next: ListStateFilter) => () => {
       if (calendar.listState === next) return;
@@ -447,6 +462,14 @@ export const Filters = () => {
           integrations={calendar.integrations}
         />
         <SelectChannels />
+      </div>
+      <div
+        data-tooltip-id="tooltip"
+        data-tooltip-content={t('search_posts', 'Search posts')}
+        onClick={openSearch}
+        className="mobile:order-2 w-[42px] h-[42px] rounded-[8px] border border-newTableBorder flex justify-center items-center cursor-pointer hover:text-textItemFocused hover:bg-boxFocused"
+      >
+        <SearchIcon />
       </div>
       {calendar.integrations.length > 1 && (
         <div

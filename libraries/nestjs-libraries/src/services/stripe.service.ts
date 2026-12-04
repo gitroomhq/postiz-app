@@ -1444,6 +1444,7 @@ export class StripeService extends PaymentProviderAbstract {
             'fbc',
             'fbp',
             'twclid',
+            'li_fat_id',
           ]),
           // Stripe rejects an anchor later than one period from its own
           // clock, so the period is counted from Stripe's payment time

@@ -1095,3 +1095,34 @@ checksums:
     create_a_new_automation: 3ae9e24cacbdb106092609bd39abc505
     automation_mention_keyword: f4c81a6bed6ce0af15134644165d8503
     automation_selected_paused: ec95752ced2595b320200a972c6da537
+    search_posts: 5092d42b4d314eee558e1863c4ab39b9
+    search_posts_placeholder: f3ce1adede0c8606674cea3e12d5f4ee
+    search_posts_hint: 0d6c49dc1ae624c9ebc76cd62132c192
+    no_posts_found: 9211e717495b90d604fb35d6271def52
+    no_more_posts_found: 37b97db23a1bf8d082a2828174a31721
+    load_more: 365c2d8dfc53ac7e9188acd5274e2837
+    search_posts_from: 3d84daca8c92c8609deeab4b294b4afb
+    search_posts_to: 24ef32707b456cff90a91d438df59bbe
+    existing_channels_plan_quota: 9464b9df9ee862a16f61d2a6dbddd095
+    no_channels_left_in_plan: 3c14e3deef3471923548ed0867f0f368
+    select_pages: 9aea2030d182097a1eab00404bb5fca0
+    select_locations: 53663eea473d4032981554bad0391f2f
+    select_instagram_accounts: fd7bd3fdcb7b8e43310f05b5ce6eb32e
+    select_linkedin_pages: f4fb6f646aceb968dfc5903fb0b6f626
+    configure_your_channels: dfad098bd73e9a92b4d307849449081f
+    select_the_pages_or_accounts: bd8d3c689d2b777a8b72e04b63abe73c
+    some_pages_could_not_be_added: 4cdd2c3e1219cd79c2729b960bf891df
+    no_clips_rendered: 734a7e3d505247fafbb7969765d01560
+    clips_count: 220af071c3a64e4ec952db08968de4e3
+    open_media: 709b44783ba116be74c3f27dc17289ec
+    design_editor_image_not_saved: a0fb2f02e69df3fc75d734ae87f07f5d
+    credits_usage: 9ee126f9eeb9a2ecc83946e21c61eedb
+    now: f9f05e65ff7ddc4eee817a792a0bae3a
+    previous_period: b53b793ab929e364ecc20d8b15c694e9
+    next_period: aa98c0595afc2b75886531e6d77d8415
+    no_credits_usage: 32f4122ae685941867910618bfb7f036
+    type: f04471a7ddac844b9ad145eb9911ef75
+    amount: a0ae9c6ff98b57475cdce56f66066aa4
+    granted_type: c3d252ad64c88fa3a8248ca377ef77af
+    credits_usage_tab: 9ee126f9eeb9a2ecc83946e21c61eedb
+    grant_credits_tab: 5b6e1ec53bae9af5086f1321d40f0a91

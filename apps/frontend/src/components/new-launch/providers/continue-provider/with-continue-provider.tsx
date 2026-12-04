@@ -25,6 +25,15 @@ export interface ContinueProviderProps {
   // Shows a "Back to Postiz" button in the empty state — used by the
   // full-page OAuth landing flow, which has no dialog to close
   onBack?: () => void;
+  // Lets several pages be picked when the provider supports it: up to maxNew
+  // pages that are not channels yet (no cap when undefined), while a page in
+  // connectedIds is already a channel of the workspace (a reconnect) and
+  // takes no slot. channelQuota only shows the plan's quota line, its used
+  // counts the workspace's channels without the one this login holds.
+  allowMultiple?: boolean;
+  maxNew?: number;
+  connectedIds?: string[];
+  channelQuota?: { used: number; total: number };
 }
 
 export interface EmptyStateMessage {
@@ -42,6 +51,8 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   swrKey: string;
   titleKey: string;
   titleDefault: string;
+  titleMultipleKey?: string;
+  titleMultipleDefault?: string;
   emptyStateMessages: EmptyStateMessage[];
   // Returns why an item can't be selected (rendered muted with a caption
   // and an info tooltip), or undefined when it is selectable
@@ -51,16 +62,20 @@ export interface ContinueProviderConfig<TItem, TSelection> {
   renderItem: (item: TItem, isSelected: boolean) => ReactNode;
   isSelected: (item: TItem, selection: TSelection | null) => boolean;
   getItemId: (item: TItem) => string;
+  // the provider saves several pages of one login (multiAdd)
+  multiple?: boolean;
 }
 
 export function withContinueProvider<TItem, TSelection>(
   config: ContinueProviderConfig<TItem, TSelection>
-): FC<ContinueProviderProps> {
+): FC<ContinueProviderProps> & { multiple: boolean } {
   const {
     endpoint,
     swrKey,
     titleKey,
     titleDefault,
+    titleMultipleKey,
+    titleMultipleDefault,
     emptyStateMessages,
     getDisabledMessage,
     getSelectionValue,
@@ -68,13 +83,33 @@ export function withContinueProvider<TItem, TSelection>(
     renderItem,
     isSelected,
     getItemId,
+    multiple,
   } = config;
 
-  return function ContinueProviderComponent(props: ContinueProviderProps) {
-    const { onSave, existingId, initialData, isSaving, onBack } = props;
+  const ContinueProviderComponent = (props: ContinueProviderProps) => {
+    const {
+      onSave,
+      existingId,
+      initialData,
+      isSaving,
+      onBack,
+      allowMultiple,
+      maxNew,
+      connectedIds,
+      channelQuota,
+    } = props;
     const call = useCustomProviderFunction();
     const t = useT();
-    const [selection, setSelection] = useState<TSelection | null>(null);
+    const isMultiple = !!multiple && !!allowMultiple;
+    const isNew = useCallback(
+      (item: TItem) => !connectedIds?.includes(getItemId(item)),
+      [connectedIds]
+    );
+    const [selections, setSelections] = useState<TSelection[]>([]);
+    const itemSelected = useCallback(
+      (item: TItem) => selections.some((value) => isSelected(item, value)),
+      [selections]
+    );
 
     const loadData = useCallback(async () => {
       // Skip fetch if initial data was provided
@@ -96,18 +131,41 @@ export function withContinueProvider<TItem, TSelection>(
 
     const resolvedData = initialData || (Array.isArray(data) ? data : []);
 
+    const newSelected = useMemo(
+      () =>
+        (resolvedData as TItem[]).filter(
+          (item) => itemSelected(item) && isNew(item)
+        ).length,
+      [resolvedData, itemSelected, isNew]
+    );
+
     const handleSelect = useCallback(
       (item: TItem) => () => {
-        setSelection(getSelectionValue(item));
+        if (!isMultiple) {
+          setSelections([getSelectionValue(item)]);
+          return;
+        }
+        setSelections((current) =>
+          current.some((value) => isSelected(item, value))
+            ? current.filter((value) => !isSelected(item, value))
+            : isNew(item) && maxNew !== undefined && newSelected >= maxNew
+            ? current
+            : [...current, getSelectionValue(item)]
+        );
       },
-      []
+      [isMultiple, maxNew, newSelected, isNew]
     );
 
     const handleSave = useCallback(async () => {
-      if (selection) {
-        await onSave(transformSaveData(selection));
+      if (!selections.length) {
+        return;
       }
-    }, [onSave, selection]);
+      await onSave(
+        isMultiple
+          ? { pages: selections.map(transformSaveData) }
+          : transformSaveData(selections[0])
+      );
+    }, [onSave, selections, isMultiple]);
 
     const filteredData = useMemo(() => {
       return (
@@ -149,23 +207,57 @@ export function withContinueProvider<TItem, TSelection>(
 
     return (
       <div className="flex flex-col gap-[20px]">
-        <div>{t(titleKey, titleDefault)}</div>
+        <div>
+          {isMultiple && titleMultipleKey
+            ? t(titleMultipleKey, titleMultipleDefault!)
+            : t(titleKey, titleDefault)}
+        </div>
+        {isMultiple && !!channelQuota && (
+          <div className="flex justify-between text-[14px]">
+            <span>
+              {t(
+                'existing_channels_plan_quota',
+                'Existing Channels / Plan Channel Quota'
+              )}
+            </span>
+            <span>
+              {channelQuota.used + newSelected} / {channelQuota.total}
+            </span>
+          </div>
+        )}
         <div className="grid grid-cols-3 justify-items-center select-none cursor-pointer gap-[10px]">
           {filteredData.map((item) => {
             const disabled = getDisabledMessage?.(item);
+            const selected = itemSelected(item);
+            const full =
+              isMultiple &&
+              !selected &&
+              isNew(item) &&
+              maxNew !== undefined &&
+              newSelected >= maxNew;
             return (
               <div
                 key={getItemId(item)}
                 className={clsx(
                   'flex flex-col w-full text-center gap-[10px] border border-input p-[10px] rounded-[8px]',
-                  disabled
+                  disabled || full
                     ? 'opacity-50 cursor-not-allowed'
                     : 'hover:bg-seventh',
-                  isSelected(item, selection) && 'bg-seventh border-primary'
+                  selected && 'bg-seventh border-primary'
                 )}
-                onClick={disabled ? undefined : handleSelect(item)}
+                onClick={disabled || full ? undefined : handleSelect(item)}
+                {...(full
+                  ? {
+                      'data-tooltip-id': 'tooltip',
+                      'data-tooltip-place': 'bottom',
+                      'data-tooltip-content': t(
+                        'no_channels_left_in_plan',
+                        'There are no channels left in your plan for another page'
+                      ),
+                    }
+                  : {})}
               >
-                {renderItem(item, isSelected(item, selection))}
+                {renderItem(item, selected)}
                 {!!disabled && (
                   <div className="flex items-center justify-center gap-[6px] text-[12px]">
                     <span>
@@ -204,7 +296,7 @@ export function withContinueProvider<TItem, TSelection>(
           })}
         </div>
         <div className="flex gap-[10px]">
-          <Button disabled={!selection || isSaving} loading={isSaving} onClick={handleSave}>
+          <Button disabled={!selections.length || isSaving} loading={isSaving} onClick={handleSave}>
             {t('save', 'Save')}
           </Button>
           {!!onBack && hasDisabled && (
@@ -216,4 +308,7 @@ export function withContinueProvider<TItem, TSelection>(
       </div>
     );
   };
+
+  // read by the hosts, which word their own texts for several pages
+  return Object.assign(ContinueProviderComponent, { multiple: !!multiple });
 }

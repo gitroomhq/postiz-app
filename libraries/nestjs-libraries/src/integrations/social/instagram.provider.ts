@@ -48,6 +48,7 @@ export class InstagramProvider
   // one Instagram webhook callback per Meta app, for both logins
   automationWebhookGroup = 'instagram';
   isBetweenSteps = true;
+  multiAdd = true;
   pageRequiredToPost = true;
   noRefreshBeforeCall = true;
   toolTip = 'Instagram must be business and connected to a Facebook page';

@@ -5,6 +5,7 @@ import {
   HttpException,
   Param,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
@@ -268,6 +269,27 @@ export class BillingController {
     }
 
     return this._subscriptionService.getGrantedCredits(org.id);
+  }
+
+  @Get('/credits-usage')
+  async getCreditsUsage(
+    @GetUserFromRequest() user: User,
+    @GetOrgFromRequest() org: Organization,
+    @Query('page') page: number
+  ) {
+    if (!user.isSuperAdmin) {
+      throw new HttpException('Unauthorized', 400);
+    }
+
+    const usage = await this._subscriptionService.getCreditsUsage(
+      org.id,
+      Math.max(Number(page) || 0, 0)
+    );
+    if (!usage) {
+      throw new HttpException('No subscription found', 404);
+    }
+
+    return usage;
   }
 
   @Post('/grant-credits')

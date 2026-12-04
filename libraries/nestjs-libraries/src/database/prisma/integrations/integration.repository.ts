@@ -187,6 +187,53 @@ export class IntegrationRepository {
     });
   }
 
+  // another in-between row of the same login, for one more picked page; the
+  // tokens are copied as stored (the caller checked that the login still
+  // needs a page)
+  async copyInBetweenIntegration(org: string, id: string) {
+    const row = await this._integration.model.integration.findFirst({
+      where: { id, organizationId: org, deletedAt: null },
+      select: {
+        internalId: true,
+        type: true,
+        name: true,
+        providerIdentifier: true,
+        token: true,
+        refreshToken: true,
+        tokenExpiration: true,
+        profile: true,
+        picture: true,
+        postingTimes: true,
+        rootInternalId: true,
+        customInstanceDetails: true,
+        additionalSettings: true,
+        scopes: true,
+        customerId: true,
+      },
+    });
+    if (!row) {
+      return null;
+    }
+    return this._integration.model.integration.create({
+      data: {
+        ...row,
+        internalId: `${row.internalId}_${makeId(10)}`,
+        organizationId: org,
+        inBetweenSteps: true,
+        refreshNeeded: false,
+      },
+      select: { id: true },
+    });
+  }
+
+  // a copy whose page could not be saved
+  removeInBetweenIntegration(org: string, id: string) {
+    return this._integration.model.integration.updateMany({
+      where: { id, organizationId: org, inBetweenSteps: true },
+      data: { deletedAt: new Date() },
+    });
+  }
+
   // `read` is the channel as it was when the page was picked: the page lookup
   // runs in between, and a channel that became another one meanwhile (another
   // provider, another id) must not get the picked page and its token

@@ -23,6 +23,8 @@ export const LinkedinContinue = withContinueProvider<
   swrKey: 'load-linkedin-pages',
   titleKey: 'select_linkedin_page',
   titleDefault: 'Select Linkedin Page:',
+  titleMultipleKey: 'select_linkedin_pages',
+  titleMultipleDefault: 'Select Linkedin Page(s):',
   emptyStateMessages: [
     {
       key: 'we_couldn_t_find_any_business_connected_to_your_linkedin_page',
@@ -33,6 +35,7 @@ export const LinkedinContinue = withContinueProvider<
       text: 'Please close this dialog, create a new page, and add a new channel again.',
     },
   ],
+  multiple: true,
   getItemId: (item) => item.id,
   getSelectionValue: (item) => ({ id: item.id, pageId: item.pageId }),
   transformSaveData: (selection) => ({ page: selection.id }),

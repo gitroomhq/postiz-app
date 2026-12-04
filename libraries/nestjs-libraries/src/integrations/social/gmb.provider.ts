@@ -44,6 +44,7 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
   identifier = 'gmb';
   name = 'Google My Business';
   isBetweenSteps = true;
+  multiAdd = true;
   pageRequiredToPost = true;
   // No previous period yet: Google reports the latest days late and returns
   // them as days without a value, which would read as a drop against a
