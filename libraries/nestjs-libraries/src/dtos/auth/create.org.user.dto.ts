@@ -1,7 +1,9 @@
 import {
+  IsBoolean,
   IsDefined,
   IsEmail,
   IsIn,
+  IsOptional,
   IsString,
   MaxLength,
   MinLength,
@@ -50,4 +52,11 @@ export class CreateOrgUserDto {
   // Click ids of attribution tools (LeadJourney, ...) by the URL parameter
   // the app kept them from, checked by AttributionService
   attribution?: Record<string, string>;
+
+  // Sent by the web app when it runs the ads pixels (the mobile app doesn't):
+  // the sign-up goes to the platforms from the server, where the email is
+  // known, and the response gives the browser pixels the same event id
+  @IsOptional()
+  @IsBoolean()
+  trackSignup?: boolean;
 }
