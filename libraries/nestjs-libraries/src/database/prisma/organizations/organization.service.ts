@@ -117,11 +117,16 @@ export class OrganizationService {
       const inviter = user.name
         ? `${user.name} (${user.email})`
         : user.email;
-      await this._notificationsService.sendEmail(
-        body.email,
-        `${user.name || user.email} invited you to join "${org.name}"`,
-        `${inviter} has invited you to join the "${org.name}" team.<br /><a href="${url}">Accept the invitation</a> to get started.<br />The link will expire in 2 days.`
-      );
+      try {
+        await this._notificationsService.sendEmail(
+          body.email,
+          `${user.name || user.email} invited you to join "${org.name}"`,
+          `${inviter} has invited you to join the "${org.name}" team.<br /><a href="${url}">Accept the invitation</a> to get started.<br />The link will expire in 2 days.`
+        );
+      } catch (err) {
+        console.error('Could not send the team invitation email:', err);
+        return { url, emailFailed: true };
+      }
     }
     return { url };
   }
@@ -215,13 +220,18 @@ export class OrganizationService {
       role
     );
 
-    await this._notificationsService.sendEmail(
-      member.user.email,
-      'Your role has been changed',
-      `Your role in the organization "${org.name}" has been changed to ${
-        role === 'ADMIN' ? 'Admin' : 'User'
-      }.`
-    );
+    try {
+      await this._notificationsService.sendEmail(
+        member.user.email,
+        'Your role has been changed',
+        `Your role in the organization "${org.name}" has been changed to ${
+          role === 'ADMIN' ? 'Admin' : 'User'
+        }.`
+      );
+    } catch (err) {
+      console.error('Could not send the role change email:', err);
+      return { role, emailFailed: true };
+    }
 
     return { role };
   }
