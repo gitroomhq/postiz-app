@@ -1,18 +1,23 @@
 import React, { FC, Fragment, useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
+import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { ChartSocial } from '@gitroom/frontend/components/analytics/chart-social';
 import { Select } from '@gitroom/react/form/select';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { MissingReleaseModal } from '@gitroom/frontend/components/launches/missing-release.modal';
+import {
+  AnalyticsMetric,
+  MetricTile,
+  formatMetric,
+  isSeries,
+  metricTotal,
+} from '@gitroom/frontend/components/platform-analytics/analytics.metric';
+import { BreakdownPanels } from '@gitroom/frontend/components/platform-analytics/analytics.breakdowns';
+import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
 
-interface AnalyticsData {
-  label: string;
-  data: Array<{ total: number; date: string }>;
-  percentageChange: number;
-  average?: boolean;
-}
+// Headline numbers of a post, the rest in one line under them
+const MAX_TILES = 4;
 
 export const StatisticsModal: FC<{
   postId: string;
@@ -58,18 +63,11 @@ export const StatisticsModal: FC<{
     ];
   }, [t]);
 
-  const totals = useMemo(() => {
-    if (!analyticsData || !Array.isArray(analyticsData)) return [];
-    return analyticsData.map((p: AnalyticsData) => {
-      const value =
-        (p?.data?.reduce((acc: number, curr: any) => acc + Number(curr.total), 0) || 0) /
-        (p.average ? p.data.length : 1);
-      if (p.average) {
-        return value.toFixed(2) + '%';
-      }
-      return Math.round(value);
-    });
-  }, [analyticsData]);
+  const metrics: AnalyticsMetric[] = useMemo(
+    () => (Array.isArray(analyticsData) ? analyticsData : []),
+    [analyticsData]
+  );
+  const series = metrics.find((metric) => isSeries(metric));
 
   const isLoading = isLoadingStatistics || isLoadingAnalytics;
 
@@ -107,42 +105,45 @@ export const StatisticsModal: FC<{
                   </Select>
                 </div>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-[16px]">
-                {analyticsData.map((p: AnalyticsData, index: number) => {
-                  const colorVariants = ['purple', 'green', 'blue'] as const;
-                  const color = colorVariants[index % colorVariants.length];
-                  return (
-                    <div key={`analytics-${index}`} className="group">
-                      <div className="flex flex-col h-full bg-newTableHeader border border-newTableBorder rounded-[12px] overflow-hidden transition-all duration-200 hover:border-[#612bd3]/50">
-                        <div className="flex items-center justify-between px-[16px] pt-[14px] pb-[8px]">
-                          <div className="flex items-center gap-[10px]">
-                            <div
-                              className={`w-[8px] h-[8px] rounded-full ${
-                                color === 'purple' ? 'bg-[#612bd3]' : ''
-                              } ${color === 'green' ? 'bg-[#32d583]' : ''} ${
-                                color === 'blue' ? 'bg-[#1d9bf0]' : ''
-                              }`}
-                            />
-                            <span className="text-[15px] font-medium text-newTableText">
-                              {p.label}
-                            </span>
-                          </div>
-                        </div>
-                        <div className="flex-1 px-[12px] py-[8px]">
-                          <div className="h-[120px] relative">
-                            <ChartSocial data={p.data} color={color} key={`chart-${index}`} />
-                          </div>
-                        </div>
-                        <div className="px-[16px] pb-[14px]">
-                          <div className="text-[36px] leading-[42px] font-semibold tracking-tight">
-                            {totals[index]}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+              <div
+                className={clsx(
+                  'grid gap-[1px] rounded-[12px] overflow-hidden border border-newTableBorder bg-newTableBorder mobile:grid-cols-2',
+                  ['', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4'][
+                    Math.min(metrics.length, MAX_TILES)
+                  ]
+                )}
+              >
+                {metrics.slice(0, MAX_TILES).map((metric, index, tiles) => (
+                  <MetricTile
+                    key={metric.label}
+                    metric={metric}
+                    // an odd last tile on phones takes the whole row
+                    className={clsx(
+                      index === tiles.length - 1 &&
+                        index % 2 === 0 &&
+                        'mobile:col-span-2'
+                    )}
+                  />
+                ))}
               </div>
+              {metrics.length > MAX_TILES && (
+                <div className="flex flex-wrap gap-x-[20px] gap-y-[6px] text-[14px]">
+                  {metrics.slice(MAX_TILES).map((metric) => (
+                    <div key={metric.label} className="flex gap-[6px]">
+                      <span className="text-textItemBlur">{metric.label}</span>
+                      <span className="font-[500] tabular-nums">
+                        {formatMetric(metricTotal(metric), metric)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <BreakdownPanels metrics={metrics} />
+              {series && (
+                <div className="p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
+                  <AnalyticsChart metric={series} className="h-[220px]" />
+                </div>
+              )}
             </div>
           )}
 
@@ -156,25 +157,25 @@ export const StatisticsModal: FC<{
                 {t('no_short_link_results', 'No short link results')}
               </div>
             ) : (
-              <div className="grid grid-cols-3">
-                <div className="bg-forth p-[4px] rounded-tl-lg">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,2fr)_80px] rounded-[12px] overflow-hidden border border-newTableBorder text-[14px]">
+                <div className="bg-newTableHeader px-[12px] py-[8px] text-[12px] font-[500] uppercase text-textItemBlur">
                   {t('short_link', 'Short Link')}
                 </div>
-                <div className="bg-forth p-[4px]">
+                <div className="bg-newTableHeader px-[12px] py-[8px] text-[12px] font-[500] uppercase text-textItemBlur">
                   {t('original_link', 'Original Link')}
                 </div>
-                <div className="bg-forth p-[4px] rounded-tr-lg">
+                <div className="bg-newTableHeader px-[12px] py-[8px] text-[12px] font-[500] uppercase text-textItemBlur text-end">
                   {t('clicks', 'Clicks')}
                 </div>
                 {statisticsData?.clicks?.map((p: any) => (
                   <Fragment key={p.short}>
-                    <div className="p-[4px] py-[10px] bg-customColor6">
+                    <div className="px-[12px] py-[10px] border-t border-newTableBorder truncate">
                       {p.short}
                     </div>
-                    <div className="p-[4px] py-[10px] bg-customColor6">
+                    <div className="px-[12px] py-[10px] border-t border-newTableBorder truncate">
                       {p.original}
                     </div>
-                    <div className="p-[4px] py-[10px] bg-customColor6">
+                    <div className="px-[12px] py-[10px] border-t border-newTableBorder text-end tabular-nums">
                       {p.clicks}
                     </div>
                   </Fragment>

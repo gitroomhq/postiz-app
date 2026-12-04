@@ -21,7 +21,8 @@ export const EmbeddedBilling: FC<{
   secret: string;
   showCoupon?: boolean;
   autoApplyCoupon?: string;
-}> = ({ stripe, secret, showCoupon = false, autoApplyCoupon }) => {
+  onSubmit?: () => void;
+}> = ({ stripe, secret, showCoupon = false, autoApplyCoupon, onSubmit }) => {
   const [saveSecret, setSaveSecret] = useState(secret);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useCookie('mode', 'dark');
@@ -84,16 +85,18 @@ export const EmbeddedBilling: FC<{
         <FormWrapper
           showCoupon={showCoupon}
           autoApplyCoupon={autoApplyCoupon}
+          onSubmit={onSubmit}
         />
       </CheckoutProvider>
     </div>
   );
 };
 
-const FormWrapper: FC<{ showCoupon?: boolean; autoApplyCoupon?: string }> = ({
-  showCoupon = false,
-  autoApplyCoupon,
-}) => {
+const FormWrapper: FC<{
+  showCoupon?: boolean;
+  autoApplyCoupon?: string;
+  onSubmit?: () => void;
+}> = ({ showCoupon = false, autoApplyCoupon, onSubmit }) => {
   const checkoutState = useCheckout();
   const toaster = useToaster();
   const [loading, setLoading] = useState(false);
@@ -107,6 +110,7 @@ const FormWrapper: FC<{ showCoupon?: boolean; autoApplyCoupon?: string }> = ({
     setLoading(true);
 
     const { checkout } = checkoutState;
+    onSubmit?.();
 
     const confirmResult = await checkout.confirm();
 

@@ -171,7 +171,10 @@ const DayNowLine: FC<{ now: dayjs.Dayjs; className?: string }> = ({
 );
 
 // Shared hook for post actions (edit, delete, statistics)
-const usePostActions = (onMutate?: () => void) => {
+export const usePostActions = (
+  onMutate?: () => void,
+  onClose?: () => void
+) => {
   const t = useT();
   const fetch = useFetch();
   const modal = useModals();
@@ -231,6 +234,7 @@ const usePostActions = (onMutate?: () => void) => {
               allIntegrations={integrations.map((p) => ({ ...p }))}
               reopenModal={editPost(post)}
               mutate={mutate}
+              onClose={onClose}
               integrations={
                 isDuplicate
                   ? integrations
@@ -250,7 +254,7 @@ const usePostActions = (onMutate?: () => void) => {
         title: ``,
       });
     },
-    [integrations, fetch, modal, mutate, toaster, t]
+    [integrations, fetch, modal, mutate, toaster, t, onClose]
   );
 
   const copyDebugJson = useCallback(
@@ -919,9 +923,6 @@ export const CalendarColumn: FC<{
         body: JSON.stringify({
           date: getDate.utc().format('YYYY-MM-DDTHH:mm:ss'),
           action,
-          // published posts always confirm via the modal before reaching here;
-          // for QUEUE posts the flag is a no-op on the server
-          ...(action === 'schedule' ? { republish: true } : {}),
         }),
       });
       if (status !== 500) {
@@ -1202,7 +1203,7 @@ export const CalendarColumn: FC<{
     </div>
   );
 });
-const CalendarItem: FC<{
+export const CalendarItem: FC<{
   date: dayjs.Dayjs;
   isBeforeNow: boolean;
   editPost: () => void;
@@ -1349,7 +1350,7 @@ const CalendarItem: FC<{
               <OpenPost />
             </div>
           )}{' '}
-        {((post.integration.providerIdentifier === 'x' && disableXAnalytics) || !post.releaseId) ? (
+        {((post.integration.providerIdentifier === 'x' && disableXAnalytics) || !post.releaseId || (state !== 'PUBLISHED' && state !== 'ERROR')) ? (
           <></>
         ) : post.releaseId === 'missing' && missingRelease ? (
           <div

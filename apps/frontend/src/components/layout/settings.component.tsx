@@ -88,7 +88,12 @@ export const SettingsPopup: FC<{
     const arr = [];
     arr.push({ tab: 'global_settings', label: t('global_settings', 'Global Settings') });
     // Populate tabs based on user permissions
-    if (user?.tier?.public_api && isGeneral && showLogout) {
+    if (
+      user?.tier?.public_api &&
+      isGeneral &&
+      showLogout &&
+      user?.role !== 'USER'
+    ) {
       arr.push({ tab: 'agents', label: t('agents_dev', 'Agents / Dev') });
     }
     if (user?.tier?.team_members && isGeneral && user?.role !== 'USER') {
@@ -222,7 +227,8 @@ export const SettingsPopup: FC<{
               {tab === 'agents' &&
                 !!user?.tier?.public_api &&
                 isGeneral &&
-                showLogout && (
+                showLogout &&
+                user?.role !== 'USER' && (
                   <div>
                     <PublicComponent />
                   </div>

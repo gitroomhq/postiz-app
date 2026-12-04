@@ -1,3 +1,4 @@
+import dayjs from 'dayjs';
 import {
   Body,
   Controller,
@@ -37,6 +38,8 @@ import {
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import { uniqBy } from 'lodash';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { PermissionsService } from '@gitroom/backend/services/auth/permissions/permissions.service';
 
 @ApiTags('Integrations')
 @Controller('/integrations')
@@ -45,7 +48,9 @@ export class IntegrationsController {
     private _integrationManager: IntegrationManager,
     private _integrationService: IntegrationService,
     private _postService: PostsService,
-    private _refreshIntegrationService: RefreshIntegrationService
+    private _refreshIntegrationService: RefreshIntegrationService,
+    private _automationService: AutomationService,
+    private _permissionsService: PermissionsService
   ) {}
 
   @Post('/provider/:id/connect')
@@ -55,6 +60,19 @@ export class IntegrationsController {
     @Param('id') id: string,
     @Body() body: any
   ) {
+    if (Array.isArray(body?.pages)) {
+      return this._integrationService.saveProviderPages(
+        org.id,
+        id,
+        body.pages,
+        async () =>
+          (
+            await this._permissionsService.check(org.id, org.createdAt, 'USER', [
+              [AuthorizationActions.Create, Sections.CHANNEL],
+            ])
+          ).can(AuthorizationActions.Create, Sections.CHANNEL)
+      );
+    }
     return this._integrationService.saveProviderPage(org.id, id, body);
   }
 
@@ -110,11 +128,15 @@ export class IntegrationsController {
 
   @Get('/list')
   async getIntegrationList(@GetOrgFromRequest() org: Organization) {
+    const list = await this._integrationService.getIntegrationsList(org.id);
+
+    // the permissions of channels connected before they were saved, read in
+    // the background: the next load has them
+    this._integrationService.fillMissingScopes(org.id, list).catch(() => {});
+
     return {
       integrations: await Promise.all(
-        (
-          await this._integrationService.getIntegrationsList(org.id)
-        ).map(async (p) => {
+        list.map(async (p) => {
           const findIntegration = this._integrationManager.getSocialIntegration(
             p.providerIdentifier
           );
@@ -128,7 +150,10 @@ export class IntegrationsController {
             stripLinks: !!findIntegration?.stripLinks?.(),
             picture: p.picture || '/no-picture.jpg',
             identifier: p.providerIdentifier,
-            inBetweenSteps: p.inBetweenSteps,
+            inBetweenSteps: this._integrationService.needsPageSelection(
+              p,
+              findIntegration
+            ),
             refreshNeeded: p.refreshNeeded,
             isCustomFields: !!findIntegration.customFields,
             isChromeExtension: !!findIntegration.isChromeExtension,
@@ -140,8 +165,11 @@ export class IntegrationsController {
             time: JSON.parse(p.postingTimes),
             changeProfilePicture: !!findIntegration?.changeProfilePicture,
             changeNickName: !!findIntegration?.changeNickname,
+            analyticsDays: findIntegration?.analyticsDays?.() || [],
             customer: p.customer,
             additionalSettings: p.additionalSettings || '[]',
+            // the automation actions this channel's permissions allow
+            automations: this._automationService.channelActions(p),
           };
         })
       ),
@@ -371,6 +399,31 @@ export class IntegrationsController {
     );
     if (!integrationProvider) {
       throw new Error('Invalid provider');
+    }
+
+    // Only for a channel that still has to select its page: other channels
+    // post fine past the stored expiration, a failed refresh would flag them.
+    if (
+      this._integrationService.needsPageSelection(
+        getIntegration,
+        integrationProvider
+      ) &&
+      dayjs(getIntegration.tokenExpiration).isBefore(dayjs())
+    ) {
+      const data = await this._refreshIntegrationService.refresh(
+        getIntegration
+      );
+
+      if (!data) {
+        return false;
+      }
+
+      getIntegration.token = data.accessToken;
+      getIntegration.refreshToken = data.refreshToken;
+
+      if (integrationProvider.refreshWait) {
+        await timer(10000);
+      }
     }
 
     if (

@@ -9,7 +9,7 @@ import { useClickOutside } from '@mantine/hooks';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
-import { UserIcon, DropdownArrowIcon } from '@gitroom/frontend/components/ui/icons';
+import { UserIcon } from '@gitroom/frontend/components/ui/icons';
 
 export const SelectCustomer: FC<{
   onChange: (value: string) => void;
@@ -41,7 +41,7 @@ export const SelectCustomer: FC<{
     }
 
     const { x, y, width, height } = ref.current?.getBoundingClientRect();
-    setPos({ top: y + height, left: x });
+    setPos({ top: y + height, left: Math.min(x, window.innerWidth - 270) });
     setOpen(true);
   }, [open]);
 
@@ -112,16 +112,11 @@ export const SelectCustomer: FC<{
         data-tooltip-content={t('select_customer_tooltip', 'Select Customer')}
         onClick={openClose}
         className={clsx(
-          'relative z-[20] cursor-pointer h-[42px] rounded-[8px] pl-[16px] pr-[12px] gap-[8px] border flex items-center',
+          'relative z-[20] cursor-pointer h-[42px] rounded-[8px] px-[12px] border flex items-center',
           open ? 'border-[#612BD3]' : 'border-newColColor'
         )}
       >
-        <div>
-          <UserIcon />
-        </div>
-        <div>
-          <DropdownArrowIcon rotated={open} />
-        </div>
+        <UserIcon />
       </div>
       {open && (
         <div

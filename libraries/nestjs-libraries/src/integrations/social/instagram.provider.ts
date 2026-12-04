@@ -1,6 +1,9 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  AutomationComment,
+  AutomationEvent,
+  AutomationWebhookRequest,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
@@ -18,7 +21,14 @@ import {
 import { InstagramDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/instagram.dto';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
-import { META_GRAPH_API_VERSION } from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import {
+  FacebookProvider,
+  META_GRAPH_API_VERSION,
+} from '@gitroom/nestjs-libraries/integrations/social/facebook.provider';
+import {
+  AutomationAction,
+  requestedScopes,
+} from '@gitroom/nestjs-libraries/integrations/automation.decorator';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
@@ -35,7 +45,12 @@ export class InstagramProvider
 {
   identifier = 'instagram';
   name = 'Instagram\n(Facebook Business)';
+  // one Instagram webhook callback per Meta app, for both logins
+  automationWebhookGroup = 'instagram';
   isBetweenSteps = true;
+  multiAdd = true;
+  pageRequiredToPost = true;
+  noRefreshBeforeCall = true;
   toolTip = 'Instagram must be business and connected to a Facebook page';
   scopes = [
     'instagram_basic',
@@ -46,6 +61,8 @@ export class InstagramProvider
     'instagram_manage_comments',
     'instagram_manage_insights',
   ];
+  // automations: page webhooks and private replies to comments
+  optionalScopes = ['pages_manage_metadata', 'instagram_manage_messages'];
   override maxConcurrentJob = 400;
   editor = 'normal' as const;
   dto = InstagramDto;
@@ -487,7 +504,10 @@ export class InstagramProvider
           `${process.env.FRONTEND_URL}/integrations/social/instagram`
         )}` +
         `&state=${state}` +
-        `&scope=${encodeURIComponent(this.scopes.join(','))}`,
+        `&scope=${encodeURIComponent(requestedScopes(this).join(','))}` +
+        // a permission declined once is only asked again with rerequest, a
+        // reconnect must be able to grant the optional ones
+        `&auth_type=rerequest`,
       codeVerifier: makeSecureId(10),
       state,
     };
@@ -547,6 +567,7 @@ export class InstagramProvider
       expiresIn: dayjs().add(59, 'days').unix() - dayjs().unix(),
       picture: picture?.data?.url || '',
       username: '',
+      scopes: permissions,
     };
   }
 
@@ -574,7 +595,7 @@ export class InstagramProvider
 
     // Fetch pages the user explicitly shared during the OAuth dialog
     await fetchPaginated(
-      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/accounts?fields=id,instagram_business_account,username,name,picture.type(large)&limit=100&access_token=${accessToken}`
+      `https://graph.facebook.com/${META_GRAPH_API_VERSION}/me/accounts?fields=id,instagram_business_account,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
     );
 
     // Also fetch pages via Business Manager API to discover pages
@@ -590,7 +611,7 @@ export class InstagramProvider
           for (const business of bizResponse.data) {
             try {
               await fetchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/owned_pages?fields=id,instagram_business_account,username,name,picture.type(large)&limit=100&access_token=${accessToken}`
+                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/owned_pages?fields=id,instagram_business_account,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
               );
             } catch {
               // Continue with other businesses
@@ -598,7 +619,7 @@ export class InstagramProvider
 
             try {
               await fetchPaginated(
-                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/client_pages?fields=id,instagram_business_account,username,name,picture.type(large)&limit=100&access_token=${accessToken}`
+                `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${business.id}/client_pages?fields=id,instagram_business_account,username,name,access_token,picture.type(large)&limit=100&access_token=${accessToken}`
               );
             } catch {
               // Continue with other businesses
@@ -617,6 +638,7 @@ export class InstagramProvider
         .map(async (p: any) => {
           return {
             pageId: p.id,
+            disabledReason: !p.access_token ? 'not_granted' : undefined,
             ...(await (
               await fetch(
                 `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${p.instagram_business_account.id}?fields=name,profile_picture_url&access_token=${accessToken}`
@@ -632,6 +654,7 @@ export class InstagramProvider
       id: p.id,
       name: p.name,
       picture: { data: { url: p.profile_picture_url } },
+      disabledReason: p.disabledReason,
     }));
   }
 
@@ -645,6 +668,12 @@ export class InstagramProvider
         `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${data.pageId}?fields=access_token,name,picture.type(large)&access_token=${accessToken}`
       )
     ).json();
+
+    if (!access_token) {
+      throw new Error(
+        'Your Facebook user has no permission to manage this page. Ask a page admin for full content access, then reconnect the channel'
+      );
+    }
 
     const { id, name, profile_picture_url, username } = await (
       await fetch(
@@ -1257,20 +1286,40 @@ export class InstagramProvider
       case 'replies': {
         return 'Replies';
       }
+
+      case 'reposts': {
+        return 'Reposts';
+      }
+
+      case 'total_interactions': {
+        return 'Interactions';
+      }
+
+      case 'accounts_engaged': {
+        return 'Accounts Engaged';
+      }
     }
 
     return '';
+  }
+
+  analyticsDays() {
+    return [7, 30];
   }
 
   async analytics(
     id: string,
     token: string,
     date: number,
+    offset = 0,
     type = 'graph.facebook.com'
   ): Promise<AnalyticsData[]> {
     const [accessToken, userToken] = token.split('___');
-    const until = dayjs().startOf('day').unix();
-    const since = dayjs().subtract(date, 'day').unix();
+    // offset moves the window back, its length stays `date` days. No
+    // previous period: follower_count returns only the last 30 days.
+    const end = dayjs().subtract(offset, 'day');
+    const until = end.startOf('day').unix();
+    const since = end.subtract(date, 'day').unix();
 
     const { data, ...all } = await (
       await fetch(
@@ -1283,12 +1332,53 @@ export class InstagramProvider
         `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=likes,views,comments,shares,saves,replies&access_token=${accessToken}&period=day&since=${since}&until=${until}`
       )
     ).json();
-    const analytics = [];
+
+    // Separate requests, so a metric Instagram rejects can't drop the existing ones above
+    // the requests added after the two above never fail the whole response
+    const data3 = await fetch(
+      `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=accounts_engaged,reposts,total_interactions&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+    )
+      .then((res) => res.json())
+      .then((res) => res.data || [])
+      .catch(() => []);
+
+    // A breakdown fails the whole request when one of its metrics doesn't
+    // support it, so each split is asked on its own. The follower split is
+    // documented as follow_type for reach and follower_type for views.
+    const breakdown = async (metrics: string, by: string) => {
+      try {
+        return (
+          (
+            await (
+              await fetch(
+                `https://${type}/${META_GRAPH_API_VERSION}/${id}/insights?metric_type=total_value&metric=${metrics}&breakdown=${by}&access_token=${accessToken}&period=day&since=${since}&until=${until}`
+              )
+            ).json()
+          ).data || []
+        );
+      } catch (err) {
+        return [];
+      }
+    };
+
+    const [byContentType, reachByFollowers, viewsByFollowers] =
+      await Promise.all([
+        breakdown(
+          'views,reach,total_interactions,likes,comments,shares,saves',
+          'media_product_type'
+        ),
+        breakdown('reach', 'follow_type'),
+        breakdown('views', 'follower_type'),
+      ]);
+
+    const analytics: any[] = [];
 
     analytics.push(
       ...(data?.map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
+        // reach counts unique accounts per day, new followers add up
+        aggregation: d.name === 'reach' ? 'average' : 'sum',
         data: d.values.map((v: any) => ({
           total: v.value,
           date: dayjs(v.end_time).format('YYYY-MM-DD'),
@@ -1297,19 +1387,86 @@ export class InstagramProvider
     );
 
     analytics.push(
-      ...data2.map((d: any) => ({
+      ...[...(data2 || []), ...(data3 || [])].map((d: any) => ({
         label: this.setTitle(d.name),
         percentageChange: 5,
         data: [
           {
-            total: d.total_value.value,
-            date: dayjs().format('YYYY-MM-DD'),
+            total: d.total_value?.value,
+            date: end.format('YYYY-MM-DD'),
           },
         ],
       }))
     );
 
+    // Each split goes inside the card of its metric. The content type request
+    // creates a card its plain request didn't return.
+    const addBreakdowns = (
+      list: any[],
+      label: string,
+      names: Record<string, string>,
+      create: boolean
+    ) => {
+      for (const d of list) {
+        let card = analytics.find((p) => p.label === this.setTitle(d.name));
+        if (!card && create) {
+          card = {
+            label: this.setTitle(d.name),
+            percentageChange: 5,
+            data: [
+              {
+                total: d.total_value?.value || 0,
+                date: end.format('YYYY-MM-DD'),
+              },
+            ],
+          };
+          analytics.push(card);
+        }
+
+        const breakdowns = this.toBreakdown(
+          label,
+          this.breakdownValues(d),
+          names
+        );
+        if (card && breakdowns.length) {
+          card.breakdowns = [...(card.breakdowns || []), ...breakdowns];
+        }
+      }
+    };
+
+    addBreakdowns(
+      byContentType,
+      'Content type',
+      {
+        post: 'Posts',
+        carousel_container: 'Carousels',
+        reel: 'Reels',
+        reels: 'Reels',
+        story: 'Stories',
+        ad: 'Ads',
+      },
+      true
+    );
+
+    const followers = {
+      follower: 'Followers',
+      non_follower: 'Non-followers',
+    };
+    addBreakdowns(reachByFollowers, 'Audience', followers, false);
+    addBreakdowns(viewsByFollowers, 'Audience', followers, false);
+
     return analytics;
+  }
+
+  // { dimension value: count } of the first breakdown of an insights metric
+  private breakdownValues(metric: any): Record<string, number> {
+    return (metric?.total_value?.breakdowns?.[0]?.results || []).reduce(
+      (all: Record<string, number>, result: any) => ({
+        ...all,
+        [result.dimension_values?.[0]]: result.value,
+      }),
+      {}
+    );
   }
 
   music(accessToken: string, data: { q: string }) {
@@ -1374,30 +1531,111 @@ export class InstagramProvider
     token: string,
     postId: string,
     date: number,
+    integration?: Integration,
     type = 'graph.facebook.com'
   ): Promise<AnalyticsData[]> {
     const [accessToken, userToken] = token.split('___');
     const today = dayjs().format('YYYY-MM-DD');
-
-    try {
-      // Fetch media insights from Instagram Graph API
+    const loadMetrics = async (metrics: string, breakdown = '') => {
       const { data } = await (
         await fetch(
-          `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=views,reach,saved,likes,comments,shares&access_token=${accessToken}`
+          `https://${type}/${META_GRAPH_API_VERSION}/${postId}/insights?metric=${metrics}${
+            breakdown ? `&breakdown=${breakdown}` : ''
+          }&access_token=${accessToken}`
+        )
+      ).json();
+      return data || [];
+    };
+
+    try {
+      const { media_product_type } = await (
+        await fetch(
+          `https://${type}/${META_GRAPH_API_VERSION}/${postId}?fields=media_product_type&access_token=${accessToken}`
         )
       ).json();
 
-      if (!data || data.length === 0) {
+      // Each media type supports different metrics, and asking for one it
+      // doesn't support fails the whole request: the newer metrics are asked
+      // separately, so they can't drop the base ones
+      const [baseMetrics, extraMetrics] =
+        media_product_type === 'REELS'
+          ? [
+              'views,reach,saved,likes,comments,shares',
+              'reposts,total_interactions,ig_reels_avg_watch_time,ig_reels_video_view_total_time,reels_skip_rate',
+            ]
+          : media_product_type === 'STORY'
+          ? [
+              'views,reach,saved,likes,comments,shares',
+              'replies,total_interactions,follows,profile_visits,navigation',
+            ]
+          : [
+              'views,reach,saved,likes,comments,shares',
+              'reposts,total_interactions,follows,profile_visits',
+            ];
+
+      // The metric of each media type that Instagram splits by action, asked
+      // on its own since only that metric supports the breakdown
+      const split =
+        media_product_type === 'STORY'
+          ? {
+              metric: 'navigation',
+              by: 'story_navigation_action_type',
+              label: 'Story Navigation',
+              names: {
+                tap_forward: 'Tap forward',
+                tap_back: 'Tap back',
+                tap_exit: 'Exit',
+                swipe_forward: 'Swipe forward',
+              },
+            }
+          : media_product_type === 'REELS'
+          ? undefined
+          : {
+              metric: 'profile_activity',
+              by: 'action_type',
+              label: 'Profile Activity',
+              names: {
+                bio_link_clicked: 'Bio link',
+                call: 'Call',
+                email: 'Email',
+                text: 'Text',
+                direction: 'Directions',
+                other: 'Other',
+              },
+            };
+
+      // The metrics every media type was asked before, so they come back the
+      // same; a story, which doesn't support them all, then gets its own
+      const loadBase = async () => {
+        const loaded = await loadMetrics(baseMetrics);
+        return loaded.length || media_product_type !== 'STORY'
+          ? loaded
+          : loadMetrics('views,reach,shares');
+      };
+
+      // Fetch media insights from Instagram Graph API
+      const [base, extra, splitData] = await Promise.all([
+        loadBase(),
+        loadMetrics(extraMetrics),
+        split ? loadMetrics(split.metric, split.by) : [],
+      ]);
+      const data = [...base, ...extra];
+
+      if (data.length === 0 && splitData.length === 0) {
         return [];
       }
 
       const result: AnalyticsData[] = [];
 
       for (const metric of data) {
-        const value = metric.values?.[0]?.value;
+        const value = metric.values
+          ? metric.values[0]?.value
+          : metric.total_value?.value;
         if (value === undefined) continue;
 
         let label = '';
+        let total = value;
+        let average = false;
 
         switch (metric.name) {
           case 'views':
@@ -1421,15 +1659,73 @@ export class InstagramProvider
           case 'shares':
             label = 'Shares';
             break;
+          case 'reposts':
+            label = 'Reposts';
+            break;
+          case 'total_interactions':
+            label = 'Interactions';
+            break;
+          case 'follows':
+            label = 'Follows';
+            break;
+          case 'profile_visits':
+            label = 'Profile Visits';
+            break;
+          case 'replies':
+            label = 'Replies';
+            break;
+          case 'navigation':
+            label = 'Story Navigation';
+            break;
+          // Watch times come in milliseconds
+          case 'ig_reels_avg_watch_time':
+            label = 'Average Seconds Watched';
+            total = Math.round(Number(value) / 1000);
+            break;
+          case 'ig_reels_video_view_total_time':
+            label = 'Minutes Watched';
+            total = Math.round(Number(value) / 60000);
+            break;
+          case 'reels_skip_rate':
+            label = 'Skip Rate';
+            average = true;
+            break;
         }
 
         if (label) {
           result.push({
             label,
             percentageChange: 0,
-            data: [{ total: String(value), date: today }],
+            ...(average ? { average } : {}),
+            data: [{ total: String(total), date: today }],
           });
         }
+      }
+
+      // The split goes inside the card of its metric, created when the metric
+      // is only asked with the breakdown (profile activity)
+      for (const metric of splitData) {
+        const breakdowns = this.toBreakdown(
+          'Action',
+          this.breakdownValues(metric),
+          split?.names
+        );
+        if (!split || !breakdowns.length) {
+          continue;
+        }
+
+        let card = result.find((p) => p.label === split.label);
+        if (!card) {
+          card = {
+            label: split.label,
+            percentageChange: 0,
+            data: [
+              { total: String(metric.total_value?.value || 0), date: today },
+            ],
+          };
+          result.push(card);
+        }
+        card.breakdowns = [...(card.breakdowns || []), ...breakdowns];
       }
 
       return result;
@@ -1437,5 +1733,170 @@ export class InstagramProvider
       console.error('Error fetching Instagram post analytics:', err);
       return [];
     }
+  }
+
+  async automationVerification(
+    request: AutomationWebhookRequest,
+    secret = process.env.FACEBOOK_APP_SECRET
+  ) {
+    return FacebookProvider.metaWebhookVerification(request, secret);
+  }
+
+  // the channel's token is the page's, Instagram Login channels have no such
+  // read, their permissions stay the ones they connected with
+  async grantedScopes(integration: Integration) {
+    const [accessToken] = integration.token.split('___');
+    return FacebookProvider.metaGrantedScopes(accessToken);
+  }
+
+  automationEvents(payload: any): AutomationEvent[] {
+    const comments = (payload?.entry || []).flatMap((entry: any) => {
+      // Facebook Login apps deliver a "changes" array, Instagram Login apps
+      // can deliver the field and value directly on the entry
+      const changes = entry?.changes?.length
+        ? entry.changes
+        : entry?.field
+        ? [{ field: entry.field, value: entry.value }]
+        : [];
+
+      return changes
+        .filter((change: any) => {
+          const value = change?.value;
+          return (
+            change?.field === 'comments' &&
+            FacebookProvider.isMetaId(entry?.id) &&
+            FacebookProvider.isMetaId(value?.id || value?.comment_id) &&
+            FacebookProvider.isMetaId(value?.media?.id) &&
+            // top level comments only: the automation's own reply is a reply
+            !value?.parent_id &&
+            // the person is needed to answer them once
+            FacebookProvider.isMetaId(value?.from?.id) &&
+            // never the account itself
+            String(value?.from?.id || '') !== String(entry.id)
+          );
+        })
+        .map((change: any): AutomationEvent => {
+          const value = change.value;
+          const commentId = String(value.id || value.comment_id);
+          return {
+            type: 'comment',
+            accountId: String(entry.id),
+            postIds: [String(value.media.id)],
+            commentId,
+            senderId: String(value.from.id),
+            senderName: value.from?.username,
+            text: String(value.text || ''),
+          };
+        });
+    });
+
+    return [...comments, ...FacebookProvider.metaMessageEvents(payload)];
+  }
+
+  async subscribeToAutomations(
+    integration: Integration,
+    type = 'graph.facebook.com',
+    fields = ['feed'],
+    appId = process.env.FACEBOOK_APP_ID
+  ) {
+    const [accessToken] = integration.token.split('___');
+
+    // installs the app on the account (the page for Facebook Login), the
+    // Instagram fields themselves are chosen in the app dashboard
+    await FacebookProvider.metaSubscribe(
+      this.fetch.bind(this),
+      type,
+      accessToken,
+      appId,
+      fields,
+      // a page token (Facebook Login) shares the page with its Facebook channel
+      type === 'graph.facebook.com'
+    );
+  }
+
+  async automationCommentExists(
+    integration: Integration,
+    comment: AutomationComment,
+    type = 'graph.facebook.com'
+  ) {
+    const [accessToken] = integration.token.split('___');
+    return FacebookProvider.metaCommentExists(
+      `https://${type}/${META_GRAPH_API_VERSION}/${encodeURIComponent(
+        comment.id
+      )}?fields=from,media,timestamp&access_token=${accessToken}`,
+      comment,
+      { from: 'from', post: 'media', time: 'timestamp' }
+    );
+  }
+
+  @AutomationAction({
+    type: 'reply',
+    title: 'Reply to the comment',
+    description: 'A public reply under the comment',
+    scopes: ['instagram_manage_comments', 'pages_manage_metadata'],
+    maxLength: 2200,
+    linksClickable: false,
+  })
+  async automationReply(
+    integration: Integration,
+    comment: AutomationComment,
+    message: string,
+    type = 'graph.facebook.com'
+  ) {
+    const [accessToken] = integration.token.split('___');
+    const { id } = await (
+      await this.fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/${
+          encodeURIComponent(comment.id)
+        }/replies?message=${encodeURIComponent(
+          message
+        )}&access_token=${accessToken}`,
+        {
+          method: 'POST',
+          signal: AbortSignal.timeout(60000),
+        },
+        'automation reply'
+      )
+    ).json();
+
+    return { id };
+  }
+
+  @AutomationAction({
+    type: 'dm',
+    title: 'Send a DM',
+    description: 'A private message to the person who commented',
+    scopes: ['instagram_manage_messages', 'pages_manage_metadata'],
+    maxLength: 1000,
+    linksClickable: true,
+  })
+  async automationDm(
+    integration: Integration,
+    comment: AutomationComment,
+    message: string,
+    type = 'graph.facebook.com'
+  ) {
+    const [accessToken] = integration.token.split('___');
+
+    // a private reply: one per comment, within 7 days of it
+    const { message_id, recipient_id } = await (
+      await this.fetch(
+        `https://${type}/${META_GRAPH_API_VERSION}/me/messages?access_token=${accessToken}`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            recipient: { comment_id: comment.id },
+            message: { text: message },
+          }),
+          signal: AbortSignal.timeout(60000),
+        },
+        'automation dm'
+      )
+    ).json();
+
+    return { id: message_id, recipientId: recipient_id };
   }
 }

@@ -37,6 +37,8 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
   ];
   override maxConcurrentJob = 20; // Threads limits are per profile
   refreshCron = true;
+  // User insights accept since/until back to April 13, 2024
+  analyticsPreviousPeriod = true;
 
   editor = 'normal' as const;
   dto = ThreadsDto;
@@ -770,13 +772,21 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  analyticsDays() {
+    return [7, 30];
+  }
+
   async analytics(
     id: string,
     accessToken: string,
-    date: number
+    date: number,
+    offset = 0
   ): Promise<AnalyticsData[]> {
-    const until = dayjs().endOf('day').unix();
-    const since = dayjs().subtract(date, 'day').unix();
+    // offset moves the window back, its length stays `date` days
+    // an earlier window ends the day before the current one starts
+    const end = dayjs().subtract(offset ? offset + 1 : 0, 'day');
+    const until = end.endOf('day').unix();
+    const since = end.subtract(date, 'day').unix();
 
     const { data, ...all } = await (
       await fetch(
@@ -788,8 +798,10 @@ export class ThreadsProvider extends SocialAbstract implements SocialProvider {
       data?.map((d: any) => ({
         label: capitalize(d.name),
         percentageChange: 5,
+        // views comes per day, the others as one total of the period
+        aggregation: 'sum',
         data: d.total_value
-          ? [{ total: d.total_value.value, date: dayjs().format('YYYY-MM-DD') }]
+          ? [{ total: d.total_value.value, date: end.format('YYYY-MM-DD') }]
           : d.values.map((v: any) => ({
               total: v.value,
               date: dayjs(v.end_time).format('YYYY-MM-DD'),

@@ -33,6 +33,8 @@ model Organization {
   buyerOrganization   MessagesGroup[]
   notifications       Notifications[]
   plugs               Plugs[]
+  automations         Automation[]
+  automationRuns      AutomationRun[]
   post                Post[]               @relation("organization")
   submittedPost       Post[]               @relation("submittedForOrg")
   sets                Sets[]
@@ -285,6 +287,8 @@ model Credits {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
   type           String       @default("ai_images")
+  mediaId        String?
+  source         String?
   organization   Organization @relation(fields: [organizationId], references: [id])
 
   @@index([organizationId])
@@ -391,6 +395,9 @@ model Integration {
   customerId            String?
   rootInternalId        String?
   additionalSettings    String?                @default("[]")
+  // JSON array of the permissions granted at the last connect, null when the
+  // provider does not report them or the channel was connected before
+  scopes                String?
   exisingPlugData       ExisingPlugData[]
   customer              Customer?              @relation(fields: [customerId], references: [id])
   organization          Organization           @relation(fields: [organizationId], references: [id])
@@ -400,6 +407,7 @@ model Integration {
   posts                 Post[]
 
   @@unique([organizationId, internalId])
+  @@index([internalId])
   @@index([rootInternalId])
   @@index([organizationId])
   @@index([providerIdentifier])
@@ -472,6 +480,10 @@ model Post {
   parentPostId               String?
   releaseId                  String?
   releaseURL                 String?
+  publishedAt                DateTime?
+  // the automation that runs on the comments of this post, a plain column
+  // without a foreign key so adding it never locks the posts table
+  automationId               String?
   settings                   String?
   image                      String?
   submittedForOrderId        String?
@@ -514,6 +526,7 @@ model Post {
   @@index([lastMessageId])
   @@index([createdAt])
   @@index([integrationId])
+  @@index([releaseId])
 }
 
 model Notifications {
@@ -629,6 +642,81 @@ model Plugs {
 
   @@unique([plugFunction, integrationId])
   @@index([organizationId])
+}
+
+model Automation {
+  id             String          @id @default(uuid())
+  organizationId String
+  name           String
+  platform       String
+  // JSON: { trigger: { match, keywords, exclude }, reply?: string[], dm?: string[] }
+  data           String
+  // runs on every post of these channels that has no automation of its own
+  channels       String[]        @default([])
+  activated      Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  deletedAt      DateTime?
+  organization   Organization    @relation(fields: [organizationId], references: [id])
+  runs           AutomationRun[]
+
+  @@index([organizationId])
+  @@index([deletedAt])
+}
+
+// One person that triggered an automation on one post. It is also the
+// redelivery dedup (the platform's comment id) and the run log.
+model AutomationRun {
+  id             String              @id @default(uuid())
+  organizationId String
+  automationId   String
+  integrationId  String
+  // the platform and its id of the account: an opt-out follows the account,
+  // also when its channel is deleted and added again
+  platform       String
+  accountId      String
+  // the Postiz post, empty for a post published outside Postiz
+  postId         String?
+  // the platform's id of the commented post
+  releaseId      String
+  eventId        String
+  senderId       String
+  senderName     String?
+  text           String
+  status         AutomationRunStatus @default(QUEUED)
+  reason         String?
+  replyId        String?
+  messageId      String?
+  // the id the person has in private messages, Facebook gives a different
+  // one than in comments, a STOP arrives with this one
+  recipientId    String?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  automation     Automation          @relation(fields: [automationId], references: [id])
+  organization   Organization        @relation(fields: [organizationId], references: [id])
+
+  @@unique([integrationId, eventId])
+  @@unique([automationId, releaseId, senderId])
+  @@index([organizationId, status, createdAt])
+  @@index([organizationId, senderId, createdAt])
+  @@index([integrationId, status, createdAt])
+  @@index([automationId, senderId, createdAt])
+  @@index([platform, accountId, senderId])
+  @@index([platform, accountId, recipientId])
+  @@index([postId])
+  @@index([createdAt])
+}
+
+// A person that answered STOP to an automated message of an account, kept
+// by the platform's account id so it survives a reconnect of the channel
+model AutomationOptOut {
+  id        String   @id @default(uuid())
+  platform  String
+  accountId String
+  senderId  String
+  createdAt DateTime @default(now())
+
+  @@unique([platform, accountId, senderId])
 }
 
 model ExisingPlugData {
@@ -1823,6 +1911,13 @@ enum CreationMethod {
   API
   AUTOPOST
   CLI
+}
+
+enum AutomationRunStatus {
+  QUEUED
+  SENT
+  SKIPPED
+  FAILED
 }
 
 enum ShortLinkPreference {

@@ -5,7 +5,10 @@ import {
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import {
+  BadBody,
+  SocialAbstract,
+} from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { Integration } from '@prisma/client';
 import { DiscordDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/discord.dto';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
@@ -187,6 +190,18 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
     }, this.identifier);
   }
 
+  private async assertChannelInGuild(guildId: string, channel: string) {
+    const allowed = await this.channels('', {}, guildId);
+    if (!allowed.some((p: { id: string }) => p.id === String(channel))) {
+      throw new BadBody(
+        this.identifier,
+        JSON.stringify({ channel }),
+        '{}',
+        'The selected channel does not belong to the connected Discord server'
+      );
+    }
+  }
+
   async post(
     id: string,
     accessToken: string,
@@ -194,6 +209,7 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
   ): Promise<PostResponse[]> {
     const [firstPost] = postDetails;
     const channel = firstPost.settings.channel;
+    await this.assertChannelInGuild(id, channel);
 
     const data = await this.sendMessageWithMedia(
       channel,
@@ -221,6 +237,7 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
   ): Promise<PostResponse[]> {
     const [commentPost] = postDetails;
     const channel = commentPost.settings.channel;
+    await this.assertChannelInGuild(id, channel);
 
     // For Discord, we create a thread from the original message for comments
     // If we don't have a thread yet, create one

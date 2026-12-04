@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   ClientInformation,
   PostDetails,
   PostResponse,
@@ -133,5 +134,15 @@ export class MastodonCustomProvider extends MastodonProvider {
       this.instanceUrl(integration),
       postDetails
     );
+  }
+
+  override async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number,
+    integration?: Integration
+  ): Promise<AnalyticsData[]> {
+    return this.dynamicPostAnalytics(this.instanceUrl(integration), postId);
   }
 }

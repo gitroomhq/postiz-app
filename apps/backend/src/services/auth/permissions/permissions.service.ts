@@ -36,6 +36,21 @@ export class PermissionsService {
     };
   }
 
+  // how many more channels the plan takes, counted like the CHANNEL check
+  // below; undefined when there is no limit
+  async channelsLeft(orgId: string) {
+    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+      return undefined;
+    }
+    const { subscription, options } = await this.getPackageOptions(orgId);
+    const used = (
+      await this._integrationService.getIntegrationsList(orgId)
+    ).filter((f) => !f.refreshNeeded).length;
+    return (
+      Math.max(options.channel || 0, subscription?.totalChannels || 0) - used
+    );
+  }
+
   async check(
     orgId: string,
     created_at: Date,

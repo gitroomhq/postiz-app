@@ -28,6 +28,7 @@ import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/me
 import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto';
 import { ChangePostStatusDto } from '@gitroom/nestjs-libraries/dtos/posts/change.post.status.dto';
 import { UpdatePostSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/update.post.settings.dto';
+import { UpdatePostAttachmentsDto } from '@gitroom/nestjs-libraries/dtos/posts/update.post.attachments.dto';
 import {
   AuthorizationActions,
   Sections,
@@ -155,9 +156,10 @@ export class PublicIntegrationsController {
       {
         ...rawBody,
         // a date per channel is a dashboard feature, the public API keeps one
-        // date for the whole request
+        // date for the whole request. Automations are not part of the public
+        // API yet.
         posts: Array.isArray(rawBody?.posts)
-          ? rawBody.posts.map((post: any) => omit(post, 'date'))
+          ? rawBody.posts.map((post: any) => omit(post, 'date', 'automationId'))
           : rawBody?.posts,
       },
       org.id,
@@ -420,7 +422,8 @@ export class PublicIntegrationsController {
       return await this._integrationService.createConnectLink(
         org.id,
         body.integration,
-        body.redirectUrl
+        body.redirectUrl,
+        body.allowMultiple
       );
     } catch (err) {
       // Refused integrations keep this route's { msg } error shape
@@ -666,6 +669,21 @@ export class PublicIntegrationsController {
       org.id,
       id,
       body.settings,
+      'API'
+    );
+  }
+
+  @Put('/posts/:id/attachments')
+  async updatePostAttachments(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdatePostAttachmentsDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._postsService.updatePostAttachments(
+      org.id,
+      id,
+      body.attachments,
       'API'
     );
   }

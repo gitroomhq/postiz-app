@@ -8,7 +8,10 @@ const AuthenticationComponent = () => {
   const t = useT();
   const user = useUser();
 
-  const methods: Record<string, { label: string; showEmail: boolean }> = {
+  const methods: Record<
+    string,
+    { label: string; showEmail: boolean; showId?: boolean }
+  > = {
     LOCAL: {
       label: t('auth_method_local', 'Email and password'),
       showEmail: true,
@@ -19,11 +22,17 @@ const AuthenticationComponent = () => {
     FARCASTER: {
       label: t('auth_method_farcaster', 'Farcaster'),
       showEmail: false,
+      showId: true,
     },
-    WALLET: { label: t('auth_method_wallet', 'Wallet'), showEmail: false },
+    WALLET: {
+      label: t('auth_method_wallet', 'Wallet'),
+      showEmail: false,
+      showId: true,
+    },
     GENERIC: {
       label: t('auth_method_generic', 'Single sign-on'),
       showEmail: false,
+      showId: true,
     },
   };
 
@@ -40,6 +49,11 @@ const AuthenticationComponent = () => {
         <div className="text-[14px]">{method.label}</div>
         {method.showEmail && (
           <div className="text-[14px] text-textItemBlur">{user.email}</div>
+        )}
+        {method.showId && (
+          <div className="text-[14px] text-textItemBlur">
+            {t('user_id', 'User ID')}: {user.id}
+          </div>
         )}
       </div>
     </div>

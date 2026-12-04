@@ -17,6 +17,7 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 const GenerateTab = observer(({ store }: any) => {
   const inputRef = React.useRef<any>(null);
   const [image, setImage] = React.useState(null);
+  const [creditId, setCreditId] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const { billingEnabled } = useVariables();
   const fetch = useFetch();
@@ -72,6 +73,7 @@ const GenerateTab = observer(({ store }: any) => {
     mutate();
     const newData = await req.json();
     setImage(newData.output);
+    setCreditId(newData.creditId || null);
   };
   return (
     <>
@@ -117,6 +119,7 @@ const GenerateTab = observer(({ store }: any) => {
             if (element && element.type === 'svg' && element.contentEditable) {
               element.set({
                 maskSrc: src,
+                custom: { ...element.custom, creditId },
               });
               return;
             }
@@ -127,6 +130,7 @@ const GenerateTab = observer(({ store }: any) => {
             ) {
               element.set({
                 src: src,
+                custom: { ...element.custom, creditId },
               });
               return;
             }
@@ -140,6 +144,7 @@ const GenerateTab = observer(({ store }: any) => {
               height,
               x,
               y,
+              custom: { creditId },
             });
           }}
           rowsNumber={1}

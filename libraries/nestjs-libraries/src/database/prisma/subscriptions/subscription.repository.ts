@@ -4,7 +4,6 @@ import {
   PrismaTransaction,
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import dayjs from 'dayjs';
-import { Organization } from '@prisma/client';
 
 @Injectable()
 export class SubscriptionRepository {
@@ -13,7 +12,10 @@ export class SubscriptionRepository {
     private readonly _organization: PrismaRepository<'organization'>,
     private readonly _user: PrismaRepository<'user'>,
     private readonly _credits: PrismaRepository<'credits'>,
-    private _usedCodes: PrismaRepository<'usedCodes'>
+    private _usedCodes: PrismaRepository<'usedCodes'>,
+    private _media: PrismaRepository<'media'>,
+    private _clipping: PrismaRepository<'clipping'>,
+    private _transaction: PrismaTransaction
   ) {}
 
   getUserAccount(userId: string) {
@@ -273,29 +275,57 @@ export class SubscriptionRepository {
     return load?.[0]?._sum?.credits || 0;
   }
 
-  async useCredit<T>(
-    org: Organization,
-    type = 'ai_images',
-    func: () => Promise<T>
+  // Requests at the same moment would all see the same sum and all get a
+  // credit, so the update takes the row of the organization first: the next
+  // request waits on it until this one commits and then counts its credit too
+  reserveCredit(
+    organizationId: string,
+    type: string,
+    limit?: { from: dayjs.Dayjs; max: number }
   ) {
-    const data = await this._credits.model.credits.create({
-      data: {
-        organizationId: org.id,
-        credits: 1,
-        type,
-      },
-    });
+    const data = {
+      organizationId,
+      credits: 1,
+      type,
+    };
 
-    try {
-      return await func();
-    } catch (err) {
-      await this._credits.model.credits.delete({
+    if (!limit) {
+      return this._credits.model.credits.create({
+        data,
+        select: { id: true },
+      });
+    }
+
+    return this._transaction.model.$transaction(async (tx) => {
+      await tx.organization.update({
+        where: { id: organizationId },
+        data: { updatedAt: new Date() },
+        select: { id: true },
+      });
+
+      const used = await tx.credits.groupBy({
+        by: ['organizationId'],
         where: {
-          id: data.id,
+          organizationId,
+          type,
+          createdAt: {
+            gte: limit.from.toDate(),
+          },
+        },
+        _sum: {
+          credits: true,
         },
       });
-      throw err;
-    }
+
+      if ((used?.[0]?._sum?.credits || 0) >= limit.max) {
+        return null;
+      }
+
+      return tx.credits.create({
+        data,
+        select: { id: true },
+      });
+    });
   }
 
   // The caller picks the id, so charging the same work twice is one row
@@ -327,6 +357,115 @@ export class SubscriptionRepository {
       where: {
         id,
         organizationId,
+      },
+    });
+  }
+
+  // A grant is a negative usage row, so past usage rows stay untouched
+  grantCredits(
+    organizationId: string,
+    grants: { type: string; credits: number }[]
+  ) {
+    return this._credits.model.credits.createMany({
+      data: grants.map((grant) => ({
+        organizationId,
+        type: grant.type,
+        credits: -grant.credits,
+      })),
+    });
+  }
+
+  async getGrantedCreditsFrom(
+    organizationId: string,
+    from: dayjs.Dayjs,
+    type: string
+  ) {
+    const load = await this._credits.model.credits.aggregate({
+      where: {
+        organizationId,
+        type,
+        credits: {
+          lt: 0,
+        },
+        createdAt: {
+          gte: from.toDate(),
+        },
+      },
+      _sum: {
+        credits: true,
+      },
+    });
+
+    return -(load?._sum?.credits || 0);
+  }
+
+  // Only unlinked image and video usage of the same organization, so an id
+  // sent by a client cannot point another organization's credit at its media
+  updateCreditsUsage(
+    organizationId: string,
+    ids: string[],
+    data: { mediaId?: string; source?: string }
+  ) {
+    return this._credits.model.credits.updateMany({
+      where: {
+        id: { in: ids },
+        organizationId,
+        type: { in: ['ai_images', 'ai_videos'] },
+        credits: { gt: 0 },
+        mediaId: null,
+      },
+      data,
+    });
+  }
+
+  getCreditsUsage(organizationId: string, from: dayjs.Dayjs, to?: dayjs.Dayjs) {
+    return this._credits.model.credits.findMany({
+      where: {
+        organizationId,
+        createdAt: {
+          gte: from.toDate(),
+          ...(to ? { lt: to.toDate() } : {}),
+        },
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        type: true,
+        credits: true,
+        createdAt: true,
+        mediaId: true,
+        source: true,
+      },
+    });
+  }
+
+  async hasCreditsBefore(organizationId: string, before: dayjs.Dayjs) {
+    return !!(await this._credits.model.credits.findFirst({
+      where: {
+        organizationId,
+        createdAt: { lt: before.toDate() },
+      },
+      select: { id: true },
+    }));
+  }
+
+  getMediaPaths(organizationId: string, ids: string[]) {
+    return this._media.model.media.findMany({
+      where: { id: { in: ids }, organizationId },
+      select: { id: true, path: true },
+    });
+  }
+
+  getClippingsClips(organizationId: string, ids: string[]) {
+    return this._clipping.model.clipping.findMany({
+      where: { id: { in: ids }, organizationId },
+      select: {
+        id: true,
+        clips: {
+          where: { status: 'completed', path: { not: null } },
+          orderBy: { createdAt: 'asc' },
+          select: { id: true, title: true, path: true },
+        },
       },
     });
   }

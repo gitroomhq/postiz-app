@@ -5,12 +5,26 @@ import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
-import { BillingHistory } from '@gitroom/frontend/components/billing/billing.history.component';
+import {
+  BillingHistory,
+  MIN_AMOUNT,
+  useInvoices,
+} from '@gitroom/frontend/components/billing/billing.history.component';
 
 export const InvoicesComponent: FC = () => {
   const { billingEnabled, isGeneral } = useVariables();
-  const { openModal } = useModals();
   const user = useUser();
+
+  if (!billingEnabled || !isGeneral || user?.role === 'USER') {
+    return null;
+  }
+
+  return <InvoicesIcon />;
+};
+
+const InvoicesIcon: FC = () => {
+  const { openModal } = useModals();
+  const { data } = useInvoices();
   const t = useT();
 
   const handleClick = useCallback(() => {
@@ -21,7 +35,7 @@ export const InvoicesComponent: FC = () => {
     });
   }, []);
 
-  if (!billingEnabled || !isGeneral || user?.role === 'USER') {
+  if (!data?.some((invoice) => invoice.amount >= MIN_AMOUNT)) {
     return null;
   }
 

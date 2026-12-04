@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
@@ -28,6 +29,7 @@ import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/we
 import {
   getSsrfSafeAxios,
   getSsrfSafeDispatcher,
+  getSsrfSafeFetch,
 } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import sharp from 'sharp';
 import { Plug } from '@gitroom/helpers/decorators/plug.decorator';
@@ -317,9 +319,10 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     const body = JSON.parse(Buffer.from(params.code, 'base64').toString());
 
     // Bluesky talks to a user-supplied service URL via BskyAgent (not our
-    // `this.fetch`), so the undici SSRF dispatcher can't intercept it. Validate
-    // the URL here — the connection chokepoint — so an internal/private address
-    // can never be saved as an integration. Opt-out matches the dispatcher env.
+    // `this.fetch`). Every agent gets `getSsrfSafeFetch()` so its requests,
+    // redirects and the PDS from the DID document included, are checked at
+    // connect time; this check also stops an internal address from being saved
+    // as an integration. Opt-out matches the dispatcher env.
     if (
       process.env.DISABLE_SSRF_PROTECTION !== 'true' &&
       !(await isSafePublicHttpsUrl(body.service))
@@ -330,6 +333,7 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     try {
       const agent = new BskyAgent({
         service: body.service,
+        fetch: getSsrfSafeFetch(),
       });
 
       const {
@@ -377,6 +381,7 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     );
     const agent = new BskyAgent({
       service: body.service,
+      fetch: getSsrfSafeFetch(),
     });
 
     try {
@@ -845,6 +850,84 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  // postId is the at:// post URI. Read from the public AppView: it needs no
+  // login (the stored accessJwt is short-lived and createSession is strictly
+  // rate limited) and indexes posts from every PDS, self-hosted ones included.
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    try {
+      const data = await (
+        await fetch(
+          `https://public.api.bsky.app/xrpc/app.bsky.feed.getPosts?uris=${encodeURIComponent(
+            postId
+          )}`
+        )
+      ).json();
+
+      const post = data?.posts?.[0];
+
+      if (!post) {
+        return [];
+      }
+
+      const result: AnalyticsData[] = [];
+
+      if (post.likeCount !== undefined) {
+        result.push({
+          label: 'Likes',
+          percentageChange: 0,
+          data: [{ total: String(post.likeCount), date: today }],
+        });
+      }
+
+      if (post.repostCount !== undefined) {
+        result.push({
+          label: 'Reposts',
+          percentageChange: 0,
+          data: [{ total: String(post.repostCount), date: today }],
+        });
+      }
+
+      if (post.replyCount !== undefined) {
+        result.push({
+          label: 'Replies',
+          percentageChange: 0,
+          data: [{ total: String(post.replyCount), date: today }],
+        });
+      }
+
+      if (post.quoteCount !== undefined) {
+        result.push({
+          label: 'Quotes',
+          percentageChange: 0,
+          data: [{ total: String(post.quoteCount), date: today }],
+        });
+      }
+
+      if (post.bookmarkCount !== undefined) {
+        result.push({
+          label: 'Bookmarks',
+          percentageChange: 0,
+          data: [{ total: String(post.bookmarkCount), date: today }],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      console.error(
+        'Error fetching Bluesky post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
+  }
+
   @Plug({
     identifier: 'bluesky-autoRepostPost',
     title: 'Auto Repost Posts',
@@ -872,6 +955,7 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     );
     const agent = new BskyAgent({
       service: body.service,
+      fetch: getSsrfSafeFetch(),
     });
 
     await agent.login({
@@ -933,6 +1017,7 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
     );
     const agent = new BskyAgent({
       service: body.service,
+      fetch: getSsrfSafeFetch(),
     });
 
     await agent.login({
@@ -989,6 +1074,7 @@ export class BlueskyProvider extends SocialAbstract implements SocialProvider {
 
     const agent = new BskyAgent({
       service: body.service,
+      fetch: getSsrfSafeFetch(),
     });
 
     await agent.login({
