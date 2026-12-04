@@ -422,6 +422,7 @@ export class UsersController {
       tt: TrackEnum;
       fbclid?: string;
       twclid?: string;
+      li_fat_id?: string;
       additional: Record<string, any>;
     }
   ) {

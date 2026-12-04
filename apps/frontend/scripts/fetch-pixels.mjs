@@ -3,12 +3,12 @@ import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The ads pixels are served from our own domain (/f.js, /x.js), adblockers
-// block the platforms' CDNs. Downloaded like g.js, on install (for dev) and
-// before each build (the build is where the NEXT_PUBLIC_* ids are always set),
-// so they stay on the platform's latest version. A pixel is only downloaded when
-// its id is set, and its component loads it from the CDN when the file isn't
-// there.
+// The ads pixels are served from our own domain (/f.js, /x.js, /l.js),
+// adblockers block the platforms' CDNs. Downloaded like g.js, on install (for
+// dev) and before each build (the build is where the NEXT_PUBLIC_* ids are
+// always set), so they stay on the platform's latest version. A pixel is only
+// downloaded when its id is set, and its component loads it from the CDN when
+// the file isn't there.
 const pixels = [
   {
     name: 'facebook',
@@ -23,6 +23,13 @@ const pixels = [
     url: 'https://static.ads-twitter.com/uwt.js',
     file: 'x.js',
     marker: 'twq',
+  },
+  {
+    name: 'linkedin',
+    env: 'NEXT_PUBLIC_LINKEDIN_PIXEL',
+    url: 'https://snap.licdn.com/li.lms-analytics/insight.min.js',
+    file: 'l.js',
+    marker: 'lintrk',
   },
 ];
 

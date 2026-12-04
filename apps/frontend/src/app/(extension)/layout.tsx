@@ -42,6 +42,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           facebookPixel={process.env.NEXT_PUBLIC_FACEBOOK_PIXEL!}
           xPixel={process.env.NEXT_PUBLIC_X_PIXEL || ''}
           xPixelEvents={process.env.NEXT_PUBLIC_X_PIXEL_EVENTS || ''}
+          linkedinPixel={process.env.NEXT_PUBLIC_LINKEDIN_PIXEL || ''}
+          linkedinPixelEvents={
+            process.env.NEXT_PUBLIC_LINKEDIN_PIXEL_EVENTS || ''
+          }
           telegramBotName={process.env.TELEGRAM_BOT_NAME!}
           neynarClientId={process.env.NEYNAR_CLIENT_ID!}
           appleClientId={process.env.APPLE_CLIENT_ID!}
