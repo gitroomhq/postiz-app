@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
   Param,
   Post,
   Query,
@@ -28,6 +29,8 @@ import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/we
 import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
+import { ReviewAskLinkDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
 
 const pump = promisify(pipeline);
 
@@ -39,7 +42,8 @@ export class PublicController {
     private _agentGraphInsertService: AgentGraphInsertService,
     private _postsService: PostsService,
     private _subscriptionService: SubscriptionService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _usersService: UsersService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -108,6 +112,20 @@ export class PublicController {
       );
       return res.status(500).send();
     }
+  }
+
+  // Sent by the page that the links of the review ask email open
+  @Post('/review-ask/:action')
+  async reviewAskLink(
+    @Param('action') action: string,
+    @Body() body: ReviewAskLinkDto
+  ) {
+    const opened = await this._usersService.reviewAskLinkOpened(action, body);
+    if (!opened) {
+      throw new HttpException('Not found', 404);
+    }
+
+    return opened;
   }
 
   @Get(`/posts/:id`)

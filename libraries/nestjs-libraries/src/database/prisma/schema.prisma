@@ -119,6 +119,11 @@ model User {
   sendSuccessEmails     Boolean              @default(true)
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
+  reviewAskCount        Int                  @default(0)
+  reviewAskedAt         DateTime?
+  reviewClickedAt       DateTime?
+  reviewOptOutAt        DateTime?
+  reviewBannerClosedAt  DateTime?
   oauthAuthorizations   OAuthAuthorization[]
 
   @@unique([email, providerName])
