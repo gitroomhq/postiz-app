@@ -39,6 +39,7 @@ model Organization {
   adAccounts          AdAccount[]
   adChanges           AdChange[]
   adSpendLimits       AdSpendLimit[]
+  adAgentAccess       AdAgentAccess[]
   post                Post[]               @relation("organization")
   submittedPost       Post[]               @relation("submittedForOrg")
   sets                Sets[]
@@ -1925,6 +1926,23 @@ enum AdChangeAction {
   BOOST_POST
   CREATE_CAMPAIGN
   CREATE_AD
+  // a paused copy of a campaign, ad set or ad
+  DUPLICATE
+  // a name, an end date or left-out locations of something that exists
+  UPDATE
+  // a lookalike audience, it spends nothing until an ad uses it
+  CREATE_AUDIENCE
+}
+
+// What an AI agent connected to the organization may do with ads
+enum AdAgentAccessLevel {
+  // the spend rules decide: reductions apply at once, adding spend waits
+  // for an admin unless the spend limit lets agents apply it
+  STANDARD
+  // every change waits for an admin, pauses included
+  PROPOSE_ONLY
+  // reads only
+  READ_ONLY
 }
 
 enum AdRiskClass {
@@ -1983,7 +2001,7 @@ model Announcement {
 // not a channel: the permissions to run ads are other permissions, and a
 // channel's connect must not fail for everyone that declines them.
 model AdsConnection {
-  id              String        @id @default(uuid())
+  id              String       @id @default(uuid())
   organizationId  String
   provider        String
   // the login's id on the network
@@ -1997,11 +2015,11 @@ model AdsConnection {
   // JSON array of the permissions granted at the last connect
   scopes          String?
   // the network refused the token, the connection has to be made again
-  refreshNeeded   Boolean       @default(false)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  refreshNeeded   Boolean      @default(false)
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
   deletedAt       DateTime?
-  organization    Organization  @relation(fields: [organizationId], references: [id])
+  organization    Organization @relation(fields: [organizationId], references: [id])
   adAccounts      AdAccount[]
 
   @@unique([organizationId, provider, internalId])
@@ -2027,6 +2045,10 @@ model AdAccount {
   // who its ads run as (its Page, its X or Pinterest profile), copied to
   // Postiz's storage like a channel's picture
   picture        String?
+  // pause everything was last used on it: what was asked before it isn't
+  // approved by the asking, and for a day after it what an agent asks that
+  // adds spend waits for a person
+  stoppedAt      DateTime?
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
   deletedAt      DateTime?
@@ -2044,68 +2066,139 @@ model AdAccount {
 // what it does to the spend, who approved it and what the network answered.
 // It is also the record of everything done through Postiz.
 model AdChange {
-  id             String       @id @default(uuid())
-  organizationId String
-  adAccountId    String
-  provider       String
-  action         AdChangeAction
+  id              String         @id @default(uuid())
+  organizationId  String
+  adAccountId     String
+  provider        String
+  action          AdChangeAction
   // what it does to the spend, it decides who has to approve it
-  riskClass      AdRiskClass
+  riskClass       AdRiskClass
   // JSON, what to change and how the target looked when it was proposed
-  payload        String
+  payload         String
   // the change in words, as it is shown before it is approved
-  summary        String
+  summary         String
   // of the payload: what was approved is exactly what is applied
-  checksum       String
-  status         AdChangeStatus
+  checksum        String
+  status          AdChangeStatus
   // the Postiz post a boost promotes (plain id, like Post.automationId)
-  postId         String?
+  postId          String?
   // the user who asked, or who connected the agent (MCP) that asked; empty
   // for an agent on an API key
-  createdById    String?
-  createdByAgent Boolean      @default(false)
+  createdById     String?
+  createdByAgent  Boolean        @default(false)
   // the agent's app (its OAuth client name), and why it asked
-  agentName      String?
-  reason         String?
+  agentName       String?
+  reason          String?
   // who rejected or withdrew it, and the note for whoever asked
-  rejectedById   String?
-  note           String?
-  approvedById   String?
-  approvedAt     DateTime?
-  appliedAt      DateTime?
-  error          String?
+  rejectedById    String?
+  note            String?
+  approvedById    String?
+  approvedAt      DateTime?
+  appliedAt       DateTime?
+  error           String?
   // JSON, what the network created or answered
-  result         String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  deletedAt      DateTime?
-  organization   Organization @relation(fields: [organizationId], references: [id])
-  adAccount      AdAccount    @relation(fields: [adAccountId], references: [id])
+  result          String?
+  // the agent's OAuth app (OAuthApp.id), for its access level and daily cap
+  agentId         String?
+  // changes proposed together (one per campaign, ad set or ad) share it
+  groupId         String?
+  // the account check finding it answers (checkId:entityId)
+  findingId       String?
+  // the applied change it takes back
+  undoOf          String?
+  // given by whoever asked: the same key returns the same change instead
+  // of a second one (an agent retrying after a timeout)
+  idempotencyKey  String?
+  // of what was asked with the key (not of what the network had), so a
+  // retry is recognized after the change already applied
+  requestChecksum String?
+  // JSON, what it does to the spend ({daily, lifetime, increasePercent,
+  // addedDaily, addedLifetime})
+  spend           String?
+  // JSON array, what the person approving should know (held for a person
+  // because of the learning phase, a budget the network rounds...)
+  warnings        String?
+  // a reminder was sent to the admins before it expires
+  remindedAt      DateTime?
+  // pause everything was used while it was being applied: nothing more is
+  // turned on, what it turned on is paused
+  stoppedAt       DateTime?
+  // JSON, the numbers that motivated it, read again a week after it was
+  // applied ({metric, before, after, verdict})
+  impact          String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+  organization    Organization   @relation(fields: [organizationId], references: [id])
+  adAccount       AdAccount      @relation(fields: [adAccountId], references: [id])
 
+  @@unique([organizationId, idempotencyKey])
   @@index([organizationId, status])
+  @@index([organizationId, createdAt])
+  @@index([organizationId, agentId, createdAt])
+  @@index([adAccountId, status, appliedAt])
   @@index([adAccountId])
   @@index([postId])
+  @@index([groupId])
 }
 
 // The most a change made through Postiz may commit on an ad account, in the
 // ad account's currency. Changes that add spend are checked against it, for
 // people and agents alike.
 model AdSpendLimit {
-  id                 String       @id @default(uuid())
-  organizationId     String
-  adAccountId        String       @unique
-  maxDailyBudget     Float?
-  maxLifetimeBudget  Float?
+  id                    String       @id @default(uuid())
+  organizationId        String
+  adAccountId           String       @unique
+  maxDailyBudget        Float?
+  maxLifetimeBudget     Float?
   // the most a budget may be raised at once, in percent
-  maxIncreasePercent Int?
+  maxIncreasePercent    Int?
   // agents may apply changes that add spend (within the limits) without a
   // person approving each one
-  agentApply         Boolean      @default(false)
-  updatedById        String?
-  createdAt          DateTime     @default(now())
-  updatedAt          DateTime     @updatedAt
-  organization       Organization @relation(fields: [organizationId], references: [id])
-  adAccount          AdAccount    @relation(fields: [adAccountId], references: [id])
+  agentApply            Boolean      @default(false)
+  // the most all the running daily budgets of the ad account may add up to
+  // after a change made through Postiz
+  maxAccountDailyBudget Float?
+  // learning phase: edits to the same campaign, ad set or ad within this many
+  // hours wait for a person (null: the network's own, 0: never)
+  cooldownHours         Int?
+  // JSON array of {level, id, name}: campaigns, ad sets and ads agents may
+  // never change
+  protectedEntities     String?
+  // the account's goals, the account check measures against them: the most
+  // a result may cost, the least the ads must return, the month's budget
+  targetCpa             Float?
+  targetRoas            Float?
+  monthlyBudget         Float?
+  // the month's budget is a hard cap: changes that would pass it are refused
+  monthlyBudgetHard     Boolean      @default(false)
+  // the action type that counts as a result for this account (PURCHASE...)
+  mainConversion        String?
+  updatedById           String?
+  createdAt             DateTime     @default(now())
+  updatedAt             DateTime     @updatedAt
+  organization          Organization @relation(fields: [organizationId], references: [id])
+  adAccount             AdAccount    @relation(fields: [adAccountId], references: [id])
 
   @@index([organizationId])
+}
+
+// What one AI agent (an OAuth app connected through MCP) may do with the
+// organization's ads. No row: STANDARD. Agents on an API key have no app,
+// their row uses the id "api-key".
+model AdAgentAccess {
+  id               String             @id @default(uuid())
+  organizationId   String
+  oauthAppId       String
+  // the app's name when it was last seen, to show in the list
+  name             String
+  level            AdAgentAccessLevel @default(STANDARD)
+  // the most changes it may propose in a day (null: no limit)
+  maxChangesPerDay Int?
+  updatedById      String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  organization     Organization       @relation(fields: [organizationId], references: [id])
+
+  @@unique([organizationId, oauthAppId])
 }

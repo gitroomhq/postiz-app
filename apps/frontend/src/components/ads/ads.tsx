@@ -14,39 +14,55 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
-import { AnalyticsChart } from '@gitroom/frontend/components/platform-analytics/analytics.chart';
 import { AdsAccountsModal } from '@gitroom/frontend/components/ads/ads.accounts.modal';
-import { AdsCampaignsTable } from '@gitroom/frontend/components/ads/ads.campaigns';
+import {
+  AdsCampaignsTable,
+  AdsView,
+  adsViews,
+} from '@gitroom/frontend/components/ads/ads.campaigns';
 import {
   AdsChanges,
+  AdsStatusIcon,
   useAdsAdmin,
 } from '@gitroom/frontend/components/ads/ads.changes';
 import { AdsCreateAd } from '@gitroom/frontend/components/ads/ads.launch';
+import { AdsAccountCheck } from '@gitroom/frontend/components/ads/ads.overview.check';
+import { AdsKillSwitchModal } from '@gitroom/frontend/components/ads/ads.overview.kill';
+import { AdsLeadForms } from '@gitroom/frontend/components/ads/ads.overview.leads';
+import {
+  AdsCustomRange,
+  adsRangeLabel,
+} from '@gitroom/frontend/components/ads/ads.overview.range';
+import {
+  AdsBreakdownTable,
+  AdsResultsOverview,
+  AdsResultsSkeleton,
+} from '@gitroom/frontend/components/ads/ads.overview.results';
 import {
   AdsAccountItem,
   AdsConnectButton,
   AdsConnectModal,
   AdsCreateButton,
+  AdsMenu,
   AdsMenuItem,
   AdsPendingConnection,
-  AdsSegments,
 } from '@gitroom/frontend/components/ads/ads.menu';
 import { AdsSpendLimitModal } from '@gitroom/frontend/components/ads/ads.limit';
 import { AdsTopAds } from '@gitroom/frontend/components/ads/ads.top';
 import {
   AdAccountInterface,
   AdsChangeStatus,
+  AdsDateRange,
   AdsEntityInterface,
-  AdsMetricsInterface,
   adsChangeOpen,
   adsChangeWaiting,
+  adsErrorMessage,
   adsLastDays,
-  formatAdsMoney,
-  formatAdsNumber,
   useAdAccounts,
   useAdsCampaigns,
   useAdsCapabilities,
   useAdsChanges,
+  useAdsCheck,
   useAdsReload,
   useAdsConnections,
   useAdsProviders,
@@ -54,17 +70,6 @@ import {
 } from '@gitroom/frontend/components/ads/use.ads';
 
 const ranges = [7, 30, 90];
-
-const Metric: FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="flex flex-col gap-[6px] p-[16px] rounded-[12px] bg-newTableHeader border border-newTableBorder">
-    <div className="text-[12px] font-[500] uppercase tracking-[0.04em] text-textItemBlur">
-      {label}
-    </div>
-    <div className="text-[26px] leading-[32px] font-[600] tabular-nums">
-      {value}
-    </div>
-  </div>
-);
 
 const AdsAccountView: FC<{
   account: AdAccountInterface;
@@ -87,16 +92,22 @@ const AdsAccountView: FC<{
   const t = useT();
   const admin = useAdsAdmin();
   const toaster = useToaster();
+  const modals = useModals();
   const [days, setDays] = useState(30);
-  const [tab, setTab] = useState<'campaigns' | 'changes'>(
-    highlight ? 'changes' : 'campaigns'
+  // any days instead of the last ones, and its form while it is open
+  const [custom, setCustom] = useState<AdsDateRange>();
+  const [picking, setPicking] = useState(false);
+  // Campaigns, Ad sets, Ads and the network's history, with Changes
+  const [tab, setTab] = useState<AdsView | 'CHANGES'>(
+    highlight ? 'CHANGES' : 'CAMPAIGN'
   );
   const range = useMemo(
-    () => adsLastDays(days, account.timezoneName),
-    [days, account.timezoneName]
+    () => custom || adsLastDays(days, account.timezoneName),
+    [custom, days, account.timezoneName]
   );
   const expired = account.connection.refreshNeeded;
   const results = useAdsResults(account.id, range, expired);
+  const check = useAdsCheck(account.id, range, expired);
   const campaigns = useAdsCampaigns(account.id, range, expired);
   const capabilities = useAdsCapabilities(account.id);
   const providers = useAdsProviders();
@@ -153,6 +164,7 @@ const AdsAccountView: FC<{
     if (finished) {
       campaigns.mutate();
       results.mutate();
+      check.mutate();
       // the ad sets and ads of the expanded rows too
       reloadLists('ads-entities-');
     }
@@ -161,6 +173,29 @@ const AdsAccountView: FC<{
   const sent = useCallback(() => {
     reloadLists('ads-changes-');
   }, []);
+
+  // admins only: the pauses go to Changes, the lists follow them
+  const killSwitch = useCallback(() => {
+    modals.openModal({
+      title: t('ads_pause_everything', 'Pause everything'),
+      withCloseButton: true,
+      size: '560px',
+      maxSize: '96vw',
+      children: (close: () => void) => (
+        <AdsKillSwitchModal
+          account={account}
+          network={network}
+          close={close}
+          onDone={() => {
+            reloadLists('ads-changes-');
+            reloadLists('ads-entities-');
+            reloadLists('ads-campaigns-');
+            reloadLists('ads-check-');
+          }}
+        />
+      ),
+    });
+  }, [account, network]);
 
   useEffect(() => {
     if (version) {
@@ -172,26 +207,23 @@ const AdsAccountView: FC<{
   const showChanges = useCallback((entity: AdsEntityInterface) => {
     setFocus({ entityId: entity.id, name: entity.name });
     setShown(undefined);
-    setTab('changes');
+    setTab('CHANGES');
   }, []);
   const showChange = useCallback((changeId: string) => {
     setFocus(undefined);
     setShown(changeId);
-    setTab('changes');
+    setTab('CHANGES');
   }, []);
-  const totals: AdsMetricsInterface | undefined = results.data?.totals;
-  const spendByDay = useMemo(
-    () => ({
-      label: t('ads_daily_spend', 'Spend per day ({{currency}})', {
-        currency: account.currency,
-      }),
-      data: (results.data?.daily || []).map((day) => ({
-        date: day.date,
-        total: day.spend,
-      })),
-    }),
-    [results.data, account.currency]
-  );
+  // the network's history after Changes: Postiz's own changes come first
+  const views = adsViews(capabilities.data);
+  const tabs: Array<AdsView | 'CHANGES'> = [
+    ...views.filter((view) => view !== 'HISTORY'),
+    'CHANGES',
+    ...views.filter((view) => view === 'HISTORY'),
+  ];
+  const rangeLabel = custom
+    ? adsRangeLabel(custom)
+    : t('last_days', 'Last {{days}} days', { days });
 
   // the network refused the token, the server marked the connection: load it
   // again so the page asks to reconnect instead of asking the network
@@ -253,73 +285,82 @@ const AdsAccountView: FC<{
               .join(' · ')}
           </div>
         </div>
-        <div className="flex items-center gap-[8px] mobile:flex-col mobile:items-stretch">
+        <div className="flex flex-wrap items-center justify-end gap-[8px] mobile:justify-start">
           <AutomationButton onClick={() => spendLimit(account)}>
-            {t('ads_spend_limit', 'Spend limit')}
+            {t('ads_spend_limit_rules', 'Spend limit and rules')}
           </AutomationButton>
-          <AdsSegments
-            value={String(days)}
-            onChange={(value) => setDays(Number(value))}
-            options={ranges.map((option) => ({
-              value: String(option),
-              label: t('last_days', 'Last {{days}} days', { days: option }),
-            }))}
+          {admin && (
+            <AutomationButton onClick={killSwitch}>
+              <AdsStatusIcon kind="bars" />
+              {t('ads_pause_everything', 'Pause everything')}
+            </AutomationButton>
+          )}
+          <AdsMenu
+            name={t('ads_days_shown', 'Days shown: {{range}}', {
+              range: rangeLabel,
+              interpolation: { escapeValue: false },
+            })}
+            trigger={
+              <>
+                <AdsStatusIcon kind="calendar" />
+                {rangeLabel}
+              </>
+            }
+            items={[
+              ...ranges.map((option) => ({
+                label: t('last_days', 'Last {{days}} days', { days: option }),
+                selected: !custom && !picking && days === option,
+                onClick: () => {
+                  setCustom(undefined);
+                  setPicking(false);
+                  setDays(option);
+                },
+              })),
+              {
+                label: t('ads_custom_range', 'Custom dates'),
+                selected: !!custom || picking,
+                onClick: () => setPicking(true),
+              },
+            ]}
           />
         </div>
       </div>
 
-      {results.error ? (
-        <div className="text-[14px] text-red-400">{results.error.message}</div>
-      ) : results.isLoading || !totals ? (
-        <div className="flex justify-center py-[24px]">
-          <LoadingComponent />
-        </div>
-      ) : (
-        <div className="grid grid-cols-4 tablet:grid-cols-2 mobile:!grid-cols-1 gap-[12px]">
-          <Metric
-            label={t('ads_spend', 'Spend')}
-            value={formatAdsMoney(totals.spend, account.currency)}
-          />
-          <Metric
-            label={t('ads_impressions', 'Impressions')}
-            value={formatAdsNumber(totals.impressions)}
-          />
-          <Metric
-            label={t('ads_reach', 'Reach')}
-            value={formatAdsNumber(totals.reach)}
-          />
-          <Metric
-            label={t('ads_clicks', 'Clicks')}
-            value={formatAdsNumber(totals.clicks)}
-          />
-          <Metric
-            label={t('ads_ctr', 'CTR')}
-            value={
-              totals.ctr === undefined
-                ? '—'
-                : `${formatAdsNumber(totals.ctr, 2)}%`
-            }
-          />
-          <Metric
-            label={t('ads_cpc', 'Cost per click')}
-            value={formatAdsMoney(totals.cpc, account.currency)}
-          />
-          <Metric
-            label={t('ads_cpm', 'Cost per 1,000 impressions')}
-            value={formatAdsMoney(totals.cpm, account.currency)}
-          />
-          <Metric
-            label={t('ads_frequency', 'Frequency')}
-            value={formatAdsNumber(totals.frequency, 2)}
-          />
-        </div>
+      {picking && (
+        <AdsCustomRange
+          timezoneName={account.timezoneName}
+          value={range}
+          apply={(value) => {
+            setCustom(value);
+            setPicking(false);
+          }}
+          cancel={() => setPicking(false)}
+        />
       )}
 
-      {!!spendByDay.data.length && (
-        <div className="p-[16px] bg-newTableHeader border border-newTableBorder rounded-[12px]">
-          <AnalyticsChart metric={spendByDay} className="h-[220px]" />
-        </div>
+      {results.error ? (
+        <div className="text-[14px] text-red-400">{results.error.message}</div>
+      ) : !results.data ? (
+        <AdsResultsSkeleton />
+      ) : (
+        <AdsResultsOverview
+          account={account}
+          range={range}
+          results={results.data}
+          network={network}
+        />
       )}
+
+      <AdsAccountCheck
+        account={account}
+        levels={levels}
+        range={range}
+        check={check.data}
+        error={check.error}
+        changes={[...(open.data || []), ...(changes.data || [])]}
+        showChange={showChange}
+        onSent={sent}
+      />
 
       <AdsTopAds
         account={account}
@@ -328,25 +369,44 @@ const AdsAccountView: FC<{
         range={range}
       />
 
-      <div className="flex flex-col gap-[8px]">
-        <div className="flex gap-[16px] border-b border-newTableBorder text-[14px] font-[500]">
-          {(['campaigns', 'changes'] as const).map((option) => (
+      <AdsBreakdownTable
+        account={account}
+        range={range}
+        breakdowns={capabilities.data?.metrics?.breakdowns || []}
+      />
+
+      <AdsLeadForms
+        account={account}
+        range={range}
+        enabled={!!capabilities.data?.conversions?.leadForms}
+      />
+
+      <div className="flex flex-col gap-[12px] pt-[8px]">
+        <div className="flex gap-[20px] border-b border-newTableBorder text-[14px] font-[500] overflow-x-auto">
+          {tabs.map((option) => (
             <button
               type="button"
               key={option}
               aria-pressed={tab === option}
               onClick={() => setTab(option)}
               className={clsx(
-                'pb-[8px] -mb-[1px] border-b-2 inline-flex items-center gap-[6px]',
+                'pb-[10px] -mb-[1px] border-b-2 inline-flex items-center gap-[6px] whitespace-nowrap',
                 tab === option
                   ? 'border-newTextColor text-newTextColor'
                   : 'border-transparent text-textItemBlur hover:text-newTextColor'
               )}
             >
-              {option === 'campaigns'
-                ? t('ads_campaigns', 'Campaigns')
-                : t('ads_changes', 'Changes')}
-              {option === 'changes' && !!waiting && (
+              {option === 'CHANGES'
+                ? t('ads_changes', 'Changes')
+                : option === 'HISTORY'
+                ? t('ads_network_history', '{{network}} history', {
+                    network,
+                    interpolation: { escapeValue: false },
+                  })
+                : t('ads_children_of', '{{level}}s', {
+                    level: levels[option],
+                  })}
+              {option === 'CHANGES' && !!waiting && (
                 <>
                   <span
                     aria-hidden="true"
@@ -364,11 +424,11 @@ const AdsAccountView: FC<{
             </button>
           ))}
         </div>
-        {tab === 'changes' && (open.error || changes.error) ? (
+        {tab === 'CHANGES' && (open.error || changes.error) ? (
           <div className="text-[14px] text-red-400">
             {(open.error || changes.error)?.message}
           </div>
-        ) : tab === 'changes' ? (
+        ) : tab === 'CHANGES' ? (
           <AdsChanges
             account={account}
             network={network}
@@ -378,8 +438,12 @@ const AdsAccountView: FC<{
             recent={changes.data || []}
             // earlier changes load under the ones shown
             isLoading={!open.data || !changes.data}
-            more={changes.isLoading || (changes.data?.length || 0) >= limit}
-            loadMore={() => setLimit((value) => value + 50)}
+            // the server sends up to 500 at once
+            more={
+              limit < 500 &&
+              (changes.isLoading || (changes.data?.length || 0) >= limit)
+            }
+            loadMore={() => setLimit((value) => Math.min(value + 50, 500))}
             highlight={shown}
             focus={focus}
             clearFocus={() => setFocus(undefined)}
@@ -393,12 +457,14 @@ const AdsAccountView: FC<{
           <div className="flex justify-center py-[24px]">
             <LoadingComponent />
           </div>
-        ) : !rows.length ? (
+        ) : tab === 'CAMPAIGN' && !rows.length ? (
           <div className="text-[14px] text-textItemBlur py-[16px]">
             {t('no_campaigns_yet', 'This ad account has no campaigns yet')}
           </div>
         ) : (
           <AdsCampaignsTable
+            // another tab starts with nothing chosen or open
+            key={tab}
             account={account}
             network={network}
             levels={levels}
@@ -410,6 +476,7 @@ const AdsAccountView: FC<{
             addAd={capabilities.data?.createAd ? addAd : undefined}
             showChanges={showChanges}
             showChange={showChange}
+            view={tab}
           />
         )}
       </div>
@@ -457,17 +524,21 @@ export const Ads: FC = () => {
   }, []);
 
   const connect = useCallback(async (provider: string) => {
-    const response = await fetch(`/ads/providers/${provider}/url`);
-    const { url, message } = await response.json().catch(() => ({}));
-    if (!response.ok || !url) {
+    const response = await fetch(`/ads/providers/${provider}/url`).catch(
+      () => undefined
+    );
+    const body = await response?.json().catch(() => ({}));
+    if (!response?.ok || !body?.url) {
       toaster.show(
-        typeof message === 'string'
-          ? message
-          : t('could_not_connect', 'Could not connect, please try again'),
+        adsErrorMessage(
+          body,
+          t('could_not_connect', 'Could not connect, please try again')
+        ),
         'warning'
       );
       return;
     }
+    const { url } = body;
     window.location.href = url;
   }, []);
 
@@ -507,7 +578,7 @@ export const Ads: FC = () => {
 
   const spendLimit = useCallback((account: AdAccountInterface) => {
     modals.openModal({
-      title: t('ads_spend_limit', 'Spend limit'),
+      title: t('ads_spend_limit_rules', 'Spend limit and rules'),
       withCloseButton: true,
       size: '560px',
       maxSize: '96vw',
@@ -530,10 +601,17 @@ export const Ads: FC = () => {
       ) {
         return;
       }
-      await fetch(`/ads/connections/${connection.id}`, { method: 'DELETE' });
+      const response = await fetch(`/ads/connections/${connection.id}`, {
+        method: 'DELETE',
+      }).catch(() => undefined);
       toaster.show(
-        t('ads_connection_removed', 'Connection removed'),
-        'success'
+        response?.ok
+          ? t('ads_connection_removed', 'Connection removed')
+          : adsErrorMessage(
+              await response?.json().catch(() => ({})),
+              t('ads_remove_failed', 'It could not be removed, try again')
+            ),
+        response?.ok ? 'success' : 'warning'
       );
       reload();
     },
@@ -552,8 +630,18 @@ export const Ads: FC = () => {
     ) {
       return;
     }
-    await fetch(`/ads/accounts/${account.id}`, { method: 'DELETE' });
-    toaster.show(t('ads_account_removed', 'Ad account removed'), 'success');
+    const response = await fetch(`/ads/accounts/${account.id}`, {
+      method: 'DELETE',
+    }).catch(() => undefined);
+    toaster.show(
+      response?.ok
+        ? t('ads_account_removed', 'Ad account removed')
+        : adsErrorMessage(
+            await response?.json().catch(() => ({})),
+            t('ads_remove_failed', 'It could not be removed, try again')
+          ),
+      response?.ok ? 'success' : 'warning'
+    );
     reload();
   }, []);
 
@@ -611,7 +699,9 @@ export const Ads: FC = () => {
         closeOnClickOutside: false,
         removeLayout: true,
         withCloseButton: false,
-        askClose: true,
+        // the form asks itself, only when something was typed
+        askClose: false,
+        closeOnEscape: false,
         fullScreen: true,
         children: () => (
           <AdsCreateAd
@@ -640,7 +730,7 @@ export const Ads: FC = () => {
 
   const accountMenu = (account: AdAccountInterface): AdsMenuItem[] => [
     {
-      label: t('ads_spend_limit', 'Spend limit'),
+      label: t('ads_spend_limit_rules', 'Spend limit and rules'),
       onClick: () => spendLimit(account),
     },
     ...(admin

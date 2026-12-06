@@ -6,6 +6,7 @@ import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import { adsErrorMessage } from '@gitroom/frontend/components/ads/use.ads';
 
 // The ad network sends the person back here after its login
 export const AdsConnect: FC<{
@@ -44,13 +45,14 @@ export const AdsConnect: FC<{
             state: searchParams.state,
           }),
         }
-      );
-      const body = await response.json().catch(() => ({}));
-      if (!response.ok || !body?.id) {
+      ).catch(() => undefined);
+      const body = await response?.json().catch(() => ({}));
+      if (!response?.ok || !body?.id) {
         setError(
-          typeof body?.message === 'string'
-            ? body.message
-            : t('could_not_connect', 'Could not connect, please try again')
+          adsErrorMessage(
+            body,
+            t('could_not_connect', 'Could not connect, please try again')
+          )
         );
         return;
       }

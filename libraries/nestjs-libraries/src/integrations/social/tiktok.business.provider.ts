@@ -1023,6 +1023,22 @@ export class TiktokBusinessProvider
     }
   }
 
+  adsNetwork = 'tiktok';
+
+  // only a published video with its public numeric id can be promoted, not a
+  // post still holding its publish id
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    if (!releaseId || !/^\d+$/.test(releaseId)) {
+      return null;
+    }
+    return {
+      network: 'tiktok',
+      type: 'tiktok_video',
+      id: releaseId,
+      accountId: integration.internalId,
+    };
+  }
+
   analyticsDays() {
     return [7, 30];
   }

@@ -1,7 +1,7 @@
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AdsService } from '@gitroom/nestjs-libraries/database/prisma/ads/ads.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import {
@@ -33,10 +33,10 @@ export class PromotePostTool implements AgentToolInterface {
       },
       description: `
 Use this when the user wants to boost (promote) a Postiz post as an ad: a published post, or a scheduled one (it is promoted once it is published).
-Find the post with postsListTool, the ad account with adAccountsListTool, the goals and declarations with adsCapabilitiesTool, and the locations with adsTargetingSearchTool. The post's channel must be on the ad account's network (a Facebook or Instagram post with a Meta ad account, an X post with X, a Pin with Pinterest).
+Find the post with postsListTool, the ad account with adAccountsListTool, the goals and declarations with adsCapabilitiesTool, and the locations with adsTargetingSearchTool. The post's channel must be on the ad account's network (a Facebook or Instagram post with a Meta ad account, an X post with X, a Pin with Pinterest, a TikTok video with TikTok, a LinkedIn post with LinkedIn, a Reddit post with Reddit). Use the goals adsCapabilitiesTool lists under boost.goals; link and callToAction only where boost.link is true (otherwise the post keeps its own).
 Always show the user the full plan (post, budget, dates, audience, whether it starts spending) and get their confirmation first.
 It creates a campaign, an ad set and an ad on the ad network, paused unless activate is true. Spending changes wait for a person to approve them in Postiz unless the ad account's spend limit lets agents apply them; the result then has status PROPOSED and an approvalUrl to give the user. Follow its status with adChangesListTool.
-If it can not be done, the result contains output.errors explaining why.
+If it can not be done, the result contains output.errors explaining why, and output.error {code, message, retryable, validValues} to act on: retryable errors (RATE_LIMITED, UNAVAILABLE) can be tried again later, validValues lists what is accepted instead, TOKEN_EXPIRED means the user connects the ad network again in Postiz.
 `,
       inputSchema: z.object({
         adAccountId: z
@@ -90,8 +90,20 @@ If it can not be done, the result contains output.errors explaining why.
             .describe(
               'Options found with adsTargetingSearchTool (type location), passed as returned'
             ),
-          ageMin: z.number().int().min(13).max(65).optional(),
-          ageMax: z.number().int().min(13).max(65).optional(),
+          ageMin: z
+            .number()
+            .int()
+            .min(13)
+            .max(65)
+            .optional()
+            .describe('Within adsCapabilitiesTool targeting.ageRange'),
+          ageMax: z
+            .number()
+            .int()
+            .min(13)
+            .max(65)
+            .optional()
+            .describe('Within targeting.ageRange; its max means and older'),
           genders: z.array(z.enum(['male', 'female'])).optional(),
           interests: z
             .array(
@@ -101,12 +113,54 @@ If it can not be done, the result contains output.errors explaining why.
             .describe(
               'Options found with adsTargetingSearchTool (type interest)'
             ),
+          excludedLocations: z
+            .array(
+              z.object({ id: z.string(), name: z.string(), type: z.string() })
+            )
+            .max(50)
+            .optional()
+            .describe(
+              'Locations to leave out (type location), where adsCapabilitiesTool targeting.excludeLocations'
+            ),
+          audiences: z
+            .array(
+              z.object({ id: z.string(), name: z.string(), type: z.string() })
+            )
+            .max(50)
+            .optional()
+            .describe(
+              'Saved audiences to reach (adsTargetingSearchTool type audience), where targeting.audiences'
+            ),
+          excludedAudiences: z
+            .array(
+              z.object({ id: z.string(), name: z.string(), type: z.string() })
+            )
+            .max(50)
+            .optional()
+            .describe('Saved audiences to leave out (type audience)'),
         }),
         declarations: z
           .record(z.string(), z.array(z.string()))
           .optional()
           .describe(
             'The answer to every declaration adsCapabilitiesTool lists, by its id (for Meta: special_ad_categories, ["NONE"] when none applies). Ask the user, never assume'
+          ),
+        conversion: z
+          .object({
+            eventId: z
+              .string()
+              .optional()
+              .describe(
+                'A website event id from adsCapabilitiesTool conversionEvents'
+              ),
+            leadFormId: z
+              .string()
+              .optional()
+              .describe('A lead form id from adsCapabilitiesTool leadForms'),
+          })
+          .optional()
+          .describe(
+            'What LEADS and SALES count: one lead form (LEADS) or one website event. Only with those goals'
           ),
         activate: z
           .boolean()
@@ -123,6 +177,19 @@ If it can not be done, the result contains output.errors explaining why.
           .string()
           .optional()
           .describe('One of the calls to action adsCapabilitiesTool lists'),
+        idempotencyKey: z
+          .string()
+          .regex(/^[A-Za-z0-9_.:-]+$/)
+          .max(100)
+          .optional()
+          .describe(
+            'The same key returns the same change instead of a new one'
+          ),
+        findingId: z
+          .string()
+          .max(200)
+          .optional()
+          .describe('The account check finding this answers (its id)'),
         reason: z
           .string()
           .max(500)
@@ -142,9 +209,8 @@ If it can not be done, the result contains output.errors explaining why.
         const organizationId = organization.id;
 
         if (!adsEnabledForOrganization(organizationId)) {
-          return {
-            output: { errors: 'Ads are not available for this account yet' },
-          };
+          const error = AdsService.errorBody(AdsService.disabledError());
+          return { output: { errors: error.message, error } };
         }
 
         try {
@@ -157,11 +223,10 @@ If it can not be done, the result contains output.errors explaining why.
             ),
           };
         } catch (err) {
-          // the ad network's answer, or a change the policy refuses
-          if (err instanceof HttpException) {
-            return { output: { errors: err.message } };
-          }
-          throw err;
+          // the ad network's answer, or a change the policy refuses, as
+          // words (errors) and as data (error)
+          const error = AdsService.errorBody(err);
+          return { output: { errors: error.message, error } };
         }
       },
     });

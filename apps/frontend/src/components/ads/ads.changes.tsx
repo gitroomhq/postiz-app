@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useCallback, useEffect, useRef, useState } from 'react';
+import { FC, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useToaster } from '@gitroom/react/toaster/toaster';
@@ -11,17 +11,27 @@ import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
-import { AdsSegments } from '@gitroom/frontend/components/ads/ads.menu';
+import {
+  AdsSegments,
+  adsButtonClass,
+} from '@gitroom/frontend/components/ads/ads.menu';
+import { AdsChangeImpact } from '@gitroom/frontend/components/ads/ads.changes.impact';
 import {
   AdAccountInterface,
   AdsCapabilitiesInterface,
+  AdsChangeAction,
   AdsChangeInterface,
   AdsChangeStatus,
   AdsChangeValuesInterface,
+  AdsEntityInterface,
   AdsLevel,
+  AdsProposalResponse,
   adsChangeOpen,
   adsChangeWaiting,
+  adsDeliveryOf,
+  adsErrorMessage,
   formatAdsMoney,
+  roundAdsAmount,
   useAdsSpendLimit,
 } from '@gitroom/frontend/components/ads/use.ads';
 
@@ -30,56 +40,178 @@ export const useAdsAdmin = () => {
   return user?.role === 'ADMIN' || user?.role === 'SUPERADMIN';
 };
 
+// What happens next to a change that was sent, in words and a shape. A
+// change sent again with the same key comes back as it is now: already
+// applied, rejected or failed
+export const useAdsSentWords = () => {
+  const t = useT();
+  return useCallback(
+    (
+      change: Pick<AdsChangeInterface, 'status'>
+    ): { text: string; icon: AdsIconKind } => {
+      switch (change.status) {
+        case 'PROPOSED':
+          return {
+            icon: 'clock',
+            text: t(
+              'ads_change_waiting_approval',
+              'Sent for approval, an admin approves it in Changes'
+            ),
+          };
+        case 'WAITING_FOR_POST':
+          return {
+            icon: 'clock',
+            text: t(
+              'ads_change_waiting_post',
+              'It is applied once the post is published'
+            ),
+          };
+        case 'APPLIED':
+          return {
+            icon: 'tick',
+            text: t(
+              'ads_change_sent_applied',
+              'It is applied on the ad network'
+            ),
+          };
+        case 'REJECTED':
+        case 'WITHDRAWN':
+        case 'EXPIRED':
+          return {
+            icon: 'dash',
+            text: t(
+              'ads_change_sent_closed',
+              'It was closed without being applied, see Changes'
+            ),
+          };
+        case 'FAILED':
+        case 'DRIFTED':
+          return {
+            icon: 'cross',
+            text: t(
+              'ads_change_sent_failed',
+              'It could not be applied, see Changes'
+            ),
+          };
+        default:
+          return {
+            icon: 'arrow',
+            text: t('ads_change_applying', 'Sending it to the ad network…'),
+          };
+      }
+    },
+    []
+  );
+};
+
+// A change that was just sent, before the popup that sent it closes: what
+// happens next, whether it was sent before, and what the network or the
+// account's limits say about it
+export const AdsSentSummary: FC<{ change: AdsProposalResponse }> = ({
+  change,
+}) => {
+  const t = useT();
+  const words = useAdsSentWords()(change);
+  return (
+    <div className="flex flex-col gap-[12px] text-[14px]">
+      <div role="status" className="flex items-center gap-[8px] font-[500]">
+        <AdsStatusIcon kind={words.icon} />
+        {words.text}
+      </div>
+      {change.repeated && (
+        <div className="text-textItemBlur">
+          {t(
+            'ads_sent_repeated',
+            'This was sent already: it is the same change as before, nothing new was made.'
+          )}
+        </div>
+      )}
+      <AdsChangeWarnings warnings={change.warnings || []} waiting={true} />
+    </div>
+  );
+};
+
 // Every change to the ads is sent as a proposal: what happens next depends
-// on what it does to the spend and who sent it
+// on what it does to the spend and who sent it. Never throws: a refusal or
+// a lost connection is shown (or handed to onError) and null comes back
 export const useSendAdsChange = () => {
   const t = useT();
   const fetch = useFetch();
   const toaster = useToaster();
+  const sentWords = useAdsSentWords();
 
   return useCallback(
-    async (
+    async <T = AdsProposalResponse,>(
       adAccountId: string,
-      kind: 'status' | 'budget' | 'boost' | 'campaign' | 'ad',
+      kind:
+        | 'status'
+        | 'budget'
+        | 'boost'
+        | 'campaign'
+        | 'ad'
+        | 'update'
+        | 'duplicate'
+        | 'batch-status',
       body: Record<string, unknown>,
-      // shows the refusal itself (next to the form) instead of a toast
-      onError?: (message: string) => void
-    ): Promise<AdsChangeInterface | null> => {
-      const response = await fetch(
-        `/ads/accounts/${adAccountId}/changes/${kind}`,
-        { method: 'POST', body: JSON.stringify(body) }
-      );
-      const change = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        const message =
-          typeof change?.message === 'string'
-            ? change.message
-            : t('ads_change_failed', 'The change could not be sent');
+      // shows the refusal itself (next to the form) instead of a toast,
+      // with its code and what is accepted instead
+      onError?: (
+        message: string,
+        error?: { code?: string; validValues?: string[] }
+      ) => void,
+      // the caller shows what was sent itself (a sent screen, a notice)
+      options?: { quiet?: boolean }
+    ): Promise<T | null> => {
+      const fail = (
+        message: string,
+        error?: { code?: string; validValues?: string[] }
+      ): null => {
         if (onError) {
-          onError(message);
+          onError(message, error);
         } else {
           toaster.show(message, 'warning');
         }
         return null;
+      };
+
+      let response: Response;
+      try {
+        response = await fetch(`/ads/accounts/${adAccountId}/changes/${kind}`, {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
+      } catch (err) {
+        return fail(
+          t(
+            'ads_change_not_reached',
+            'The change could not be sent: check the connection and try again'
+          )
+        );
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        return fail(
+          // an earlier try whose answer was lost reached Postiz, and the
+          // form was changed since: the server's words are for the API
+          data?.code === 'KEY_REUSED'
+            ? t(
+                'ads_change_key_reused',
+                'An earlier try of this change already reached Postiz, see it in Changes. Close this and open it again to send other values.'
+              )
+            : adsErrorMessage(
+                data,
+                t('ads_change_failed', 'The change could not be sent')
+              ),
+          { code: data?.code, validValues: data?.validValues }
+        );
       }
 
-      toaster.show(
-        change.status === 'PROPOSED'
-          ? t(
-              'ads_change_waiting_approval',
-              'Sent for approval, an admin approves it in Changes'
-            )
-          : change.status === 'WAITING_FOR_POST'
-          ? t(
-              'ads_change_waiting_post',
-              'It is applied once the post is published'
-            )
-          : t('ads_change_applying', 'Sending it to the ad network…'),
-        'success'
-      );
-      return change;
+      if (!options?.quiet) {
+        toaster.show(sentWords(data).text, 'success');
+      }
+      return data as T;
     },
-    []
+    [sentWords]
   );
 };
 
@@ -109,6 +241,8 @@ export const useAdsEntityChange = (
       // what turning it on lets it spend
       spend?: { type: 'DAILY' | 'LIFETIME'; amount: number };
       undoOf?: string;
+      // the same key sent again returns the first change, never a second
+      idempotencyKey?: string;
     }) => {
       const values = {
         level: change.levelName,
@@ -203,18 +337,27 @@ export const useAdsEntityChange = (
               level: change.level,
               entityId: change.entityId,
               type: change.budget.type,
-              amount: Math.round(change.budget.amount * 100) / 100,
+              amount: roundAdsAmount(
+                change.budget.amount,
+                capabilities?.currencyDecimals ?? 2
+              ),
               ...(change.undoOf ? { undoOf: change.undoOf } : {}),
+              ...(change.idempotencyKey
+                ? { idempotencyKey: change.idempotencyKey }
+                : {}),
             }
           : {
               level: change.level,
               entityId: change.entityId,
               status: change.status,
               ...(change.undoOf ? { undoOf: change.undoOf } : {}),
+              ...(change.idempotencyKey
+                ? { idempotencyKey: change.idempotencyKey }
+                : {}),
             }
       );
     },
-    [admin, account.id, account.currency, network, capabilities]
+    [admin, account.id, account.currency, network, capabilities, send]
   );
 };
 
@@ -428,40 +571,47 @@ const AdsTime: FC<{ date: string }> = ({ date }) => {
   );
 };
 
-// "Claude (agent), connected by you", "you" or "a team member"
+// "Claude, connected by Dana", "Asked by you" or "Asked by Dana"
 export const useAdsActor = () => {
   const t = useT();
   const user = useUser();
   return useCallback(
     (change: AdsChangeInterface) => {
       const own = !!user?.id && change.createdById === user.id;
+      const values = {
+        agent: change.agentName || t('ads_change_an_agent', 'An agent'),
+        name: change.createdByName,
+        interpolation: { escapeValue: false },
+      };
       if (!change.createdByAgent) {
         return own
           ? t('ads_change_by_you', 'Asked by you')
+          : change.createdByName
+          ? t('ads_change_by_name', 'Asked by {{name}}', values)
           : t('ads_change_by_team', 'Asked by a team member');
       }
-      const agent = change.agentName || t('ads_change_an_agent', 'An agent');
       return !change.createdById
-        ? t('ads_change_by_agent_key', '{{agent}} through an API key', {
-            agent,
-            interpolation: { escapeValue: false },
-          })
+        ? t('ads_change_by_agent_key', '{{agent}} through an API key', values)
         : own
-        ? t('ads_change_by_agent_you', '{{agent}}, connected by you', {
-            agent,
-            interpolation: { escapeValue: false },
-          })
+        ? t('ads_change_by_agent_you', '{{agent}}, connected by you', values)
+        : change.createdByName
+        ? t(
+            'ads_change_by_agent_name',
+            '{{agent}}, connected by {{name}}',
+            values
+          )
         : t(
             'ads_change_by_agent_team',
             '{{agent}}, connected by a team member',
-            { agent, interpolation: { escapeValue: false } }
+            values
           );
     },
     [user?.id]
   );
 };
 
-// The change as from → to, with what it adds or takes from the spend
+// The change as from → to: the budget with what it adds or takes, the
+// switch, the name and the end date
 export const useAdsChangeValues = () => {
   const t = useT();
   return useCallback((change: AdsChangeInterface) => {
@@ -469,6 +619,7 @@ export const useAdsChangeValues = () => {
     if (!set || !before) {
       return '';
     }
+    const words = { interpolation: { escapeValue: false } };
     const money = (value: number) =>
       formatAdsMoney(value, change.adAccount.currency);
     const diff = (from: number, to: number, daily: boolean) => {
@@ -499,21 +650,203 @@ export const useAdsChangeValues = () => {
     ) {
       return diff(before.lifetimeBudget, set.lifetimeBudget, false);
     }
-    if (set.status === 'ACTIVE' && before.dailyBudget) {
-      return t('ads_change_lets_spend_day', 'Lets it spend {{amount}} a day', {
-        amount: money(before.dailyBudget),
-      });
+    // the advertiser's own switch, not what is delivering
+    if (
+      (change.action === 'ACTIVATE' || change.action === 'PAUSE') &&
+      before.status
+    ) {
+      const from = adsDeliveryOf({
+        status: before.status as AdsEntityInterface['status'],
+      }).switch;
+      const on = t('ads_switch_on', 'On');
+      const off = t('ads_switch_off', 'Off');
+      return from
+        ? t('ads_change_from_to', '{{from}} → {{to}}', {
+            ...words,
+            from: from === 'ON' ? on : off,
+            to: change.action === 'ACTIVATE' ? on : off,
+          })
+        : '';
     }
-    if (set.status === 'ACTIVE' && before.lifetimeBudget) {
-      return t(
-        'ads_change_lets_spend_total',
-        'Lets it spend {{amount}} in total',
-        { amount: money(before.lifetimeBudget) }
-      );
-    }
-    return '';
+    const date = (value?: string | null) =>
+      value
+        ? newDayjs(value).format('MMM D, YYYY h:mm A')
+        : t('ads_no_end_date', 'No end date');
+    return [
+      set.name !== undefined
+        ? t('ads_change_name_from_to', 'Name: "{{from}}" → "{{to}}"', {
+            ...words,
+            from: before.name || '—',
+            to: set.name,
+          })
+        : '',
+      set.endTime !== undefined
+        ? t('ads_change_end_from_to', 'Ends: {{from}} → {{to}}', {
+            ...words,
+            from: date(before.stopTime),
+            to: date(set.endTime),
+          })
+        : '',
+      set.excludeLocations?.length
+        ? t('ads_change_leaves_out', 'Leaves out {{locations}}', {
+            ...words,
+            locations: set.excludeLocations
+              .map((location) => location.name)
+              .join(', '),
+          })
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
   }, []);
 };
+
+// What a change lets the ad account spend, in its currency. A budget
+// change already says it in its from → to.
+const useAdsChangeSpend = () => {
+  const t = useT();
+  return useCallback((change: AdsChangeInterface, fromTo: boolean) => {
+    if (
+      change.riskClass !== 'ADDS_SPEND' ||
+      (change.action === 'SET_BUDGET' && fromTo)
+    ) {
+      return '';
+    }
+    const money = (value: number) =>
+      formatAdsMoney(value, change.adAccount.currency);
+    const spend = change.spend || {};
+    // proposed before the spend was kept: the budget it had
+    const daily =
+      spend.daily ??
+      (change.action === 'ACTIVATE' ? change.before?.dailyBudget : undefined);
+    // turning on a campaign starts all its ad sets' lifetime budgets: their
+    // sum, or the whole new budget of a raise
+    const lifetime = Math.max(
+      spend.addedLifetime || 0,
+      spend.lifetime ??
+        (change.action === 'ACTIVATE'
+          ? change.before?.lifetimeBudget
+          : undefined) ??
+        0
+    );
+    return [
+      spend.addedDaily
+        ? t(
+            'ads_spend_adds_day',
+            "Adds {{amount}} a day to the ad account's daily budgets",
+            { amount: money(spend.addedDaily) }
+          )
+        : daily
+        ? t('ads_change_lets_spend_day', 'Lets it spend {{amount}} a day', {
+            amount: money(daily),
+          })
+        : lifetime
+        ? t(
+            'ads_change_lets_spend_total',
+            'Lets it spend {{amount}} in total',
+            { amount: money(lifetime) }
+          )
+        : '',
+      spend.increasePercent
+        ? t('ads_spend_raise', 'a {{percent}}% raise', {
+            percent: spend.increasePercent,
+          })
+        : '',
+    ]
+      .filter(Boolean)
+      .join(', ');
+  }, []);
+};
+
+// the kind of change in a word or two, for the filter and the groups
+const useAdsChangeActions = (
+  capabilities?: AdsCapabilitiesInterface
+): Record<AdsChangeAction, string> => {
+  const t = useT();
+  return {
+    PAUSE: t('ads_action_pause', 'Pause'),
+    ACTIVATE: t('ads_action_activate', 'Turn on'),
+    SET_BUDGET: t('ads_action_budget', 'Budget'),
+    ARCHIVE:
+      capabilities?.remove?.verb === 'delete'
+        ? t('ads_action_delete', 'Delete')
+        : t('ads_action_archive', 'Archive'),
+    BOOST_POST: t('ads_action_boost', 'Promote a post'),
+    CREATE_CAMPAIGN: t('ads_action_campaign', 'New campaign'),
+    CREATE_AD: t('ads_action_ad', 'New ad'),
+    DUPLICATE: t('ads_action_duplicate', 'Copy'),
+    UPDATE: t('ads_action_update', 'Edit'),
+    CREATE_AUDIENCE: t('ads_action_audience', 'New audience'),
+  };
+};
+
+const chipClass =
+  'text-[11px] font-[500] px-[6px] py-[1px] rounded-[4px] border border-newTableBorder text-textItemBlur';
+
+// changes asked together are shown as one, where the first of them is
+const adsChangeGroups = (changes: AdsChangeInterface[]) => {
+  const groups: AdsChangeInterface[][] = [];
+  const byId: Record<string, AdsChangeInterface[]> = {};
+  for (const change of changes) {
+    if (change.groupId && byId[change.groupId]) {
+      byId[change.groupId].push(change);
+      continue;
+    }
+    const group = [change];
+    if (change.groupId) {
+      byId[change.groupId] = group;
+    }
+    groups.push(group);
+  }
+  return groups;
+};
+
+// the warnings of a change (learning phase, the month's pace): in a box
+// above the buttons when it waits for a decision
+const AdsChangeWarnings: FC<{ warnings: string[]; waiting?: boolean }> = ({
+  warnings,
+  waiting,
+}) => {
+  const t = useT();
+  if (!warnings.length) {
+    return null;
+  }
+  return (
+    <ul
+      aria-label={t('ads_change_warnings', 'Worth knowing before approving')}
+      className={clsx(
+        'flex flex-col gap-[4px]',
+        waiting
+          ? 'p-[10px] rounded-[8px] border border-newTableBorder bg-newBgColorInner text-[13px]'
+          : 'text-[12px] text-textItemBlur'
+      )}
+    >
+      {warnings.map((warning) => (
+        <li key={warning} className="flex items-start gap-[6px]">
+          <AdsStatusIcon kind="warning" className="mt-[2px]" />
+          <span className="break-words min-w-0">{warning}</span>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+// picks a waiting change to approve with others
+const AdsChangeCheckbox: FC<{
+  checked: boolean;
+  label: string;
+  onChange: (checked: boolean) => void;
+}> = ({ checked, label, onChange }) => (
+  <label className="w-[24px] h-[24px] flex items-center justify-center shrink-0 cursor-pointer">
+    <input
+      type="checkbox"
+      checked={checked}
+      aria-label={label}
+      onChange={(event) => onChange(event.target.checked)}
+      className="w-[18px] h-[18px] shrink-0 accent-newTextColor cursor-pointer"
+    />
+  </label>
+);
 
 // what a status or budget change sets again (try again, propose again) or
 // back (undo). "before" is the whole snapshot, status included, so the
@@ -532,7 +865,10 @@ const resend = (change: AdsChangeInterface, undo: boolean) => {
   }
   const daily = set.dailyBudget !== undefined;
   const values = undo ? before : set;
-  const amount = daily ? values?.dailyBudget : values?.lifetimeBudget;
+  // undone, a daily budget set to start later is what it replaced
+  const amount = daily
+    ? values?.nextDailyBudget ?? values?.dailyBudget
+    : values?.lifetimeBudget;
   return amount === undefined
     ? undefined
     : {
@@ -556,6 +892,11 @@ const AdsChangeItem: FC<{
   highlighted: boolean;
   scrollRef?: React.Ref<HTMLDivElement>;
   busy: boolean;
+  // picked to be approved with others
+  selected: boolean;
+  select: (ids: string[], selected: boolean) => void;
+  // why approving it with others didn't work
+  approveError?: string;
   decide: (
     change: AdsChangeInterface,
     decision: 'approve' | 'reject',
@@ -576,6 +917,9 @@ const AdsChangeItem: FC<{
     highlighted,
     scrollRef,
     busy,
+    selected,
+    select,
+    approveError,
     decide,
     again,
   } = props;
@@ -584,6 +928,7 @@ const AdsChangeItem: FC<{
   const user = useUser();
   const actor = useAdsActor();
   const valuesOf = useAdsChangeValues();
+  const spendOf = useAdsChangeSpend();
   const statuses = useAdsChangeStatuses();
   const [details, setDetails] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -591,16 +936,41 @@ const AdsChangeItem: FC<{
 
   const own = !!user?.id && change.createdById === user.id;
   const values = valuesOf(change);
-  const result = (() => {
-    try {
-      return JSON.parse(change.result || '{}');
-    } catch {
-      return {};
-    }
-  })();
-  const now: AdsChangeValuesInterface | undefined = result.now;
+  const spend = spendOf(change, !!values);
+  const now: AdsChangeValuesInterface | undefined = change.result?.now;
   const money = (value: number) =>
     formatAdsMoney(value, change.adAccount.currency);
+
+  // "by you", "by Dana", or who it was when the name is gone
+  const decidedBy = (id: string | undefined, name: string | undefined) =>
+    !!id && id === user?.id
+      ? t('ads_by_you', 'by you')
+      : name
+      ? t('ads_by_name', 'by {{name}}', {
+          name,
+          interpolation: { escapeValue: false },
+        })
+      : '';
+  const approvedBy = change.approvedById
+    ? decidedBy(change.approvedById, change.approvedByName) ||
+      t('ads_by_admin', 'by an admin')
+    : change.riskClass === 'ADDS_SPEND'
+    ? t(
+        'ads_approved_by_limit',
+        'at once, within the spend limit agents may use'
+      )
+    : t('ads_approved_at_once', 'at once, it adds no spend');
+  const closedBy =
+    decidedBy(change.rejectedById, change.rejectedByName) ||
+    (change.status === 'REJECTED'
+      ? t('ads_by_admin', 'by an admin')
+      : t('ads_by_asker', 'by whoever asked'));
+  // someone else approved it, or an agent applied it within the limit
+  const showApproval =
+    !!change.approvedAt &&
+    (change.approvedById
+      ? change.approvedById !== change.createdById
+      : change.createdByAgent && change.riskClass === 'ADDS_SPEND');
 
   // the next step of a finished status or budget change
   const next: { kind: 'undo' | 'retry' | 'propose'; label: string } | null =
@@ -678,6 +1048,56 @@ const AdsChangeItem: FC<{
   const canDecide = waiting && adsChangeOpen(change.status) && admin;
   const canWithdraw = waiting && adsChangeOpen(change.status) && own && !admin;
 
+  const actions = (
+    <div
+      className={clsx(
+        'flex items-center gap-[8px] shrink-0',
+        waiting ? 'flex-wrap justify-end' : 'mobile:flex-wrap'
+      )}
+    >
+      <button
+        type="button"
+        aria-expanded={details}
+        onClick={() => setDetails(!details)}
+        className="text-[12px] text-textItemBlur hover:text-newTextColor underline min-h-[24px]"
+      >
+        {t('ads_details', 'Details')}
+      </button>
+      {!!next && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => again(change, next.kind)}
+          className="text-[12px] text-btnPrimary hover:underline min-h-[24px] disabled:opacity-50"
+        >
+          {next.label}
+        </button>
+      )}
+      {!!noUndo && (
+        <span className="text-[12px] text-textItemBlur">{noUndo}</span>
+      )}
+      {canWithdraw && (
+        <AutomationButton onClick={() => !busy && decide(change, 'reject')}>
+          {t('ads_withdraw', 'Withdraw')}
+        </AutomationButton>
+      )}
+      {canDecide && !rejecting && (
+        <>
+          <AutomationButton onClick={() => setRejecting(true)}>
+            {t('ads_reject', 'Reject')}
+          </AutomationButton>
+          <Button
+            loading={busy}
+            className={adsButtonClass}
+            onClick={() => decide(change, 'approve')}
+          >
+            {t('ads_approve_apply', 'Approve and apply')}
+          </Button>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div
       ref={scrollRef}
@@ -690,10 +1110,30 @@ const AdsChangeItem: FC<{
       <div className="flex items-start gap-[12px] mobile:flex-col mobile:items-stretch">
         <div className="flex-1 min-w-0 flex flex-col gap-[4px]">
           <div className="flex flex-wrap items-center gap-x-[8px] gap-y-[4px]">
+            {canDecide && (
+              <AdsChangeCheckbox
+                checked={selected}
+                onChange={(checked) => select([change.id], checked)}
+                label={t(
+                  'ads_change_select',
+                  'Approve with others: {{summary}}',
+                  {
+                    summary: change.summary,
+                    interpolation: { escapeValue: false },
+                  }
+                )}
+              />
+            )}
             <AdsChangeStatusLabel status={change.status} />
-            {waiting && (
-              <span className="text-[11px] font-[500] px-[6px] py-[1px] rounded-[4px] border border-newTableBorder text-textItemBlur">
-                {risk}
+            {waiting && <span className={chipClass}>{risk}</span>}
+            {!!change.findingId && (
+              <span className={chipClass}>
+                {t('ads_change_from_check', 'From the account check')}
+              </span>
+            )}
+            {!!change.undoOf && (
+              <span className={chipClass}>
+                {t('ads_change_undo_of', 'Undo of an earlier change')}
               </span>
             )}
             {waiting && !!change.expiresAt && (
@@ -705,7 +1145,21 @@ const AdsChangeItem: FC<{
             )}
           </div>
           <div className="text-[14px] break-words">{change.summary}</div>
-          {!!values && <div className="text-[13px] tabular-nums">{values}</div>}
+          {!!values && (
+            <div className="text-[13px] tabular-nums break-words">{values}</div>
+          )}
+          {!!spend && (
+            <div
+              className={clsx(
+                'tabular-nums',
+                waiting
+                  ? 'text-[13px] font-[500]'
+                  : 'text-[12px] text-textItemBlur'
+              )}
+            >
+              {spend}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-x-[6px] gap-y-[2px] text-[12px] text-textItemBlur">
             {change.createdByAgent && (
               <span className="text-[11px] font-[600] px-[6px] py-[1px] rounded-[4px] bg-btnPrimary text-white">
@@ -715,6 +1169,18 @@ const AdsChangeItem: FC<{
             <span>{actor(change)}</span>
             <span aria-hidden="true">·</span>
             <AdsTime date={change.createdAt} />
+            {showApproval && !waiting && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>
+                  {t('ads_change_decided', '{{status}} {{by}}', {
+                    status: statuses.APPROVED,
+                    by: approvedBy,
+                    interpolation: { escapeValue: false },
+                  })}
+                </span>
+              </>
+            )}
           </div>
           {!!change.reason && (
             <div className="text-[13px] text-textItemBlur break-words">
@@ -744,63 +1210,62 @@ const AdsChangeItem: FC<{
               ].join(' ')}
             </div>
           )}
+          {!waiting && <AdsChangeWarnings warnings={change.warnings || []} />}
           {!!drift && <div className="text-[13px] text-red-400">{drift}</div>}
           {!!error && (
             <div className="text-[12px] text-red-400 break-words">{error}</div>
           )}
-          {change.status === 'REJECTED' && !!change.note && (
+          {(change.status === 'REJECTED' || change.status === 'WITHDRAWN') && (
             <div className="text-[13px] text-textItemBlur break-words">
-              {t('ads_change_reject_note', 'Note: "{{note}}"', {
-                note: change.note,
-                interpolation: { escapeValue: false },
-              })}
+              {change.status === 'REJECTED' && !!change.note
+                ? t(
+                    'ads_change_decided_note',
+                    '{{status}} {{by}}: "{{note}}"',
+                    {
+                      status: statuses[change.status],
+                      by: closedBy,
+                      note: change.note,
+                      interpolation: { escapeValue: false },
+                    }
+                  )
+                : t('ads_change_decided', '{{status}} {{by}}', {
+                    status: statuses[change.status],
+                    by: closedBy,
+                    interpolation: { escapeValue: false },
+                  })}
             </div>
           )}
+          {change.status === 'EXPIRED' && (
+            <div className="text-[13px] text-textItemBlur">
+              {t('ads_expired_reason', 'Nobody approved it within 14 days')}
+            </div>
+          )}
+          {!!change.result?.recovered && (
+            <div className="text-[12px] text-textItemBlur">
+              {t(
+                'ads_change_recovered',
+                'Found on the ad network after its answer was lost'
+              )}
+            </div>
+          )}
+          {!waiting && <AdsChangeImpact change={change} />}
         </div>
 
-        <div className="flex items-center gap-[8px] shrink-0 mobile:flex-wrap">
-          <button
-            type="button"
-            aria-expanded={details}
-            onClick={() => setDetails(!details)}
-            className="text-[12px] text-textItemBlur hover:text-newTextColor underline min-h-[24px]"
-          >
-            {t('ads_details', 'Details')}
-          </button>
-          {!!next && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => again(change, next.kind)}
-              className="text-[12px] text-btnPrimary hover:underline min-h-[24px] disabled:opacity-50"
-            >
-              {next.label}
-            </button>
-          )}
-          {!!noUndo && (
-            <span className="text-[12px] text-textItemBlur">{noUndo}</span>
-          )}
-          {canWithdraw && (
-            <AutomationButton onClick={() => !busy && decide(change, 'reject')}>
-              {t('ads_withdraw', 'Withdraw')}
-            </AutomationButton>
-          )}
-          {canDecide && !rejecting && (
-            <>
-              <AutomationButton onClick={() => setRejecting(true)}>
-                {t('ads_reject', 'Reject')}
-              </AutomationButton>
-              <Button
-                loading={busy}
-                className="rounded-[8px] h-[36px]"
-                onClick={() => decide(change, 'approve')}
-              >
-                {t('ads_approve_apply', 'Approve and apply')}
-              </Button>
-            </>
-          )}
-        </div>
+        {!waiting && actions}
       </div>
+
+      {waiting && (
+        <AdsChangeWarnings warnings={change.warnings || []} waiting={true} />
+      )}
+      {waiting && !!approveError && (
+        <div className="text-[13px] text-red-400 break-words">
+          {t('ads_change_not_approved', 'Not approved: {{message}}', {
+            message: approveError,
+            interpolation: { escapeValue: false },
+          })}
+        </div>
+      )}
+      {waiting && actions}
 
       {canDecide && rejecting && (
         <div className="flex flex-col gap-[8px] pt-[8px] border-t border-newTableBorder">
@@ -851,7 +1316,7 @@ const AdsChangeItem: FC<{
             </AutomationButton>
             <Button
               loading={busy}
-              className="rounded-[8px] h-[36px]"
+              className={adsButtonClass}
               onClick={() => decide(change, 'reject', note)}
             >
               {t('ads_reject', 'Reject')}
@@ -887,18 +1352,7 @@ const AdsChangeItem: FC<{
               <span className="font-[500] text-newTextColor">
                 {t('ads_change_status_approved', 'Approved')}
               </span>
-              <span>
-                {change.approvedById
-                  ? change.approvedById === user?.id
-                    ? t('ads_by_you', 'by you')
-                    : t('ads_by_admin', 'by an admin')
-                  : change.riskClass === 'ADDS_SPEND'
-                  ? t(
-                      'ads_approved_by_limit',
-                      'at once, within the spend limit agents may use'
-                    )
-                  : t('ads_approved_at_once', 'at once, it adds no spend')}
-              </span>
+              <span>{approvedBy}</span>
               <span aria-hidden="true">·</span>
               <time dateTime={change.approvedAt}>
                 {newDayjs(change.approvedAt).format('MMM D, YYYY h:mm:ss A')}
@@ -913,15 +1367,7 @@ const AdsChangeItem: FC<{
                 {statuses[change.status]}
               </span>
               {(change.status === 'REJECTED' ||
-                change.status === 'WITHDRAWN') && (
-                <span>
-                  {change.rejectedById === user?.id
-                    ? t('ads_by_you', 'by you')
-                    : change.status === 'REJECTED'
-                    ? t('ads_by_admin', 'by an admin')
-                    : t('ads_by_asker', 'by whoever asked')}
-                </span>
-              )}
+                change.status === 'WITHDRAWN') && <span>{closedBy}</span>}
               {change.status === 'EXPIRED' && (
                 <span>
                   {t('ads_expired_reason', 'Nobody approved it within 14 days')}
@@ -959,6 +1405,213 @@ const AdsChangeItem: FC<{
             </li>
           )}
         </ol>
+      )}
+    </div>
+  );
+};
+
+// Changes asked together (a batch, pause everything) on one card: what they
+// are, what they add and the warnings, approved together; opened to see
+// each one
+const AdsChangeGroup: FC<{
+  changes: AdsChangeInterface[];
+  waiting?: boolean;
+  actions: Record<AdsChangeAction, string>;
+  // opened at first: one of them is the one to show
+  expanded: boolean;
+  busy: boolean;
+  selected: Set<string>;
+  select: (ids: string[], selected: boolean) => void;
+  approve: (changes: AdsChangeInterface[]) => void;
+  approveErrors: Record<string, string>;
+  children: (change: AdsChangeInterface) => ReactNode;
+}> = (props) => {
+  const {
+    changes,
+    waiting,
+    actions,
+    busy,
+    selected,
+    select,
+    approve,
+    approveErrors,
+    children,
+  } = props;
+  const t = useT();
+  const admin = useAdsAdmin();
+  const actor = useAdsActor();
+  const [open, setOpen] = useState(props.expanded);
+
+  const first = changes[0];
+  const words = { interpolation: { escapeValue: false } };
+  const waitingOnes = waiting ? changes.filter(adsChangeWaiting) : [];
+  const decisions = admin ? waitingOnes : [];
+  const counts = changes.reduce(
+    (all, change) => ({
+      ...all,
+      [change.status]: (all[change.status] || 0) + 1,
+    }),
+    {} as Partial<Record<AdsChangeStatus, number>>
+  );
+  const names = [
+    ...new Set(
+      changes
+        .map((change) => change.target?.entityName)
+        .filter((name): name is string => !!name)
+    ),
+  ];
+  const added = waitingOnes.reduce(
+    (sum, change) => sum + (change.spend?.addedDaily || 0),
+    0
+  );
+  const addedTotal = waitingOnes.reduce(
+    (sum, change) => sum + (change.spend?.addedLifetime || 0),
+    0
+  );
+  const warnings = [
+    ...new Set(waitingOnes.flatMap((change) => change.warnings || [])),
+  ];
+  // the ones still waiting that the last approval left out
+  const notApproved = waitingOnes.filter((change) => approveErrors[change.id]);
+
+  return (
+    <div
+      className={clsx(
+        'flex flex-col gap-[8px] rounded-[12px] bg-newTableHeader border border-newTableBorder',
+        waiting ? 'p-[16px]' : 'px-[16px] py-[12px]'
+      )}
+    >
+      <div className="flex flex-wrap items-center gap-x-[12px] gap-y-[4px]">
+        {!!decisions.length && (
+          <AdsChangeCheckbox
+            checked={decisions.every((change) => selected.has(change.id))}
+            onChange={(checked) =>
+              select(
+                decisions.map((change) => change.id),
+                checked
+              )
+            }
+            label={t('ads_group_select', 'Approve all {{count}} with others', {
+              count: decisions.length,
+            })}
+          />
+        )}
+        {(Object.keys(counts) as AdsChangeStatus[]).map((status) => (
+          <span key={status} className="inline-flex items-center gap-[4px]">
+            <AdsChangeStatusLabel status={status} />
+            <span className="text-[12px] text-textItemBlur tabular-nums">
+              ({counts[status]})
+            </span>
+          </span>
+        ))}
+      </div>
+      <div className="text-[14px] break-words">
+        {changes.every((change) => change.action === first.action)
+          ? t(
+              'ads_group_title_action',
+              '{{action}}: {{count}} changes asked together',
+              { ...words, action: actions[first.action], count: changes.length }
+            )
+          : t('ads_group_title', '{{count}} changes asked together', {
+              count: changes.length,
+            })}
+      </div>
+      {!!names.length && (
+        <div className="text-[13px] text-textItemBlur break-words">
+          {names.length > 3
+            ? t('ads_group_names_more', '{{names}} and {{count}} more', {
+                ...words,
+                names: names.slice(0, 3).join(', '),
+                count: names.length - 3,
+              })
+            : names.join(', ')}
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-[6px] gap-y-[2px] text-[12px] text-textItemBlur">
+        {first.createdByAgent && (
+          <span className="text-[11px] font-[600] px-[6px] py-[1px] rounded-[4px] bg-btnPrimary text-white">
+            {t('ads_agent', 'Agent')}
+          </span>
+        )}
+        <span>{actor(first)}</span>
+        <span aria-hidden="true">·</span>
+        <AdsTime date={first.createdAt} />
+      </div>
+      {!!first.reason && (
+        <div className="text-[13px] text-textItemBlur break-words">
+          {t('ads_change_why', 'Why: "{{reason}}"', {
+            ...words,
+            reason: first.reason,
+          })}
+        </div>
+      )}
+      {added > 0 && (
+        <div className="text-[13px] font-[500] tabular-nums">
+          {t(
+            'ads_group_adds_day',
+            "Together they add {{amount}} a day to the ad account's daily budgets",
+            { amount: formatAdsMoney(added, first.adAccount.currency) }
+          )}
+        </div>
+      )}
+      {addedTotal > 0 && (
+        <div className="text-[13px] font-[500] tabular-nums">
+          {t(
+            'ads_group_adds_total',
+            "Together they add {{amount}} to the ad account's budgets in total",
+            { amount: formatAdsMoney(addedTotal, first.adAccount.currency) }
+          )}
+        </div>
+      )}
+      <AdsChangeWarnings warnings={warnings} waiting={waiting} />
+      {!open && !!notApproved.length && (
+        <ul className="flex flex-col gap-[2px] text-[13px] text-red-400">
+          {notApproved.map((change) => (
+            <li key={change.id} className="break-words">
+              {t(
+                'ads_group_not_approved',
+                '"{{name}}" was not approved: {{message}}',
+                {
+                  ...words,
+                  name: change.target?.entityName || change.summary,
+                  message: approveErrors[change.id],
+                }
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center justify-end gap-[8px]">
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+          className="text-[12px] text-textItemBlur hover:text-newTextColor underline min-h-[24px]"
+        >
+          {open
+            ? t('ads_group_hide', 'Hide the {{count}} changes', {
+                count: changes.length,
+              })
+            : t('ads_group_show', 'Show the {{count}} changes', {
+                count: changes.length,
+              })}
+        </button>
+        {!!decisions.length && (
+          <Button
+            loading={busy}
+            className={adsButtonClass}
+            onClick={() => approve(decisions)}
+          >
+            {t('ads_group_approve_all', 'Approve all ({{count}})', {
+              count: decisions.length,
+            })}
+          </Button>
+        )}
+      </div>
+      {open && (
+        <div className="flex flex-col gap-[8px] ps-[12px] border-s-2 border-newTableBorder">
+          {changes.map((change) => children(change))}
+        </div>
       )}
     </div>
   );
@@ -1006,16 +1659,32 @@ export const AdsChanges: FC<{
   const admin = useAdsAdmin();
   const spendLimit = useAdsSpendLimit(account.id);
   const entityChange = useAdsEntityChange(account, network, capabilities);
+  const actions = useAdsChangeActions(capabilities);
   const [view, setView] = useState<AdsChangesView>('all');
+  const [askedBy, setAskedBy] = useState<'all' | 'agent' | 'person'>('all');
+  const [changeType, setChangeType] = useState<'all' | AdsChangeAction>('all');
   const [busy, setBusy] = useState('');
+  // the waiting changes picked to be approved together, and why the ones
+  // that were not approved last time weren't
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [approveErrors, setApproveErrors] = useState<Record<string, string>>(
+    {}
+  );
   const highlighted = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     highlighted.current?.scrollIntoView({ block: 'center' });
   }, [highlight, isLoading]);
 
+  // the kinds of change there are to filter by
+  const kinds = [
+    ...new Set([...open, ...recent].map((change) => change.action)),
+  ];
+  const filtered = askedBy !== 'all' || changeType !== 'all';
   const matches = (change: AdsChangeInterface) =>
-    !focus || change.target?.entityId === focus.entityId;
+    (!focus || change.target?.entityId === focus.entityId) &&
+    (askedBy === 'all' || change.createdByAgent === (askedBy === 'agent')) &&
+    (changeType === 'all' || change.action === changeType);
   const openIds = new Set(open.map((change) => change.id));
   // the oldest first: it expires first
   const waiting = open
@@ -1063,19 +1732,33 @@ export const AdsChanges: FC<{
       }
 
       setBusy(change.id);
-      const response = await fetch(`/ads/changes/${change.id}/${decision}`, {
-        method: 'POST',
-        ...(decision === 'reject'
-          ? { body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}) }
-          : {}),
-      });
-      setBusy('');
-      if (!response.ok) {
-        const { message } = await response.json().catch(() => ({}));
+      let response: Response | undefined;
+      try {
+        response = await fetch(`/ads/changes/${change.id}/${decision}`, {
+          method: 'POST',
+          ...(decision === 'reject'
+            ? {
+                body: JSON.stringify(note?.trim() ? { note: note.trim() } : {}),
+              }
+            : {}),
+        });
+      } catch (err) {
+        // the connection was lost: nothing is known, the list says
+      } finally {
+        setBusy('');
+      }
+      if (!response?.ok) {
+        const body = await response?.json().catch(() => ({}));
         toaster.show(
-          typeof message === 'string'
-            ? message
-            : t('ads_change_failed', 'The change could not be sent'),
+          response
+            ? adsErrorMessage(
+                body,
+                t('ads_change_failed', 'The change could not be sent')
+              )
+            : t(
+                'ads_change_not_reached',
+                'The change could not be sent: check the connection and try again'
+              ),
           'warning'
         );
       } else {
@@ -1100,6 +1783,49 @@ export const AdsChanges: FC<{
       if (!target || !send) {
         return;
       }
+      // an admin's budget change is applied when it is sent: the amount is
+      // asked about first, like turning something on
+      if (
+        admin &&
+        'budget' in send &&
+        !(await deleteDialog(
+          [
+            t(
+              'ads_confirm_budget',
+              'Set the budget of the {{level}} "{{name}}" to {{amount}}?',
+              {
+                level: levels[target.level].toLowerCase(),
+                name: target.entityName || target.entityId,
+                amount:
+                  send.budget.type === 'DAILY'
+                    ? t('ads_amount_a_day', '{{amount}} a day', {
+                        amount: formatAdsMoney(
+                          send.budget.amount,
+                          account.currency
+                        ),
+                      })
+                    : t('ads_amount_in_total', '{{amount}} in total', {
+                        amount: formatAdsMoney(
+                          send.budget.amount,
+                          account.currency
+                        ),
+                      }),
+                interpolation: { escapeValue: false },
+              }
+            ),
+            t(
+              'ads_billed_directly',
+              '{{network}} bills the ad account directly. Postiz takes no fee.',
+              { network, interpolation: { escapeValue: false } }
+            ),
+          ].join(' '),
+          t('ads_save_budget', 'Save budget'),
+          t('ads_confirm_budget_title', 'Change the budget?'),
+          t('cancel', 'Cancel')
+        ))
+      ) {
+        return;
+      }
       setBusy(change.id);
       const sent = await entityChange({
         level: target.level,
@@ -1122,7 +1848,140 @@ export const AdsChanges: FC<{
         reload();
       }
     },
-    [entityChange, levels, reload]
+    [entityChange, levels, reload, admin, account.currency, network]
+  );
+
+  const select = useCallback((ids: string[], on: boolean) => {
+    setSelected((current) => {
+      const next = new Set(current);
+      ids.forEach((id) => (on ? next.add(id) : next.delete(id)));
+      return next;
+    });
+  }, []);
+
+  // Several approved at once, after one question with what they add
+  // together; each one is approved on its own, and one that can't be says
+  // why on its card
+  const approveMany = useCallback(
+    async (changes: AdsChangeInterface[]) => {
+      if (!changes.length) {
+        return;
+      }
+      const added = changes.reduce(
+        (sum, change) => sum + (change.spend?.addedDaily || 0),
+        0
+      );
+      const addedTotal = changes.reduce(
+        (sum, change) => sum + (change.spend?.addedLifetime || 0),
+        0
+      );
+      const destructive = changes.filter(
+        (change) => change.riskClass === 'DESTRUCTIVE'
+      ).length;
+      if (
+        !(await deleteDialog(
+          [
+            t('ads_approve_many_body', 'Approve and apply {{count}} changes?', {
+              count: changes.length,
+            }),
+            added
+              ? t(
+                  'ads_approve_many_adds',
+                  "Together they add {{amount}} a day to the ad account's daily budgets.",
+                  { amount: formatAdsMoney(added, account.currency) }
+                )
+              : '',
+            addedTotal
+              ? t(
+                  'ads_approve_many_adds_total',
+                  "Together they add {{amount}} to the ad account's budgets in total.",
+                  { amount: formatAdsMoney(addedTotal, account.currency) }
+                )
+              : '',
+            destructive
+              ? t(
+                  'ads_approve_many_destructive',
+                  '{{count}} of them can not be undone on the ad network.',
+                  { count: destructive }
+                )
+              : '',
+            added || addedTotal
+              ? t(
+                  'ads_billed_directly',
+                  '{{network}} bills the ad account directly. Postiz takes no fee.',
+                  { network, interpolation: { escapeValue: false } }
+                )
+              : '',
+          ]
+            .filter(Boolean)
+            .join(' '),
+          t('ads_approve_many_button', 'Approve {{count}}', {
+            count: changes.length,
+          }),
+          t('ads_approve_many_title', 'Approve these changes?'),
+          t('cancel', 'Cancel'),
+          !!destructive
+        ))
+      ) {
+        return;
+      }
+
+      setBusy('many');
+      const errors: Record<string, string> = {};
+      let approved = 0;
+      // the server takes up to 100 at once
+      for (let index = 0; index < changes.length; index += 100) {
+        const ids = changes
+          .slice(index, index + 100)
+          .map((change) => change.id);
+        const response = await fetch('/ads/changes/approve', {
+          method: 'POST',
+          body: JSON.stringify({ ids }),
+        }).catch(() => undefined);
+        const body = await response?.json().catch(() => ({}));
+        if (!response?.ok) {
+          const message = response
+            ? adsErrorMessage(
+                body,
+                t('ads_change_failed', 'The change could not be sent')
+              )
+            : t(
+                'ads_change_not_reached',
+                'The change could not be sent: check the connection and try again'
+              );
+          ids.forEach((id) => (errors[id] = message));
+          continue;
+        }
+        approved += (body.approved || []).length;
+        for (const error of (body.errors || []) as Array<{
+          id: string;
+          message: string;
+        }>) {
+          errors[error.id] = error.message;
+        }
+      }
+      setBusy('');
+      setApproveErrors(errors);
+      setSelected(new Set());
+
+      const notApproved = Object.keys(errors).length;
+      toaster.show(
+        notApproved
+          ? t(
+              'ads_approve_many_partly',
+              'Approved {{approved}}, {{count}} could not be approved',
+              { approved, count: notApproved }
+            )
+          : t(
+              'ads_approve_many_done',
+              'Approved {{count}}, sending them to the ad network',
+              { count: approved }
+            ),
+        notApproved ? 'warning' : 'success'
+      );
+      reload();
+    },
+    [account.currency, network, reload]
   );
 
   if (isLoading) {
@@ -1144,11 +2003,40 @@ export const AdsChanges: FC<{
       hasLimit={!!spendLimit.data?.limit}
       highlighted={change.id === highlight}
       scrollRef={change.id === highlight ? highlighted : undefined}
-      busy={busy === change.id}
+      busy={busy === change.id || busy === 'many'}
+      selected={selected.has(change.id)}
+      select={select}
+      approveError={approveErrors[change.id]}
       decide={decide}
       again={again}
     />
   );
+
+  // the changes of a section, the ones asked together on one card
+  const list = (changes: AdsChangeInterface[], isWaiting?: boolean) =>
+    adsChangeGroups(changes).map((group) =>
+      group.length === 1 ? (
+        item(group[0], isWaiting)
+      ) : (
+        <AdsChangeGroup
+          key={`group-${group[0].id}`}
+          changes={group}
+          waiting={isWaiting}
+          actions={actions}
+          expanded={group.some((change) => change.id === highlight)}
+          busy={busy === 'many'}
+          selected={selected}
+          select={select}
+          approve={approveMany}
+          approveErrors={approveErrors}
+        >
+          {(change) => item(change, isWaiting)}
+        </AdsChangeGroup>
+      )
+    );
+  const chosen = admin
+    ? waiting.filter((change) => selected.has(change.id))
+    : [];
 
   // the history by the day it was asked
   const shown = view === 'failed' ? failed : view === 'decide' ? [] : history;
@@ -1227,6 +2115,35 @@ export const AdsChanges: FC<{
               <span aria-hidden="true">×</span>
             </button>
           )}
+          <select
+            value={askedBy}
+            onChange={(event) =>
+              setAskedBy(event.target.value as 'all' | 'agent' | 'person')
+            }
+            aria-label={t('ads_changes_filter_actor', 'Who asked')}
+            className="h-[36px] rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[10px] text-[13px] outline-none focus:border-newTextColor/60"
+          >
+            <option value="all">{t('ads_changes_anyone', 'Anyone')}</option>
+            <option value="person">{t('ads_changes_people', 'People')}</option>
+            <option value="agent">{t('ads_changes_agents', 'Agents')}</option>
+          </select>
+          <select
+            value={changeType}
+            onChange={(event) =>
+              setChangeType(event.target.value as 'all' | AdsChangeAction)
+            }
+            aria-label={t('ads_changes_filter_action', 'Type of change')}
+            className="h-[36px] rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[10px] text-[13px] outline-none focus:border-newTextColor/60"
+          >
+            <option value="all">
+              {t('ads_changes_all_types', 'All types')}
+            </option>
+            {kinds.map((value) => (
+              <option key={value} value={value}>
+                {actions[value]}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -1241,13 +2158,41 @@ export const AdsChanges: FC<{
         <>
           {view !== 'failed' && (
             <section className="flex flex-col gap-[8px]">
-              <h3 className={heading}>
-                {admin
-                  ? t('ads_changes_waiting_you', 'Waiting for you')
-                  : t('ads_changes_waiting_admin', 'Waiting for an admin')}
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                <h3 className={heading}>
+                  {admin
+                    ? t('ads_changes_waiting_you', 'Waiting for you')
+                    : t('ads_changes_waiting_admin', 'Waiting for an admin')}
+                </h3>
+                {admin && waiting.length > 1 && (
+                  <div className="flex flex-wrap items-center gap-[8px]">
+                    {!!chosen.length && (
+                      <Button
+                        loading={busy === 'many'}
+                        className={adsButtonClass}
+                        onClick={() => approveMany(chosen)}
+                      >
+                        {t(
+                          'ads_approve_selected',
+                          'Approve selected ({{count}})',
+                          { count: chosen.length }
+                        )}
+                      </Button>
+                    )}
+                    <AutomationButton
+                      onClick={() => busy !== 'many' && approveMany(waiting)}
+                    >
+                      {t(
+                        'ads_approve_all_waiting',
+                        'Approve all waiting ({{count}})',
+                        { count: waiting.length }
+                      )}
+                    </AutomationButton>
+                  </div>
+                )}
+              </div>
               {waiting.length ? (
-                waiting.map((change) => item(change, true))
+                list(waiting, true)
               ) : (
                 <div className="text-[13px] text-textItemBlur">
                   {t(
@@ -1264,19 +2209,24 @@ export const AdsChanges: FC<{
               <h3 className={heading}>
                 {t('ads_changes_in_progress', 'In progress')}
               </h3>
-              {moving.map((change) => item(change))}
+              {list(moving)}
             </section>
           )}
 
           {days.map(({ day, changes }) => (
             <section key={day} className="flex flex-col gap-[8px]">
               <h3 className={heading}>{day}</h3>
-              {changes.map((change) => item(change))}
+              {list(changes)}
             </section>
           ))}
           {view === 'failed' && !failed.length && (
             <div className="text-[13px] text-textItemBlur">
               {t('ads_changes_none_failed', 'Nothing failed.')}
+            </div>
+          )}
+          {view === 'all' && filtered && !moving.length && !days.length && (
+            <div className="text-[13px] text-textItemBlur">
+              {t('ads_changes_none_match', 'No changes match these filters.')}
             </div>
           )}
 

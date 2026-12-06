@@ -8,7 +8,10 @@ import { Checkbox } from '@gitroom/react/form/checkbox';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { useAdsAvailableAccounts } from '@gitroom/frontend/components/ads/use.ads';
+import {
+  adsErrorMessage,
+  useAdsAvailableAccounts,
+} from '@gitroom/frontend/components/ads/use.ads';
 
 // Choose which ad accounts of a connection the organization manages
 export const AdsAccountsModal: FC<{
@@ -41,18 +44,15 @@ export const AdsAccountsModal: FC<{
     const response = await fetch(`/ads/connections/${connectionId}/accounts`, {
       method: 'POST',
       body: JSON.stringify({ ids: chosen }),
-    });
+    }).catch(() => undefined);
     setSaving(false);
 
-    if (!response.ok) {
-      const { message } = await response.json().catch(() => ({}));
+    if (!response?.ok) {
       toaster.show(
-        typeof message === 'string'
-          ? message
-          : t(
-              'could_not_save_the_ad_accounts',
-              'Could not save the ad accounts'
-            ),
+        adsErrorMessage(
+          await response?.json().catch(() => ({})),
+          t('could_not_save_the_ad_accounts', 'Could not save the ad accounts')
+        ),
         'warning'
       );
       return;

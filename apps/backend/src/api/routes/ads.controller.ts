@@ -20,16 +20,28 @@ import {
   AdsBoostDto,
   AdsBudgetChangeDto,
   AdsAdDto,
+  AdsAgentAccessDto,
+  AdsApproveManyDto,
+  AdsBatchStatusDto,
   AdsCampaignDto,
   AdsChangesQueryDto,
   AdsConnectDto,
   AdsDateRangeDto,
+  AdsDuplicateDto,
   AdsEntitiesDto,
+  AdsKillSwitchDto,
+  AdsLeadsQueryDto,
+  AdsLibraryQueryDto,
+  AdsLookalikeDto,
+  AdsPreviewDto,
+  AdsReachDto,
   AdsRejectDto,
+  AdsResultsQueryDto,
   AdsSelectAccountsDto,
   AdsSpendLimitDto,
   AdsStatusChangeDto,
   AdsTargetingSearchDto,
+  AdsUpdateDto,
 } from '@gitroom/nestjs-libraries/dtos/ads/ads.dto';
 
 @ApiTags('Ads')
@@ -124,9 +136,96 @@ export class AdsController {
   getResults(
     @GetOrgFromRequest() org: Organization,
     @Param('id') id: string,
+    @Query() query: AdsResultsQueryDto
+  ) {
+    return this._adsService.results(org.id, id, query);
+  }
+
+  @Get('/accounts/:id/check')
+  checkAccount(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
     @Query() range: AdsDateRangeDto
   ) {
-    return this._adsService.results(org.id, id, range);
+    return this._adsService.checkAccount(org.id, id, range);
+  }
+
+  @Get('/accounts/:id/history')
+  getHistory(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Query() range: AdsDateRangeDto
+  ) {
+    return this._adsService.history(org.id, id, range);
+  }
+
+  @Post('/accounts/:id/preview')
+  preview(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: AdsPreviewDto
+  ) {
+    return this._adsService.preview(org.id, id, body);
+  }
+
+  @Post('/accounts/:id/reach')
+  reachEstimate(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: AdsReachDto
+  ) {
+    return this._adsService.reachEstimate(org.id, id, body);
+  }
+
+  @Get('/accounts/:id/audiences')
+  getAudiences(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._adsService.audiences(org.id, id);
+  }
+
+  @Get('/accounts/:id/lead-forms')
+  getLeadForms(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._adsService.leadForms(org.id, id);
+  }
+
+  // what people filled in, for an admin's download only
+  @Get('/accounts/:id/leads')
+  async getLeads(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string,
+    @Query() query: AdsLeadsQueryDto
+  ) {
+    return {
+      csv: await this._adsService.leadsCsv(
+        org.id,
+        id,
+        this.author(org, user),
+        query
+      ),
+    };
+  }
+
+  @Get('/accounts/:id/conversion-events')
+  getConversionEvents(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    return this._adsService.conversionEvents(org.id, id);
+  }
+
+  @Get('/accounts/:id/ad-library')
+  searchAdLibrary(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Query() query: AdsLibraryQueryDto
+  ) {
+    return this._adsService.adLibrary(org.id, id, query);
   }
 
   @Get('/accounts/:id/campaigns')
@@ -282,6 +381,110 @@ export class AdsController {
     return this._adsService.proposeAd(org.id, id, this.author(org, user), body);
   }
 
+  @Post('/accounts/:id/changes/update')
+  proposeUpdate(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string,
+    @Body() body: AdsUpdateDto
+  ) {
+    return this._adsService.proposeUpdate(
+      org.id,
+      id,
+      this.author(org, user),
+      body
+    );
+  }
+
+  @Post('/accounts/:id/changes/duplicate')
+  proposeDuplicate(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string,
+    @Body() body: AdsDuplicateDto
+  ) {
+    return this._adsService.proposeDuplicate(
+      org.id,
+      id,
+      this.author(org, user),
+      body
+    );
+  }
+
+  @Post('/accounts/:id/changes/lookalike')
+  proposeLookalike(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string,
+    @Body() body: AdsLookalikeDto
+  ) {
+    return this._adsService.proposeLookalike(
+      org.id,
+      id,
+      this.author(org, user),
+      body
+    );
+  }
+
+  @Post('/accounts/:id/changes/batch-status')
+  proposeBatchStatus(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string,
+    @Body() body: AdsBatchStatusDto
+  ) {
+    return this._adsService.proposeBatchStatus(
+      org.id,
+      id,
+      this.author(org, user),
+      body
+    );
+  }
+
+  // pause everything running, on one ad account or all of them
+  @Post('/kill-switch')
+  killSwitch(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() body: AdsKillSwitchDto
+  ) {
+    return this._adsService.killSwitch(org.id, this.author(org, user), body);
+  }
+
+  // the AI agents connected to the organization and what each may do
+  @Get('/agents')
+  getAgents(@GetOrgFromRequest() org: Organization) {
+    return this._adsService.getAgents(org.id);
+  }
+
+  @Put('/agents/:oauthAppId')
+  setAgentAccess(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Param('oauthAppId') oauthAppId: string,
+    @Body() body: AdsAgentAccessDto
+  ) {
+    return this._adsService.setAgentAccess(
+      org.id,
+      oauthAppId,
+      this.author(org, user),
+      body
+    );
+  }
+
+  @Post('/changes/approve')
+  approveChanges(
+    @GetOrgFromRequest() org: Organization,
+    @GetUserFromRequest() user: User,
+    @Body() body: AdsApproveManyDto
+  ) {
+    return this._adsService.approveMany(
+      org.id,
+      body.ids,
+      this.author(org, user)
+    );
+  }
+
   @Get('/changes')
   getChanges(
     @GetOrgFromRequest() org: Organization,
@@ -328,6 +531,7 @@ export class AdsController {
       userId: user.id,
       agent: false,
       admin: role === 'ADMIN' || role === 'SUPERADMIN',
+      at: new Date(),
     };
   }
 }

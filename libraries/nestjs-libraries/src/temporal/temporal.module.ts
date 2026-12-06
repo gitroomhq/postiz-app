@@ -1,6 +1,8 @@
 import { TemporalModule } from 'nestjs-temporal-core';
 import { socialIntegrationList } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { emailQueues } from '@gitroom/nestjs-libraries/temporal/email.queues';
+import { adsQueues } from '@gitroom/nestjs-libraries/temporal/ads.queues';
+import { adsEnabled } from '@gitroom/helpers/utils/ads.enabled';
 
 export const getTemporalModule = (
   isWorkers: boolean,
@@ -93,6 +95,23 @@ export const getTemporalModule = (
                   maxTaskQueueActivitiesPerSecond: perSecond,
                 },
               })),
+            // Activity-only Workers for the ad networks, only where ads are on
+            ...(adsEnabled()
+              ? adsQueues()
+                  .filter(({ taskQueue }) => !excludeQueues.includes(taskQueue))
+                  .map(({ taskQueue, concurrency, perSecond }) => ({
+                    taskQueue,
+                    activityClasses: activityClasses!,
+                    autoStart: true,
+                    workerOptions: {
+                      maxConcurrentActivityTaskExecutions: Math.max(
+                        1,
+                        Math.floor(concurrency / divider)
+                      ),
+                      maxTaskQueueActivitiesPerSecond: perSecond,
+                    },
+                  }))
+              : []),
           ],
         }
       : {}),

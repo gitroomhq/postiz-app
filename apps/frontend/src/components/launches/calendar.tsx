@@ -343,7 +343,9 @@ export const usePostActions = (
               closeOnClickOutside: false,
               removeLayout: true,
               withCloseButton: false,
-              askClose: true,
+              // the form asks itself, only when something was typed
+              askClose: false,
+              closeOnEscape: false,
               fullScreen: true,
               children: () => (
                 <AdsPromotePost

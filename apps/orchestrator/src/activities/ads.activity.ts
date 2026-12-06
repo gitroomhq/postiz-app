@@ -24,4 +24,9 @@ export class AdsActivity {
   async closeAdChange({ changeId }: { changeId: string }) {
     return this._adsService.closeChange(changeId);
   }
+
+  @ActivityMethod()
+  async readAdChangeImpact({ changeId }: { changeId: string }) {
+    return this._adsService.readImpact(changeId);
+  }
 }

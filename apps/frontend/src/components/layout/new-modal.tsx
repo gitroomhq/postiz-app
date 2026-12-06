@@ -69,6 +69,11 @@ const useModalStore = create<State>((set) => ({
 
 const CurrentModalContext = createContext({ id: '' });
 
+// whether this modal is the one on top: content that handles Escape itself
+// (closeOnEscape: false) leaves it to a popup opened over it
+const ModalOnTopContext = createContext(true);
+export const useModalOnTop = () => useContext(ModalOnTopContext);
+
 interface ModalManagerInterface extends ModalManagerStoreInterface {
   closeCurrent(): void;
 }
@@ -115,19 +120,25 @@ export const Component: FC<{
   }, [modal.id, closeModal]);
 
   const RenderComponent = useMemo(() => {
-    return typeof modal.children === 'function'
-      ? modal.children(closeModalFunction)
-      : modal.children;
-  }, [modal, closeModalFunction]);
+    return (
+      <ModalOnTopContext.Provider value={isLast}>
+        {typeof modal.children === 'function'
+          ? modal.children(closeModalFunction)
+          : modal.children}
+      </ModalOnTopContext.Provider>
+    );
+  }, [modal, closeModalFunction, isLast]);
 
   useHotkeys(
     'Escape',
     () => {
-      if (isLast) {
+      // without askClose, closeOnEscape: false leaves Escape to what is
+      // inside (a form that knows when it can close and what closing means)
+      if (isLast && (modal.askClose || modal.closeOnEscape !== false)) {
         closeModalFunction();
       }
     },
-    [isLast, closeModalFunction]
+    [isLast, closeModalFunction, modal.askClose, modal.closeOnEscape]
   );
 
   if (modal.removeLayout) {
@@ -163,9 +174,7 @@ export const Component: FC<{
               )}
               {...(modal.size && { style: { width: modal.size } })}
             >
-              {typeof modal.children === 'function'
-                ? modal.children(closeModalFunction)
-                : modal.children}
+              {RenderComponent}
             </div>
           </div>
         </div>

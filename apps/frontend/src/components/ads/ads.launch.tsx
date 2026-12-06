@@ -12,132 +12,93 @@ import {
 } from 'react';
 import clsx from 'clsx';
 import { useRouter } from 'next/navigation';
-import { useDebounce } from 'use-debounce';
+// @ts-ignore
+import { useHotkeys } from 'react-hotkeys-hook';
+import { useModalOnTop } from '@gitroom/frontend/components/layout/new-modal';
+import { ConfigType } from 'dayjs';
 import SafeImage from '@gitroom/react/helpers/safe.image';
 import { Button } from '@gitroom/react/form/button';
+import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
-import { showMediaBox } from '@gitroom/frontend/components/media/media.component';
+import {
+  fromUtc,
+  newDayjs,
+} from '@gitroom/frontend/components/layout/set.timezone';
 import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
+import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 import { CloseIcon, EyeIcon } from '@gitroom/frontend/components/ui/icons';
 import {
+  AdsSentSummary,
   useAdsAdmin,
+  useAdsSentWords,
   useSendAdsChange,
 } from '@gitroom/frontend/components/ads/ads.changes';
-import { useAdsStatuses } from '@gitroom/frontend/components/ads/ads.campaigns';
+import {
+  AdsDeliveryStatus,
+  useDeliveryWords,
+  useGoalNames,
+} from '@gitroom/frontend/components/ads/ads.campaigns';
 import { AdsSegments } from '@gitroom/frontend/components/ads/ads.menu';
 import {
-  formatAdsMoney,
+  AdsTargetingPicker,
+  Counter,
+  Disclosure,
+  Field,
+  Section,
+  inputClass,
+  linkClass,
+  readable,
+} from '@gitroom/frontend/components/ads/ads.launch.fields';
+import {
+  AdsLaunchMedia,
+  AdsLaunchMediaItem,
+} from '@gitroom/frontend/components/ads/ads.launch.media';
+import {
+  AdsConversionKind,
+  AdsLaunchConversion,
+  AdsLaunchLibrary,
+  AdsLaunchNetworkPreview,
+  AdsLaunchReach,
+} from '@gitroom/frontend/components/ads/ads.launch.network';
+import {
   AdAccountInterface,
   AdsBoostablePostInterface,
   AdsCapabilitiesInterface,
   AdsChangeInterface,
+  AdsEntityInterface,
+  AdsGoal,
   AdsMoneyInterface,
+  AdsProposalResponse,
   AdsTargetingOptionInterface,
+  adsDeliveryOf,
   adsLastDays,
+  formatAdsMoney,
+  parseAdsAmount,
   useAdAccounts,
-  useAdsCampaigns,
-  useAdsEntities,
-  useAdsProviders,
   useAdsBoostablePosts,
+  useAdsCampaigns,
   useAdsCapabilities,
+  useAdsEntities,
   useAdsIdentities,
+  useAdsProviders,
   useAdsSpendLimit,
-  useAdsTargetingSearch,
 } from '@gitroom/frontend/components/ads/use.ads';
 
-const inputClass =
-  'w-full h-[40px] rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[12px] text-[14px] outline-none focus:border-newTextColor/60 aria-[invalid=true]:border-red-400';
+// a link the networks take: the full address
+const fullLink = /^https?:\/\/[^\s/]+\.[^\s]+$/i;
 
-const linkClass =
-  'text-[13px] text-textItemBlur hover:text-newTextColor underline';
-
-const Field: FC<{
-  id: string;
-  label: string;
-  required?: boolean;
-  optional?: boolean;
-  hint?: ReactNode;
-  error?: string;
-  // "212 / 280", shown near the limit
-  counter?: ReactNode;
-  children: ReactNode;
-}> = ({ id, label, required, optional, hint, error, counter, children }) => {
-  const t = useT();
-  return (
-    <div className="flex flex-col gap-[6px] min-w-0">
-      <div className="flex items-end gap-[8px]">
-        <label htmlFor={id} className="flex-1 text-[13px] font-[500]">
-          {label}
-          {required && (
-            <span aria-hidden="true" className="text-red-400">
-              {' *'}
-            </span>
-          )}
-          {optional && (
-            <span className="font-[400] text-textItemBlur">
-              {' '}
-              {t('ads_optional', '(optional)')}
-            </span>
-          )}
-        </label>
-        {counter}
-      </div>
-      {children}
-      {!!error && (
-        <span id={`${id}-error`} className="text-[12px] text-red-400">
-          {error}
-        </span>
-      )}
-      {!!hint && !error && (
-        <span className="text-[12px] text-textItemBlur">{hint}</span>
-      )}
-    </div>
-  );
-};
-
-// "212 / 280" once the text is near the network's limit
-const Counter: FC<{ length: number; limit?: number }> = ({ length, limit }) =>
-  !limit || length < limit * 0.75 ? null : (
-    <span
-      className={clsx(
-        'text-[12px]',
-        length > limit ? 'text-red-400' : 'text-textItemBlur'
-      )}
-    >
-      {length} / {limit}
-    </span>
-  );
-
-const Section: FC<{ title: string; children: ReactNode }> = ({
-  title,
-  children,
-}) => (
-  <section className="flex flex-col gap-[14px] pb-[24px] border-b border-newBorder last:border-b-0 last:pb-0">
-    <h3 className="text-[15px] font-[600]">{title}</h3>
-    {children}
-  </section>
-);
-
-// "2026-12-24T10:00" in the browser's time, as an ISO date for the server
+// "2026-12-24T10:00" in the user's timezone (like the end date of a
+// campaign's Edit), as an ISO date for the server
 const toIso = (value: string) =>
-  value ? new Date(value).toISOString() : undefined;
-
-const isVideo = (path: string) => /\.(mp4|mov|webm)(\?|$)/i.test(path);
+  value ? newDayjs(value).toISOString() : undefined;
 
 // a Postiz post as text, for the preview and the campaign's name
 const postText = (content: string) =>
   stripHtmlValidation('none', content, false, true, false).trim();
-
-// "LEARN_MORE" as "Learn more"
-const readable = (value: string) =>
-  value
-    .toLowerCase()
-    .replace(/_/g, ' ')
-    .replace(/^./, (c) => c.toUpperCase());
 
 // the first picture or video of a post (kept as a JSON list)
 const postMedia = (image?: string): string | undefined => {
@@ -148,10 +109,7 @@ const postMedia = (image?: string): string | undefined => {
   }
 };
 
-const shortDate = (date: Date) =>
-  date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-
-const DAY = 24 * 60 * 60 * 1000;
+const shortDate = (date: ConfigType) => newDayjs(date).format('MMM D');
 
 // what was chosen last time on this ad account, offered again
 interface AdsLastUsed {
@@ -168,128 +126,9 @@ const readLastUsed = (adAccountId: string): AdsLastUsed => {
   }
 };
 
-// Locations or interests, searched on the ad network and kept as it gave them
-const AdsTargetingPicker: FC<{
-  id: string;
-  adAccountId: string;
-  type: 'location' | 'interest';
-  label: string;
-  required?: boolean;
-  optional?: boolean;
-  error?: string;
-  value: AdsTargetingOptionInterface[];
-  onChange: (value: AdsTargetingOptionInterface[]) => void;
-  onBlur?: () => void;
-}> = ({
-  id,
-  adAccountId,
-  type,
-  label,
-  required,
-  optional,
-  error,
-  value,
-  onChange,
-  onBlur,
-}) => {
-  const t = useT();
-  const [text, setText] = useState('');
-  const [q] = useDebounce(text, 400);
-  const {
-    data,
-    isLoading,
-    error: searchError,
-  } = useAdsTargetingSearch(adAccountId, type, q);
-  const chosen = new Set(value.map((v) => v.id));
-
-  return (
-    <Field
-      id={id}
-      label={label}
-      required={required}
-      optional={optional}
-      error={error}
-    >
-      {!!value.length && (
-        <div className="flex flex-wrap gap-[6px]">
-          {value.map((option) => (
-            <span
-              key={option.id}
-              className="inline-flex items-center gap-[6px] h-[28px] ps-[10px] pe-[4px] rounded-[6px] bg-boxFocused text-textItemFocused text-[13px] max-w-full"
-            >
-              <span className="truncate">{option.name}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  onChange(value.filter((v) => v.id !== option.id))
-                }
-                aria-label={t('remove_item', 'Remove {{name}}', {
-                  name: option.name,
-                  interpolation: { escapeValue: false },
-                })}
-                className="w-[20px] h-[20px] rounded-[4px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
-              >
-                ×
-              </button>
-            </span>
-          ))}
-        </div>
-      )}
-      <input
-        id={id}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={onBlur}
-        aria-invalid={!!error || undefined}
-        aria-describedby={error ? `${id}-error` : undefined}
-        placeholder={
-          type === 'location'
-            ? t('ads_search_locations', 'Search a country, region or city')
-            : t('ads_search_interests', 'Search an interest')
-        }
-        className={inputClass}
-      />
-      {q.trim().length >= 2 && (
-        <div className="flex flex-col max-h-[180px] overflow-y-auto rounded-[8px] border border-newTableBorder">
-          {isLoading ? (
-            <div className="p-[10px] text-[13px] text-textItemBlur">
-              {t('loading', 'Loading...')}
-            </div>
-          ) : searchError ? (
-            <div className="p-[10px] text-[13px] text-red-400">
-              {searchError.message}
-            </div>
-          ) : !data?.length ? (
-            <div className="p-[10px] text-[13px] text-textItemBlur">
-              {t('ads_no_results', 'Nothing found')}
-            </div>
-          ) : (
-            data.map((option) => (
-              <button
-                type="button"
-                key={option.id}
-                disabled={chosen.has(option.id)}
-                onClick={() => {
-                  onChange([...value, option]);
-                  setText('');
-                }}
-                className="text-start px-[10px] py-[8px] text-[13px] hover:bg-boxHover disabled:opacity-40"
-              >
-                <div className="truncate">{option.name}</div>
-                <div className="text-[12px] text-textItemBlur truncate">
-                  {option.description || option.type}
-                </div>
-              </button>
-            ))
-          )}
-        </div>
-      )}
-    </Field>
-  );
-};
-
 // The ad roughly as people see it. Each network draws it its own way, so
-// it only follows the network's kind of layout: a feed post or a Pin.
+// it only follows the network's kind of layout: a feed post or a Pin. More
+// than one picture is a carousel, each card with its own headline and link.
 const AdsPreview: FC<{
   network: string;
   layout: AdsCapabilitiesInterface['preview'];
@@ -297,11 +136,14 @@ const AdsPreview: FC<{
   picture?: string;
   text: string;
   headline?: string;
+  description?: string;
   link?: string;
   button?: string;
-  media?: string;
+  media: Array<{ path: string; headline?: string; link?: string }>;
   // what the picture is, while there is none
   mediaPlaceholder: string;
+  // the network's own drawing, below this one
+  children?: ReactNode;
 }> = ({
   network,
   layout,
@@ -309,19 +151,22 @@ const AdsPreview: FC<{
   picture,
   text,
   headline,
+  description,
   link,
   button,
   media,
   mediaPlaceholder,
+  children,
 }) => {
   const t = useT();
-  const domain = useMemo(() => {
+  const domainOf = (url?: string) => {
     try {
-      return new URL(link || '').hostname.replace(/^www\./, '');
+      return new URL(url || '').hostname.replace(/^www\./, '');
     } catch {
       return '';
     }
-  }, [link]);
+  };
+  const domain = domainOf(link);
 
   const who = name || t('ads_preview_identity', 'Your page or account');
   const avatar = (size: number) => (
@@ -332,8 +177,8 @@ const AdsPreview: FC<{
       className="rounded-full object-cover shrink-0"
     />
   );
-  const picturePart = (className: string) =>
-    !media ? (
+  const picturePart = (className: string, path = media[0]?.path) =>
+    !path ? (
       <div
         className={clsx(
           'flex items-center justify-center p-[16px] text-center text-[13px] text-textItemBlur bg-newBgColor',
@@ -345,10 +190,42 @@ const AdsPreview: FC<{
     ) : (
       <div className={clsx('w-full overflow-hidden bg-black', className)}>
         <VideoOrImage
-          src={media}
+          src={path}
           autoplay={false}
           videoClassName="object-cover"
         />
+      </div>
+    );
+  // the strip under the picture: where it goes, its headline, the button
+  const linkBar = (
+    cardDomain: string,
+    cardHeadline?: string,
+    cardDescription?: string
+  ) =>
+    (!!cardDomain || !!cardHeadline || !!cardDescription || !!button) && (
+      <div className="flex items-center gap-[12px] p-[12px] bg-newBgColor">
+        <div className="flex-1 min-w-0">
+          {!!cardDomain && (
+            <div className="text-[11px] uppercase text-textItemBlur truncate">
+              {cardDomain}
+            </div>
+          )}
+          {!!cardHeadline && (
+            <div className="text-[14px] font-[600] truncate">
+              {cardHeadline}
+            </div>
+          )}
+          {!!cardDescription && (
+            <div className="text-[12px] text-textItemBlur truncate">
+              {cardDescription}
+            </div>
+          )}
+        </div>
+        {!!button && (
+          <span className="shrink-0 h-[32px] px-[12px] rounded-[6px] bg-btnSimple text-btnText text-[13px] font-[600] flex items-center">
+            {button}
+          </span>
+        )}
       </div>
     );
 
@@ -359,13 +236,20 @@ const AdsPreview: FC<{
       </div>
       {layout === 'pin' ? (
         <div className="w-full max-w-[260px] mx-auto flex flex-col gap-[8px]">
-          <div className="rounded-[16px] overflow-hidden">
+          <div className="relative rounded-[16px] overflow-hidden">
             {picturePart('aspect-[2/3]')}
+            {media.length > 1 && (
+              <span className="absolute top-[8px] end-[8px] px-[8px] h-[24px] rounded-full bg-black/60 text-white text-[12px] inline-flex items-center">
+                {t('ads_preview_card_of', '1 of {{count}}', {
+                  count: media.length,
+                })}
+              </span>
+            )}
           </div>
           <div className="flex flex-col gap-[6px] px-[4px]">
-            {!!headline && (
+            {!!(media[0]?.headline || headline) && (
               <div className="text-[15px] font-[600] break-words">
-                {headline}
+                {media[0]?.headline || headline}
               </div>
             )}
             <div
@@ -406,27 +290,26 @@ const AdsPreview: FC<{
           >
             {text || t('ads_preview_text', 'Your text appears here')}
           </div>
-          {picturePart('aspect-[1.91/1] max-h-[420px]')}
-          {(!!domain || !!headline || !!button) && (
-            <div className="flex items-center gap-[12px] p-[12px] bg-newBgColor">
-              <div className="flex-1 min-w-0">
-                {!!domain && (
-                  <div className="text-[11px] uppercase text-textItemBlur truncate">
-                    {domain}
-                  </div>
-                )}
-                {!!headline && (
-                  <div className="text-[14px] font-[600] truncate">
-                    {headline}
-                  </div>
-                )}
-              </div>
-              {!!button && (
-                <span className="shrink-0 h-[32px] px-[12px] rounded-[6px] bg-btnSimple text-btnText text-[13px] font-[600] flex items-center">
-                  {button}
-                </span>
-              )}
+          {media.length > 1 ? (
+            <div className="flex gap-[8px] px-[12px] pb-[12px] overflow-x-auto snap-x">
+              {media.map((card, index) => (
+                <div
+                  key={`${card.path}-${index}`}
+                  className="w-[75%] shrink-0 snap-start rounded-[8px] border border-newTableBorder overflow-hidden"
+                >
+                  {picturePart('aspect-square', card.path)}
+                  {linkBar(
+                    domainOf(card.link) || domain,
+                    card.headline || headline
+                  )}
+                </div>
+              ))}
             </div>
+          ) : (
+            <>
+              {picturePart('aspect-[1.91/1] max-h-[420px]')}
+              {linkBar(domain, headline, description)}
+            </>
           )}
         </div>
       )}
@@ -437,6 +320,7 @@ const AdsPreview: FC<{
           { network, interpolation: { escapeValue: false } }
         )}
       </div>
+      {children}
     </div>
   );
 };
@@ -446,7 +330,8 @@ const AdsPreview: FC<{
 // does to the spend and the button
 const AdsSheet: FC<{
   title: string;
-  close: () => void;
+  // the X and Escape: may ask first (a form with something typed)
+  close: () => void | Promise<void>;
   preview?: ReactNode;
   showPreview?: boolean;
   onPreview?: (show: boolean) => void;
@@ -456,15 +341,32 @@ const AdsSheet: FC<{
   const t = useT();
   const titleId = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const dialog = useRef<HTMLDivElement>(null);
+  // a popup over the sheet (the media library, "close?") closes on its own
+  // Escape: the sheet only answers it while it is on top
+  const onTop = useModalOnTop();
 
   // starts on the title, so a screen reader reads what opened
   useEffect(() => {
     heading.current?.focus();
   }, []);
 
+  // the opener leaves Escape to this sheet (closeOnEscape: false); like the
+  // modal's own Escape, it is left alone while typing in a field
+  useHotkeys(
+    'Escape',
+    () => {
+      if (onTop) {
+        close();
+      }
+    },
+    [onTop, close]
+  );
+
   return (
     <div className="w-full h-full mobile:h-[100dvh] p-[40px] mobile:p-0 flex justify-center text-newTextColor">
       <div
+        ref={dialog}
         role="dialog"
         aria-labelledby={titleId}
         className="w-full max-w-[1120px] h-full min-h-0 flex flex-col bg-newBgColorInner rounded-[20px] mobile:rounded-none overflow-hidden"
@@ -498,7 +400,7 @@ const AdsSheet: FC<{
             type="button"
             onClick={close}
             aria-label={t('close', 'Close')}
-            className="w-[32px] h-[32px] flex items-center justify-center rounded-[6px] text-[#A3A3A3] hover:text-newTextColor"
+            className="w-[32px] h-[32px] flex items-center justify-center rounded-[6px] text-textItemBlur hover:text-newTextColor"
           >
             <CloseIcon />
           </button>
@@ -565,9 +467,15 @@ export const AdsLaunchModal: FC<{
   const { account, accounts, onAccount, dismiss, onSent } = props;
   const t = useT();
   const uid = useId();
+  // one per opened form: a second click (or a retry after a lost answer)
+  // returns the change already made instead of a second campaign
+  const [idempotencyKey] = useState(() => makeId(32));
   const send = useSendAdsChange();
+  const sentWords = useAdsSentWords();
+  const toaster = useToaster();
   const admin = useAdsAdmin();
-  const statuses = useAdsStatuses();
+  const goalNames = useGoalNames();
+  const deliveryLabels = useDeliveryWords().labels;
   const providers = useAdsProviders();
   const capabilities = useAdsCapabilities(account.id);
   const spendLimit = useAdsSpendLimit(account.id);
@@ -598,22 +506,43 @@ export const AdsLaunchModal: FC<{
   );
   const [narrow, setNarrow] = useState(false);
   const [interests, setInterests] = useState<AdsTargetingOptionInterface[]>([]);
-  const [ageMin, setAgeMin] = useState('18');
-  const [ageMax, setAgeMax] = useState('65');
+  const [excludedLocations, setExcludedLocations] = useState<
+    AdsTargetingOptionInterface[]
+  >([]);
+  const [audiences, setAudiences] = useState<AdsTargetingOptionInterface[]>([]);
+  const [excludedAudiences, setExcludedAudiences] = useState<
+    AdsTargetingOptionInterface[]
+  >([]);
+  // empty: the youngest and oldest the network takes
+  const [ageMin, setAgeMin] = useState('');
+  const [ageMax, setAgeMax] = useState('');
   const [gender, setGender] = useState<'all' | 'male' | 'female'>('all');
   const [declarations, setDeclarations] = useState<Record<string, string>>({});
   const [activate, setActivate] = useState(false);
   const [identityId, setIdentityId] = useState(last.identityId || '');
   const [text, setText] = useState('');
   const [headline, setHeadline] = useState('');
+  const [description, setDescription] = useState('');
   const [link, setLink] = useState('');
   const [callToAction, setCallToAction] = useState('');
-  const [media, setMedia] = useState<{ id: string; path: string } | null>(null);
+  // in the order chosen; more than one is a carousel
+  const [media, setMedia] = useState<AdsLaunchMediaItem[]>([]);
+  // what LEADS and SALES count
+  const [conversion, setConversion] = useState<{
+    leadFormId?: string;
+    eventId?: string;
+  }>({});
   const [sending, setSending] = useState(false);
   const [tried, setTried] = useState(false);
+  // what a click on the button that found problems announces, once per click
+  const [announced, setAnnounced] = useState({ count: 0, text: '' });
   const [touched, setTouched] = useState<string[]>([]);
   const [serverError, setServerError] = useState('');
+  // the goals the network takes instead (GOAL_UNAVAILABLE)
+  const [validGoals, setValidGoals] = useState<string[]>([]);
   const [showPreview, setShowPreview] = useState(false);
+  // sent, with what to know about it before closing
+  const [sent, setSent] = useState<AdsProposalResponse | null>(null);
 
   const data: AdsCapabilitiesInterface | undefined = capabilities.data;
   const fromScratch = kind === 'campaign';
@@ -673,31 +602,77 @@ export const AdsLaunchModal: FC<{
     LEADS: t('ads_goal_leads', 'Leads'),
     SALES: t('ads_goal_sales', 'Sales'),
   };
-  const goalNames: Record<string, string> = {
-    AWARENESS: t('ads_goal_awareness_short', 'Awareness'),
-    TRAFFIC: t('ads_goal_traffic_short', 'Traffic'),
-    ENGAGEMENT: t('ads_goal_engagement_short', 'Engagement'),
-    VIDEO_VIEWS: t('ads_goal_video_views', 'Video views'),
-    LEADS: t('ads_goal_leads', 'Leads'),
-    SALES: t('ads_goal_sales', 'Sales'),
-  };
+  const goalName = (value: string) => goalNames[value as AdsGoal] || value;
   const goals = (kind === 'boost' ? data?.boost.goals : data?.goals) || [];
   const chosenGoal = goals.includes(goal) ? goal : goals[0] || '';
-  // a promoted post takes a link and a button only for traffic, what was
-  // typed for a new ad isn't sent with it
-  const linkUsed =
-    withCreative || (mode === 'boost' && chosenGoal === 'TRAFFIC');
+  // a promoted post takes a link and a button only where the network lets
+  // it (boost.link) and only for traffic, what was typed for a new ad isn't
+  // sent with it
+  const boostLink = mode === 'boost' && !!data?.boost.link;
+  const linkUsed = withCreative || (boostLink && chosenGoal === 'TRAFFIC');
   const sentLink = linkUsed ? link.trim() : '';
   const sentButton = linkUsed ? callToAction : '';
   // the network's rule for the picture (the server checks it again)
-  const mediaRule = data?.media || {
+  const mediaRule: AdsCapabilitiesInterface['media'] = data?.media || {
     required: false,
     types: ['image', 'video'],
+    max: 1,
   };
+  // the parts of the ad besides its text (missing: both)
+  const creativeFields = data?.creativeFields || {
+    headline: true,
+    description: true,
+  };
+  const sentHeadline = creativeFields.headline ? headline.trim() : '';
+  const sentDescription = creativeFields.description ? description.trim() : '';
   const limits = data?.textLimits || {};
   const identity =
     (identities.data || []).find((i) => i.id === identityId) ||
     (identities.data?.length === 1 ? identities.data[0] : undefined);
+  // what LEADS and SALES can count here: a lead form (leads only) or a
+  // website event
+  const conversionKinds: AdsConversionKind[] = !withCampaign
+    ? []
+    : chosenGoal === 'LEADS'
+    ? [
+        ...(data?.conversions.leadForms ? ['leadForm' as const] : []),
+        ...(data?.conversions.events ? ['event' as const] : []),
+      ]
+    : chosenGoal === 'SALES' && data?.conversions.events
+    ? ['event']
+    : [];
+  const sentConversion =
+    conversion.leadFormId && conversionKinds.includes('leadForm')
+      ? { leadFormId: conversion.leadFormId }
+      : conversion.eventId && conversionKinds.includes('event')
+      ? { eventId: conversion.eventId }
+      : undefined;
+  // the ages the network takes; the oldest means "and older"
+  const ageRange = data?.targeting.ageRange || { min: 18, max: 65 };
+  const ageFrom = Number(ageMin) || ageRange.min;
+  const ageTo = Number(ageMax) || ageRange.max;
+  const ageLabel = (age: number) =>
+    age >= ageRange.max ? `${ageRange.max}+` : String(age);
+  const ages = Array.from(
+    { length: Math.max(ageRange.max - ageRange.min + 1, 0) },
+    (_, index) => ageRange.min + index
+  );
+  const narrowable =
+    !!data &&
+    (data.targeting.age ||
+      data.targeting.genders ||
+      data.targeting.interests ||
+      data.targeting.excludeLocations ||
+      data.targeting.audiences);
+  const decimals = data?.currencyDecimals ?? 2;
+  // the ad library searches one country: the first location, when it is one
+  const firstCountry = (() => {
+    const first = locations[0];
+    const code = first?.id.split(':').pop() || '';
+    return first?.type.toLowerCase() === 'country' && /^[A-Za-z]{2}$/.test(code)
+      ? code.toUpperCase()
+      : '';
+  })();
   const post =
     (posts.data || []).find((p) => p.id === postId) ||
     (props.post?.id === postId ? props.post : undefined);
@@ -707,30 +682,31 @@ export const AdsLaunchModal: FC<{
     kind === 'boost'
       ? t('ads_auto_name_boost', 'Promote: {{text}} · {{date}}', {
           text: postText(post?.content || '').slice(0, 30) || network,
-          date: shortDate(new Date(openedAt)),
+          date: shortDate(openedAt),
           interpolation: { escapeValue: false },
         })
-      : `${goalNames[chosenGoal] || chosenGoal} · ${shortDate(
-          new Date(openedAt)
-        )}`;
+      : `${goalName(chosenGoal)} · ${shortDate(openedAt)}`;
   const campaignName = name.trim() || autoName;
 
   const budgetType = budgetChoice || (kind === 'boost' ? 'LIFETIME' : 'DAILY');
   // a scheduled post is promoted once it is published, "7 days" count from
   // then
   const publishAt =
-    kind === 'boost' && post ? new Date(post.publishDate).getTime() : 0;
-  const money = Number(amount);
+    kind === 'boost' && post ? fromUtc(post.publishDate).valueOf() : 0;
+  // null: not an amount ("1,000", too many decimals)
+  const typedMoney = parseAdsAmount(amount, decimals);
+  const money = typedMoney ?? 0;
   const datesOn = budgetType === 'LIFETIME' ? duration === 'custom' : showDates;
-  const startDate = datesOn && startTime ? new Date(startTime) : undefined;
+  // the typed wall clocks, in the user's timezone
+  const startDate = datesOn && startTime ? newDayjs(startTime) : undefined;
+  // "7 days" from the start, from now or from when the post is published
+  const endAfter = (days: number, now: number) =>
+    newDayjs(startDate?.valueOf() || Math.max(now, publishAt)).add(days, 'day');
   const endDate =
     budgetType === 'LIFETIME' && duration !== 'custom'
-      ? new Date(
-          (startDate?.getTime() || Math.max(openedAt, publishAt)) +
-            duration * DAY
-        )
+      ? endAfter(duration, openedAt)
       : datesOn && endTime
-      ? new Date(endTime)
+      ? newDayjs(endTime)
       : undefined;
   // an ad without a status of its own runs at once in a running ad set
   // (the server decides it the same way)
@@ -741,11 +717,50 @@ export const AdsLaunchModal: FC<{
   // a person who isn't an admin sends what adds spend for approval
   const needsApproval = !admin && turnsOn;
 
+  // the ad as it is sent, and as the network's preview draws it
+  const cards =
+    media.length > 1 &&
+    media.some((item) => item.headline.trim() || item.link.trim())
+      ? media.map((item) => ({
+          ...(creativeFields.headline && item.headline.trim()
+            ? { headline: item.headline.trim() }
+            : {}),
+          ...(item.link.trim() ? { link: item.link.trim() } : {}),
+        }))
+      : undefined;
+  const creative = {
+    identityId: identity?.id || '',
+    text,
+    ...(sentHeadline ? { headline: sentHeadline } : {}),
+    ...(sentDescription ? { description: sentDescription } : {}),
+    ...(sentLink ? { link: sentLink } : {}),
+    ...(sentButton ? { callToAction: sentButton } : {}),
+    media: media.map((item) => item.id),
+    ...(cards ? { cards } : {}),
+  };
+  // who sees it, as it is sent and as its reach is estimated
+  const targeting = {
+    locations,
+    ...(data?.targeting.age ? { ageMin: ageFrom, ageMax: ageTo } : {}),
+    ...(data?.targeting.genders && gender !== 'all'
+      ? { genders: [gender] }
+      : {}),
+    ...(interests.length ? { interests } : {}),
+    ...(data?.targeting.excludeLocations && excludedLocations.length
+      ? { excludedLocations }
+      : {}),
+    ...(data?.targeting.audiences && audiences.length ? { audiences } : {}),
+    ...(data?.targeting.audiences && excludedAudiences.length
+      ? { excludedAudiences }
+      : {}),
+  };
+
   const fieldId = useCallback((field: string) => `${uid}-${field}`, [uid]);
   // another kind of ad asks for other fields: no error until "Create" again
   const restart = () => {
     setTried(false);
     setServerError('');
+    setValidGoals([]);
   };
 
   // what keeps it from being sent, in the order of the form
@@ -758,6 +773,11 @@ export const AdsLaunchModal: FC<{
       list.push({ field, short, message, required: true });
     const wrong = (field: string, message: string) =>
       list.push({ field, message, required: false });
+    // the server takes http:// and https:// links
+    const badLink = t(
+      'ads_bad_link_full',
+      'Enter the full link, starting with http:// or https://'
+    );
 
     if (mode === 'pick') {
       need(
@@ -775,6 +795,15 @@ export const AdsLaunchModal: FC<{
         'post',
         t('ads_need_post', 'the post'),
         t('ads_missing_post', 'Choose the post to promote')
+      );
+    }
+    if (conversionKinds.length && !sentConversion) {
+      need(
+        'conversion',
+        t('ads_need_conversion', 'what counts'),
+        chosenGoal === 'SALES'
+          ? t('ads_missing_conversion_sale', 'Choose what counts as a sale')
+          : t('ads_missing_conversion_lead', 'Choose what counts as a lead')
       );
     }
     if (withCampaign) {
@@ -813,7 +842,7 @@ export const AdsLaunchModal: FC<{
           })
         );
       }
-      if (limits.headline && headline.length > limits.headline) {
+      if (limits.headline && sentHeadline.length > limits.headline) {
         wrong(
           'headline',
           t('ads_too_long', 'Up to {{count}} characters on {{network}}', {
@@ -823,7 +852,8 @@ export const AdsLaunchModal: FC<{
           })
         );
       }
-      if (!media && mediaRule.required) {
+      const videos = media.filter((item) => hasExtension(item.path, 'mp4'));
+      if (!media.length && mediaRule.required) {
         need(
           'media',
           mediaRule.types.includes('video')
@@ -833,11 +863,7 @@ export const AdsLaunchModal: FC<{
             ? t('ads_missing_media', 'Choose an image or a video')
             : t('ads_missing_image', 'Choose an image')
         );
-      } else if (
-        media &&
-        isVideo(media.path) &&
-        !mediaRule.types.includes('video')
-      ) {
+      } else if (videos.length && !mediaRule.types.includes('video')) {
         wrong(
           'media',
           t(
@@ -845,13 +871,49 @@ export const AdsLaunchModal: FC<{
             'A new ad on this ad network takes an image, not a video'
           )
         );
+      } else if (media.length > 1 && videos.length) {
+        wrong(
+          'media',
+          t(
+            'ads_carousel_no_video',
+            'A carousel is made of pictures: a video is an ad on its own'
+          )
+        );
+      } else if (media.length > Math.max(mediaRule.max, 1)) {
+        wrong(
+          'media',
+          t('ads_too_many_media', 'Up to {{count}} pictures on {{network}}', {
+            count: mediaRule.max,
+            network,
+            interpolation: { escapeValue: false },
+          })
+        );
+      }
+      // the cards of a carousel
+      if (media.length > 1) {
+        media.forEach((item) => {
+          if (
+            creativeFields.headline &&
+            limits.headline &&
+            item.headline.length > limits.headline
+          ) {
+            wrong(
+              `card-${item.id}-headline`,
+              t('ads_too_long', 'Up to {{count}} characters on {{network}}', {
+                count: limits.headline,
+                network,
+                interpolation: { escapeValue: false },
+              })
+            );
+          }
+          if (item.link.trim() && !fullLink.test(item.link.trim())) {
+            wrong(`card-${item.id}-link`, badLink);
+          }
+        });
       }
     }
-    if (sentLink && !/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(sentLink)) {
-      wrong(
-        'link',
-        t('ads_bad_link', 'Enter the full link, starting with https://')
-      );
+    if (sentLink && !fullLink.test(sentLink)) {
+      wrong('link', badLink);
     } else if (
       !link.trim() &&
       mode === 'campaign' &&
@@ -873,18 +935,11 @@ export const AdsLaunchModal: FC<{
         t('ads_missing_location', 'Choose at least one location')
       );
     }
-    if (data.targeting.age) {
-      const from = Number(ageMin);
-      const to = Number(ageMax);
-      if (!(from >= 13 && to <= 65 && from <= to)) {
-        wrong(
-          'age',
-          t(
-            'ads_bad_age',
-            'Ages go from 13 to 65, and "from" is not above "to"'
-          )
-        );
-      }
+    if (data.targeting.age && ageFrom > ageTo) {
+      wrong(
+        'age',
+        t('ads_bad_age_order', 'The youngest age is above the oldest')
+      );
     }
     const max =
       budgetType === 'DAILY'
@@ -896,18 +951,35 @@ export const AdsLaunchModal: FC<{
         t('ads_need_budget', 'a budget'),
         t('ads_missing_budget', 'Set a budget')
       );
+    } else if (typedMoney === null) {
+      // the currency's cents (none for JPY), never a thousands separator
+      wrong(
+        'budget',
+        decimals
+          ? t(
+              'ads_budget_digits',
+              'Enter digits only, without thousands separators, like 1500 or {{example}}',
+              { example: (1500.5).toFixed(decimals) }
+            )
+          : t(
+              'ads_budget_digits_whole',
+              'Enter a whole amount in digits only, without thousands separators, like 1500'
+            )
+      );
     } else if (!(money > 0)) {
       wrong('budget', t('ads_bad_budget', 'Enter an amount above 0'));
     } else if (
       budgetType === 'DAILY' &&
-      account.currency === 'USD' &&
-      !!data.minimumDailyBudgetUsd &&
-      money < data.minimumDailyBudgetUsd
+      !!data.minimumDailyBudget &&
+      money < data.minimumDailyBudget.amount
     ) {
       wrong(
         'budget',
         t('ads_budget_minimum', 'At least {{amount}} a day on {{network}}', {
-          amount: formatAdsMoney(data.minimumDailyBudgetUsd, 'USD'),
+          amount: formatAdsMoney(
+            data.minimumDailyBudget.amount,
+            data.minimumDailyBudget.currency
+          ),
           network,
           interpolation: { escapeValue: false },
         })
@@ -940,9 +1012,9 @@ export const AdsLaunchModal: FC<{
         t('ads_need_end', 'an end date'),
         t('ads_missing_end', 'A budget in total needs an end date')
       );
-    } else if (endDate && startDate && endDate <= startDate) {
+    } else if (endDate && startDate && !endDate.isAfter(startDate)) {
       wrong('end', t('ads_end_before_start', 'The end is before the start'));
-    } else if (endDate && endDate.getTime() <= openedAt) {
+    } else if (endDate && endDate.valueOf() <= openedAt) {
       wrong('end', t('ads_end_past', 'The end is in the past'));
     }
     return list;
@@ -986,6 +1058,12 @@ export const AdsLaunchModal: FC<{
     });
   };
 
+  // the footer's line once "Create" found problems
+  const fixText = (count: number) =>
+    count === 1
+      ? t('ads_fix_one', 'Fix 1 thing first')
+      : t('ads_fix_many', 'Fix {{count}} things first', { count });
+
   const submit = async () => {
     if (sending || !data) {
       return;
@@ -993,84 +1071,92 @@ export const AdsLaunchModal: FC<{
     setTried(true);
     setServerError('');
     if (problems.length) {
+      setAnnounced((current) => ({
+        count: current.count + 1,
+        text: fixText(problems.length),
+      }));
       focusField(problems[0].field);
       return;
     }
 
     setSending(true);
-    const creative = {
-      identityId: identity?.id || '',
-      text,
-      ...(headline ? { headline } : {}),
-      ...(sentLink ? { link: sentLink } : {}),
-      ...(sentButton ? { callToAction: sentButton } : {}),
-      media: media ? [media.id] : [],
-    };
-    const common = {
-      name: campaignName,
-      goal: chosenGoal,
-      budget: { type: budgetType, amount: money },
-      schedule: {
-        startTime: datesOn ? toIso(startTime) : undefined,
-        endTime:
-          budgetType === 'LIFETIME' && duration !== 'custom'
-            ? new Date(
-                (startDate?.getTime() || Math.max(Date.now(), publishAt)) +
-                  duration * DAY
-              ).toISOString()
-            : datesOn
-            ? toIso(endTime)
-            : undefined,
-      },
-      targeting: {
-        locations,
-        ...(data.targeting.age
-          ? {
-              ageMin: Number(ageMin) || undefined,
-              ageMax: Number(ageMax) || undefined,
-            }
-          : {}),
-        ...(data.targeting.genders && gender !== 'all'
-          ? { genders: [gender] }
-          : {}),
-        ...(interests.length ? { interests } : {}),
-      },
-      declarations: Object.fromEntries(
-        Object.entries(declarations).map(([key, answer]) => [key, [answer]])
-      ),
-      activate,
-    };
+    let change: AdsProposalResponse | null = null;
+    try {
+      const common = {
+        idempotencyKey,
+        name: campaignName,
+        goal: chosenGoal,
+        budget: { type: budgetType, amount: money },
+        schedule: {
+          startTime: datesOn ? toIso(startTime) : undefined,
+          endTime:
+            budgetType === 'LIFETIME' && duration !== 'custom'
+              ? endAfter(duration, Date.now()).toISOString()
+              : datesOn
+              ? toIso(endTime)
+              : undefined,
+        },
+        targeting,
+        declarations: Object.fromEntries(
+          Object.entries(declarations).map(([key, answer]) => [key, [answer]])
+        ),
+        ...(sentConversion ? { conversion: sentConversion } : {}),
+        activate,
+      };
 
-    const onError = (message: string) => setServerError(message);
-    const change =
-      mode === 'ad'
-        ? await send(
-            account.id,
-            'ad',
-            {
-              // named after its text when no name is given
-              name: adName.trim() || (headline || text).trim().slice(0, 60),
-              adSetId,
-              creative,
-              activate: data.adStatus && activate,
-            },
-            onError
-          )
-        : mode === 'boost'
-        ? await send(
-            account.id,
-            'boost',
-            {
-              ...common,
-              postId,
-              ...(sentLink ? { link: sentLink } : {}),
-              ...(sentButton ? { callToAction: sentButton } : {}),
-            },
-            onError
-          )
-        : await send(account.id, 'campaign', { ...common, creative }, onError);
+      // a goal the network refuses comes with the ones it takes
+      const onError = (
+        message: string,
+        error?: { code?: string; validValues?: string[] }
+      ) => {
+        setServerError(message);
+        setValidGoals(
+          error?.code === 'GOAL_UNAVAILABLE' ? error.validValues || [] : []
+        );
+      };
+      // what happens next is said once below: on the sent screen or a toast
+      const quiet = { quiet: true };
+      change =
+        mode === 'ad'
+          ? await send(
+              account.id,
+              'ad',
+              {
+                idempotencyKey,
+                // named after its text when no name is given
+                name:
+                  adName.trim() || (sentHeadline || text).trim().slice(0, 60),
+                adSetId,
+                creative,
+                activate: data.adStatus && activate,
+              },
+              onError,
+              quiet
+            )
+          : mode === 'boost'
+          ? await send(
+              account.id,
+              'boost',
+              {
+                ...common,
+                postId,
+                ...(sentLink ? { link: sentLink } : {}),
+                ...(sentButton ? { callToAction: sentButton } : {}),
+              },
+              onError,
+              quiet
+            )
+          : await send(
+              account.id,
+              'campaign',
+              { ...common, creative },
+              onError,
+              quiet
+            );
+    } finally {
+      setSending(false);
+    }
 
-    setSending(false);
     if (!change) {
       return;
     }
@@ -1086,6 +1172,12 @@ export const AdsLaunchModal: FC<{
     } catch {
       // private browsing, nothing to keep
     }
+    // what the approver is told is worth reading before it closes
+    if (change.warnings?.length || change.repeated) {
+      setSent(change);
+      return;
+    }
+    toaster.show(sentWords(change).text, 'success');
     onSent(change);
   };
 
@@ -1095,9 +1187,14 @@ export const AdsLaunchModal: FC<{
 
   // like the post composer: asks only when something typed would be lost
   const dirty =
-    !!(text || headline || link || amount || media || adName || name) ||
+    !!(text || headline || description || link || amount || adName || name) ||
+    !!media.length ||
     !!Object.keys(declarations).length ||
+    !!(conversion.leadFormId || conversion.eventId) ||
     !!interests.length ||
+    !!excludedLocations.length ||
+    !!audiences.length ||
+    !!excludedAudiences.length ||
     (!props.post && !!postId) ||
     locations.length !== (last.locations || []).length;
   const askClose = async () => {
@@ -1114,6 +1211,23 @@ export const AdsLaunchModal: FC<{
       dismiss();
     }
   };
+  // another ad account starts the form again: asks first, like closing
+  const switchAccount = async (adAccountId: string) => {
+    if (
+      !onAccount ||
+      (dirty &&
+        !(await deleteDialog(
+          t(
+            'ads_switch_account_lose',
+            'Switch to another ad account? What you filled in here is lost.'
+          ),
+          t('ads_switch_account_yes', 'Yes, switch')
+        )))
+    ) {
+      return;
+    }
+    onAccount(adAccountId);
+  };
 
   if (capabilities.isLoading || capabilities.error || !data) {
     return (
@@ -1127,6 +1241,36 @@ export const AdsLaunchModal: FC<{
             {capabilities.error?.message}
           </div>
         )}
+      </AdsSheet>
+    );
+  }
+
+  // sent: what it does next, and what the network or the account's limits
+  // say about it
+  if (sent) {
+    const done = () => onSent(sent);
+    return (
+      <AdsSheet
+        title={title}
+        close={done}
+        footer={
+          <div className="flex justify-end px-[20px] py-[14px] mobile:px-[16px] mobile:py-[12px]">
+            {/* focus moves here from the button that sent it, and reads
+                what happens next */}
+            <Button
+              onClick={done}
+              autoFocus
+              aria-describedby={fieldId('sent')}
+              className="rounded-[8px] min-w-[180px] mobile:w-full"
+            >
+              {t('ads_done', 'Done')}
+            </Button>
+          </div>
+        }
+      >
+        <div id={fieldId('sent')} className="max-w-[640px]">
+          <AdsSentSummary change={sent} />
+        </div>
       </AdsSheet>
     );
   }
@@ -1155,14 +1299,14 @@ export const AdsLaunchModal: FC<{
     ? budgetOf(campaign.lifetimeBudget)
     : '';
   const optionLabel = (
-    item: { name: string; status: keyof typeof statuses } & {
-      dailyBudget?: AdsMoneyInterface;
-      lifetimeBudget?: AdsMoneyInterface;
-    }
+    item: Pick<
+      AdsEntityInterface,
+      'name' | 'status' | 'delivery' | 'dailyBudget' | 'lifetimeBudget'
+    >
   ) =>
     [
       item.name,
-      statuses[item.status],
+      deliveryLabels[adsDeliveryOf(item).state],
       budgetOf(item.dailyBudget, true) || budgetOf(item.lifetimeBudget),
     ]
       .filter(Boolean)
@@ -1397,13 +1541,14 @@ export const AdsLaunchModal: FC<{
     <div className="flex items-center gap-[20px] px-[20px] py-[14px] mobile:flex-col mobile:items-stretch mobile:gap-[10px] mobile:px-[16px] mobile:py-[12px]">
       <div className="flex-1 min-w-0 flex flex-col gap-[2px] text-[13px]">
         {showProblems ? (
-          <div role="alert" className="flex flex-col gap-[4px]">
+          <div className="flex flex-col gap-[4px]">
+            {/* read once per click on the button, not again while the
+                fields are fixed */}
+            <span key={announced.count} role="alert" className="sr-only">
+              {announced.text}
+            </span>
             <div className="font-[600] text-red-400">
-              {problems.length === 1
-                ? t('ads_fix_one', 'Fix 1 thing first')
-                : t('ads_fix_many', 'Fix {{count}} things first', {
-                    count: problems.length,
-                  })}
+              {fixText(problems.length)}
             </div>
             <div className="flex flex-wrap gap-x-[14px] gap-y-[2px]">
               {problems.map((problem) => (
@@ -1419,8 +1564,33 @@ export const AdsLaunchModal: FC<{
             </div>
           </div>
         ) : serverError ? (
-          <div role="alert" className="text-red-400">
-            {serverError}
+          <div role="alert" className="flex flex-col gap-[4px]">
+            <div className="text-red-400">{serverError}</div>
+            {!!validGoals.length && (
+              <div className="flex flex-wrap items-center gap-x-[14px] gap-y-[2px] text-[12px]">
+                <span className="text-textItemBlur">
+                  {t('ads_goals_available', 'Goals available here:')}
+                </span>
+                {validGoals.map((option) =>
+                  goals.includes(option) ? (
+                    <button
+                      type="button"
+                      key={option}
+                      onClick={() => {
+                        setGoal(option);
+                        restart();
+                        focusField('goal');
+                      }}
+                      className="text-start underline text-newTextColor"
+                    >
+                      {goalName(option)}
+                    </button>
+                  ) : (
+                    <span key={option}>{goalName(option)}</span>
+                  )
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <>
@@ -1470,6 +1640,7 @@ export const AdsLaunchModal: FC<{
     </div>
   );
 
+  const postPicture = kind === 'boost' ? postMedia(post?.image) : undefined;
   const preview = (
     <AdsPreview
       network={network}
@@ -1477,10 +1648,28 @@ export const AdsLaunchModal: FC<{
       name={kind === 'boost' ? post?.integration.name : identity?.name}
       picture={kind === 'boost' ? post?.integration.picture : identity?.picture}
       text={kind === 'boost' ? postText(post?.content || '') : text}
-      headline={kind === 'boost' ? undefined : headline}
+      headline={kind === 'boost' ? undefined : sentHeadline}
+      description={kind === 'boost' ? undefined : sentDescription}
       link={sentLink}
       button={sentButton ? readable(sentButton) : undefined}
-      media={kind === 'boost' ? postMedia(post?.image) : media?.path}
+      media={
+        kind === 'boost'
+          ? postPicture
+            ? [{ path: postPicture }]
+            : []
+          : media.map((item) => ({
+              path: item.path,
+              // a card's own headline and link: carousels only
+              ...(media.length > 1
+                ? {
+                    headline: creativeFields.headline
+                      ? item.headline
+                      : undefined,
+                    link: item.link,
+                  }
+                : {}),
+            }))
+      }
       mediaPlaceholder={
         kind === 'boost'
           ? t('ads_preview_post_media', "The post's picture or video")
@@ -1488,7 +1677,23 @@ export const AdsLaunchModal: FC<{
           ? t('ads_preview_media', 'Your image or video')
           : t('ads_preview_image', 'Your image')
       }
-    />
+    >
+      {withCreative &&
+        !!data.previews.length &&
+        data.previewNewAds !== false && (
+          <AdsLaunchNetworkPreview
+            id={fieldId('networkPreview')}
+            adAccountId={account.id}
+            network={network}
+            placements={data.previews}
+            creative={
+              identity && text.trim() && (media.length || !mediaRule.required)
+                ? creative
+                : null
+            }
+          />
+        )}
+    </AdsPreview>
   );
 
   const linkAndButton = (
@@ -1584,7 +1789,7 @@ export const AdsLaunchModal: FC<{
             <select
               id={fieldId('account')}
               value={account.id}
-              onChange={(event) => onAccount(event.target.value)}
+              onChange={(event) => switchAccount(event.target.value)}
               className={inputClass}
             >
               {accounts.map((option) => (
@@ -1708,11 +1913,15 @@ export const AdsLaunchModal: FC<{
               </span>
               {sharedBudget || '-'}
             </div>
-            <div>
-              <span className="text-textItemBlur">
-                {t('ads_status', 'Status')}:{' '}
+            <div className="flex items-start gap-[4px] min-w-0">
+              <span className="text-textItemBlur shrink-0">
+                {t('ads_status', 'Status')}:
               </span>
-              {adSet ? statuses[adSet.status] || adSet.platformStatus : '-'}
+              {adSet ? (
+                <AdsDeliveryStatus entity={adSet} levels={data.levels} />
+              ) : (
+                '-'
+              )}
             </div>
             {!!campaign?.objective && (
               <div>
@@ -1727,7 +1936,7 @@ export const AdsLaunchModal: FC<{
                 <span className="text-textItemBlur">
                   {t('ads_ends', 'Ends')}:{' '}
                 </span>
-                {shortDate(new Date((adSet?.stopTime || campaign?.stopTime)!))}
+                {shortDate(adSet?.stopTime || campaign?.stopTime)}
               </div>
             )}
           </div>
@@ -1738,6 +1947,7 @@ export const AdsLaunchModal: FC<{
             label={t('ads_choose_post', 'Post to promote')}
             required
             error={errorOf('post')}
+            group
           >
             {posts.isLoading ? (
               <LoadingComponent />
@@ -1751,6 +1961,11 @@ export const AdsLaunchModal: FC<{
             ) : (
               <div
                 id={fieldId('post')}
+                role="group"
+                aria-labelledby={`${fieldId('post')}-label`}
+                aria-describedby={
+                  errorOf('post') ? `${fieldId('post')}-error` : undefined
+                }
                 tabIndex={-1}
                 className="flex flex-col max-h-[240px] overflow-y-auto rounded-[8px] border border-newTableBorder divide-y divide-newTableBorder outline-none"
               >
@@ -1782,7 +1997,7 @@ export const AdsLaunchModal: FC<{
                       </div>
                       <div className="text-[12px] text-textItemBlur truncate">
                         {item.integration.name} ·{' '}
-                        {new Date(item.publishDate).toLocaleString()}
+                        {fromUtc(item.publishDate).format('MMM D, YYYY h:mm A')}
                       </div>
                     </div>
                   </button>
@@ -1822,6 +2037,20 @@ export const AdsLaunchModal: FC<{
                   ))}
                 </select>
               </Field>
+            )}
+            {!!conversionKinds.length && (
+              <AdsLaunchConversion
+                id={fieldId('conversion')}
+                adAccountId={account.id}
+                network={network}
+                kinds={conversionKinds}
+                identityId={withCreative ? identity?.id : undefined}
+                value={conversion}
+                onChange={setConversion}
+                error={errorOf('conversion')}
+                invalid={!!errorOf('conversion')}
+                onBlur={() => touch('conversion')}
+              />
             )}
             {data.declarations.map((declaration) => (
               <Field
@@ -1881,7 +2110,7 @@ export const AdsLaunchModal: FC<{
                 </button>
               </div>
             )}
-            {mode === 'boost' && chosenGoal === 'TRAFFIC' && linkAndButton}
+            {boostLink && chosenGoal === 'TRAFFIC' && linkAndButton}
           </Section>
         )}
 
@@ -1938,73 +2167,65 @@ export const AdsLaunchModal: FC<{
                 className="w-full rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[12px] py-[10px] text-[14px] outline-none resize-y min-h-[100px] focus:border-newTextColor/60 aria-[invalid=true]:border-red-400"
               />
             </Field>
-            <Field
-              id={fieldId('media')}
-              label={
-                mediaRule.types.includes('video')
-                  ? t('ads_media', 'Image or video')
-                  : t('ads_image', 'Image')
-              }
-              required={mediaRule.required}
-              optional={!mediaRule.required}
-              error={errorOf('media')}
-            >
-              <div className="flex items-center gap-[10px] min-w-0">
-                {!!media && (
-                  <div className="w-[48px] h-[48px] rounded-[6px] overflow-hidden shrink-0 bg-newBgColor">
-                    <VideoOrImage
-                      src={media.path}
-                      autoplay={false}
-                      videoClassName="object-cover"
-                    />
-                  </div>
-                )}
-                <div
-                  id={fieldId('media')}
-                  tabIndex={-1}
-                  className="outline-none"
-                >
-                  <AutomationButton
-                    onClick={() =>
-                      showMediaBox((value) => {
-                        setMedia(value);
-                        touch('media');
-                      })
-                    }
-                  >
-                    {media
-                      ? t('ads_change_media', 'Change')
-                      : t('ads_choose_media', 'Choose from the media library')}
-                  </AutomationButton>
-                </div>
-                {!!media && (
-                  <button
-                    type="button"
-                    onClick={() => setMedia(null)}
-                    className={linkClass}
-                  >
-                    {t('ads_remove', 'Remove')}
-                  </button>
-                )}
-              </div>
-            </Field>
-            <Field
-              id={fieldId('headline')}
-              label={t('ads_headline', 'Headline')}
-              optional
-              error={errorOf('headline')}
-              counter={
-                <Counter length={headline.length} limit={limits.headline} />
-              }
-            >
-              <input
-                {...inputProps('headline')}
-                value={headline}
-                onChange={(event) => setHeadline(event.target.value)}
-                maxLength={255}
-                className={inputClass}
+            {/* a network whose new ads have no picture */}
+            {!!mediaRule.types.length && (
+              <AdsLaunchMedia
+                id={fieldId('media')}
+                label={
+                  mediaRule.types.includes('video')
+                    ? t('ads_media', 'Image or video')
+                    : t('ads_image', 'Image')
+                }
+                required={mediaRule.required}
+                error={errorOf('media')}
+                rule={mediaRule}
+                items={media}
+                onChange={setMedia}
+                onPicked={() => touch('media')}
+                cardHeadline={creativeFields.headline}
+                headlineLimit={limits.headline}
+                inputProps={inputProps}
+                errorOf={errorOf}
               />
-            </Field>
+            )}
+            {creativeFields.headline && (
+              <Field
+                id={fieldId('headline')}
+                label={t('ads_headline', 'Headline')}
+                optional
+                error={errorOf('headline')}
+                counter={
+                  <Counter length={headline.length} limit={limits.headline} />
+                }
+              >
+                <input
+                  {...inputProps('headline')}
+                  value={headline}
+                  onChange={(event) => setHeadline(event.target.value)}
+                  maxLength={255}
+                  className={inputClass}
+                />
+              </Field>
+            )}
+            {creativeFields.description && (
+              <Field
+                id={fieldId('description')}
+                label={t('ads_description', 'Description')}
+                optional
+                hint={t(
+                  'ads_description_hint',
+                  'A line under the headline, where the network shows one'
+                )}
+              >
+                <input
+                  {...inputProps('description')}
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  maxLength={255}
+                  className={inputClass}
+                />
+              </Field>
+            )}
             {linkAndButton}
             {mode === 'ad' && (
               <Field
@@ -2025,6 +2246,14 @@ export const AdsLaunchModal: FC<{
                 />
               </Field>
             )}
+            {data.adLibrary && (
+              <AdsLaunchLibrary
+                id={fieldId('library')}
+                adAccountId={account.id}
+                network={network}
+                country={firstCountry}
+              />
+            )}
           </Section>
         )}
 
@@ -2040,56 +2269,50 @@ export const AdsLaunchModal: FC<{
               value={locations}
               onChange={setLocations}
               onBlur={() => touch('locations')}
+              taken={excludedLocations}
             />
-            {(data.targeting.age ||
-              data.targeting.genders ||
-              data.targeting.interests) && (
+            {narrowable && (
               <div className="flex flex-col gap-[12px]">
-                <button
-                  type="button"
-                  aria-expanded={narrow}
-                  onClick={() => setNarrow(!narrow)}
-                  className="flex items-center gap-[8px] text-start text-[13px] min-w-0"
-                >
-                  <span
-                    aria-hidden="true"
-                    className={clsx(
-                      'inline-block transition-transform text-textItemBlur',
-                      narrow && 'rotate-90'
-                    )}
-                  >
-                    ›
-                  </span>
-                  <span className="font-[500] shrink-0">
-                    {t('ads_narrow_audience', 'Narrow the audience')}
-                  </span>
-                  <span className="text-textItemBlur truncate">
-                    {[
-                      data.targeting.age
-                        ? t('ads_ages', 'Ages {{from}}-{{to}}', {
-                            from: ageMin,
-                            to: ageMax,
+                <Disclosure
+                  open={narrow}
+                  onToggle={() => setNarrow(!narrow)}
+                  title={t('ads_narrow_audience', 'Narrow the audience')}
+                  summary={[
+                    data.targeting.age
+                      ? t('ads_ages', 'Ages {{from}}-{{to}}', {
+                          from: ageLabel(ageFrom),
+                          to: ageLabel(ageTo),
+                        })
+                      : '',
+                    data.targeting.genders
+                      ? gender === 'all'
+                        ? t('ads_all_genders', 'all genders')
+                        : gender === 'female'
+                        ? t('ads_gender_female', 'Women')
+                        : t('ads_gender_male', 'Men')
+                      : '',
+                    data.targeting.interests
+                      ? interests.length
+                        ? t('ads_interest_count', '{{count}} interests', {
+                            count: interests.length,
                           })
-                        : '',
-                      data.targeting.genders
-                        ? gender === 'all'
-                          ? t('ads_all_genders', 'all genders')
-                          : gender === 'female'
-                          ? t('ads_gender_female', 'Women')
-                          : t('ads_gender_male', 'Men')
-                        : '',
-                      data.targeting.interests
-                        ? interests.length
-                          ? t('ads_interest_count', '{{count}} interests', {
-                              count: interests.length,
-                            })
-                          : t('ads_no_interests', 'any interest')
-                        : '',
-                    ]
-                      .filter(Boolean)
-                      .join(' · ')}
-                  </span>
-                </button>
+                        : t('ads_no_interests', 'any interest')
+                      : '',
+                    data.targeting.audiences && audiences.length
+                      ? t('ads_audience_count', '{{count}} saved audiences', {
+                          count: audiences.length,
+                        })
+                      : '',
+                    excludedLocations.length + excludedAudiences.length
+                      ? t('ads_left_out_count', '{{count}} left out', {
+                          count:
+                            excludedLocations.length + excludedAudiences.length,
+                        })
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
                 {narrow && (
                   <div className="flex flex-col gap-[12px] ps-[18px]">
                     {(data.targeting.age || data.targeting.genders) && (
@@ -2101,31 +2324,47 @@ export const AdsLaunchModal: FC<{
                               label={t('ads_age_min', 'Age from')}
                               error={errorOf('age')}
                             >
-                              <input
+                              <select
                                 {...inputProps('age')}
-                                value={ageMin}
+                                value={ageFrom}
                                 onChange={(event) =>
                                   setAgeMin(event.target.value)
                                 }
-                                inputMode="numeric"
                                 className={inputClass}
-                              />
+                              >
+                                {ages.map((age) => (
+                                  <option key={age} value={age}>
+                                    {ageLabel(age)}
+                                  </option>
+                                ))}
+                              </select>
                             </Field>
                             <Field
                               id={fieldId('ageMax')}
                               label={t('ads_age_max', 'Age to')}
                             >
-                              <input
+                              <select
                                 id={fieldId('ageMax')}
                                 aria-invalid={!!errorOf('age') || undefined}
+                                // the error shows under "Age from"
+                                aria-describedby={
+                                  errorOf('age')
+                                    ? `${fieldId('age')}-error`
+                                    : undefined
+                                }
                                 onBlur={() => touch('age')}
-                                value={ageMax}
+                                value={ageTo}
                                 onChange={(event) =>
                                   setAgeMax(event.target.value)
                                 }
-                                inputMode="numeric"
                                 className={inputClass}
-                              />
+                              >
+                                {ages.map((age) => (
+                                  <option key={age} value={age}>
+                                    {ageLabel(age)}
+                                  </option>
+                                ))}
+                              </select>
                             </Field>
                           </>
                         )}
@@ -2172,9 +2411,68 @@ export const AdsLaunchModal: FC<{
                         onChange={setInterests}
                       />
                     )}
+                    {data.targeting.excludeLocations && (
+                      <AdsTargetingPicker
+                        id={fieldId('excludedLocations')}
+                        adAccountId={account.id}
+                        type="location"
+                        label={t(
+                          'ads_excluded_locations',
+                          'Leave out locations'
+                        )}
+                        optional
+                        value={excludedLocations}
+                        onChange={setExcludedLocations}
+                        taken={locations}
+                      />
+                    )}
+                    {data.targeting.audiences && (
+                      <div className="grid grid-cols-2 mobile:grid-cols-1 gap-[12px]">
+                        <AdsTargetingPicker
+                          id={fieldId('audiences')}
+                          adAccountId={account.id}
+                          type="audience"
+                          label={t('ads_saved_audiences', 'Saved audiences')}
+                          optional
+                          value={audiences}
+                          onChange={setAudiences}
+                          taken={excludedAudiences}
+                        />
+                        <AdsTargetingPicker
+                          id={fieldId('excludedAudiences')}
+                          adAccountId={account.id}
+                          type="audience"
+                          label={t(
+                            'ads_excluded_audiences',
+                            'Leave out saved audiences'
+                          )}
+                          optional
+                          value={excludedAudiences}
+                          onChange={setExcludedAudiences}
+                          taken={audiences}
+                        />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
+            )}
+            {data.reachEstimate && (
+              <AdsLaunchReach
+                adAccountId={account.id}
+                network={network}
+                request={
+                  locations.length && chosenGoal
+                    ? {
+                        goal: chosenGoal,
+                        targeting,
+                        ...(money > 0
+                          ? { budget: { type: budgetType, amount: money } }
+                          : {}),
+                      }
+                    : null
+                }
+              />
             )}
           </Section>
         )}
@@ -2188,15 +2486,43 @@ export const AdsLaunchModal: FC<{
               })}
               required
               error={errorOf('budget')}
-              hint={fee}
+              hint={
+                budgetType === 'DAILY' && data.minimumDailyBudget ? (
+                  <span className="flex flex-col">
+                    <span>
+                      {t(
+                        'ads_budget_minimum',
+                        'At least {{amount}} a day on {{network}}',
+                        {
+                          amount: formatAdsMoney(
+                            data.minimumDailyBudget.amount,
+                            data.minimumDailyBudget.currency
+                          ),
+                          network,
+                          interpolation: { escapeValue: false },
+                        }
+                      )}
+                    </span>
+                    <span>{fee}</span>
+                  </span>
+                ) : (
+                  fee
+                )
+              }
             >
               <div className="flex gap-[8px] mobile:flex-col">
                 <input
                   {...inputProps('budget')}
+                  // inside the row with "per day": Field can't reach it
+                  aria-required
+                  aria-describedby={`${fieldId('budget')}-${
+                    errorOf('budget') ? 'error' : 'hint'
+                  }`}
                   value={amount}
                   onChange={(event) => setAmount(event.target.value)}
-                  inputMode="decimal"
-                  placeholder="0"
+                  // whole amounts in a currency without cents (JPY)
+                  inputMode={decimals ? 'decimal' : 'numeric'}
+                  placeholder={decimals ? `0.${'0'.repeat(decimals)}` : '0'}
                   className={inputClass}
                 />
                 <AdsSegments

@@ -1,7 +1,7 @@
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AdsService } from '@gitroom/nestjs-libraries/database/prisma/ads/ads.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import {
@@ -25,7 +25,8 @@ export class AdsConnectTool implements AgentToolInterface {
       mcp: {
         annotations: {
           title: 'Connect Ad Network',
-          readOnlyHint: true,
+          // it starts a connection the user finishes in the browser
+          readOnlyHint: false,
           destructiveHint: false,
           idempotentHint: false,
           openWorldHint: false,
@@ -34,7 +35,7 @@ export class AdsConnectTool implements AgentToolInterface {
       description: `
 Use this when the user wants to connect an ad network (their ad accounts) to Postiz, or when adAccountsListTool shows a connection that must be connected again.
 It returns a URL the user opens in a browser where they are signed in to Postiz: they sign in to the ad network, approve the access and choose which ad accounts Postiz manages. The URL works for one hour.
-If it can not be done, the result contains output.errors explaining why.
+If it can not be done, the result contains output.errors explaining why, and output.error {code, message, retryable, validValues} to act on: retryable errors (RATE_LIMITED, UNAVAILABLE) can be tried again later, validValues lists what is accepted instead, TOKEN_EXPIRED means the user connects the ad network again in Postiz.
 `,
       inputSchema: z.object({
         network: z
@@ -53,9 +54,8 @@ If it can not be done, the result contains output.errors explaining why.
         ).id;
 
         if (!adsEnabledForOrganization(organizationId)) {
-          return {
-            output: { errors: 'Ads are not available for this account yet' },
-          };
+          const error = AdsService.errorBody(AdsService.disabledError());
+          return { output: { errors: error.message, error } };
         }
 
         try {
@@ -66,11 +66,10 @@ If it can not be done, the result contains output.errors explaining why.
             ),
           };
         } catch (err) {
-          // the ad network's answer, or a change the policy refuses
-          if (err instanceof HttpException) {
-            return { output: { errors: err.message } };
-          }
-          throw err;
+          // the ad network's answer, or a change the policy refuses, as
+          // words (errors) and as data (error)
+          const error = AdsService.errorBody(err);
+          return { output: { errors: error.message, error } };
         }
       },
     });

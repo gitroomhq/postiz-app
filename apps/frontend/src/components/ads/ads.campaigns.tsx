@@ -6,7 +6,7 @@ import {
   ReactNode,
   useCallback,
   useContext,
-  useLayoutEffect,
+  useEffect,
   useMemo,
   useRef,
   useState,
@@ -16,9 +16,11 @@ import { useClickOutside, useMediaQuery } from '@mantine/hooks';
 import { Button } from '@gitroom/react/form/button';
 import { Slider } from '@gitroom/react/form/slider';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { BottomSheet } from '@gitroom/frontend/components/ui/bottom.sheet.component';
+import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { AutomationButton } from '@gitroom/frontend/components/automations/automation.button';
 import {
   ChevronRightIcon,
@@ -27,6 +29,8 @@ import {
 import {
   AdsMenu,
   AdsMenuItem,
+  useKeepOnScreen,
+  adsButtonClass,
 } from '@gitroom/frontend/components/ads/ads.menu';
 import {
   AdsCreativeThumb,
@@ -43,44 +47,42 @@ import {
   useAdsEntityChange,
 } from '@gitroom/frontend/components/ads/ads.changes';
 import {
+  useAdsEntityDuplicate,
+  useAdsEntityEdit,
+} from '@gitroom/frontend/components/ads/ads.campaigns.edit';
+import {
+  AdsBulkBar,
+  AdsBulkNotice,
+  AdsBulkResultInterface,
+} from '@gitroom/frontend/components/ads/ads.campaigns.bulk';
+import { AdsNetworkHistory } from '@gitroom/frontend/components/ads/ads.campaigns.history';
+import {
+  inputClass,
+  readable,
+} from '@gitroom/frontend/components/ads/ads.launch.fields';
+import { useAdsResultTypes } from '@gitroom/frontend/components/ads/ads.overview.results';
+import {
   AdAccountInterface,
   AdsCapabilitiesInterface,
   AdsChangeInterface,
   AdsDateRange,
   AdsDeliveryInterface,
   AdsEntityInterface,
+  AdsGoal,
   AdsLevel,
+  AdsMetricsInterface,
   adsChangeWaiting,
   adsDeliveryOf,
   formatAdsMoney,
   formatAdsNumber,
+  parseAdsAmount,
   useAdsEntities,
   useAdsSpendLimit,
 } from '@gitroom/frontend/components/ads/use.ads';
 
-export const useAdsStatuses = (): Record<
-  AdsEntityInterface['status'],
-  string
-> => {
-  const t = useT();
-  return {
-    ACTIVE: t('ads_campaign_active', 'Active'),
-    PAUSED: t('ads_campaign_paused', 'Paused'),
-    IN_REVIEW: t('ads_campaign_in_review', 'In review'),
-    REJECTED: t('ads_campaign_rejected', 'Rejected'),
-    ISSUES: t('ads_campaign_issues', 'Has issues'),
-    ARCHIVED: t('ads_campaign_archived', 'Archived'),
-  };
-};
-
 // a network's code ("FUNDING_PROBLEM") as words, its sentences as they are
 const networkWords = (text: string) =>
-  /^[A-Z_, ]+$/.test(text)
-    ? text
-        .toLowerCase()
-        .replace(/_/g, ' ')
-        .replace(/^./, (c) => c.toUpperCase())
-    : text;
+  /^[A-Z_, ]+$/.test(text) ? readable(text) : text;
 
 const deliveryLooks: Record<
   AdsDeliveryInterface['state'],
@@ -98,7 +100,8 @@ const deliveryLooks: Record<
   DELETED: { icon: 'dash', tone: 'muted' },
 };
 
-const useDeliveryWords = () => {
+// a campaign's or an ad set's delivery in words, and why it isn't delivering
+export const useDeliveryWords = () => {
   const t = useT();
   const labels: Record<AdsDeliveryInterface['state'], string> = {
     ACTIVE: t('ads_delivery_active', 'Active'),
@@ -156,8 +159,51 @@ const useDeliveryWords = () => {
     return '';
   };
 
-  return { labels, reason };
+  return {
+    labels,
+    reason,
+    // the network is still finding who to show it to, or can't finish
+    learning: t('ads_learning', 'Learning'),
+    learningLimited: t('ads_learning_limited', 'Learning limited'),
+  };
 };
+
+// the goal a campaign was made for, as the Create ad popup names it
+export const useGoalNames = (): Record<AdsGoal, string> => {
+  const t = useT();
+  return {
+    AWARENESS: t('ads_goal_awareness_short', 'Awareness'),
+    TRAFFIC: t('ads_goal_traffic_short', 'Traffic'),
+    ENGAGEMENT: t('ads_goal_engagement_short', 'Engagement'),
+    VIDEO_VIEWS: t('ads_goal_video_views', 'Video views'),
+    LEADS: t('ads_goal_leads', 'Leads'),
+    SALES: t('ads_goal_sales', 'Sales'),
+  };
+};
+
+// "1,204" over "Link clicks", or — when the network counts none (the
+// attribution is said once, under the account's numbers)
+const AdsResults: FC<{ metrics?: AdsMetricsInterface }> = ({ metrics }) => {
+  const words = useAdsResultTypes();
+  if (metrics?.results === undefined) {
+    return <>—</>;
+  }
+  const what = metrics.resultType ? words[metrics.resultType] : '';
+  return (
+    <>
+      {formatAdsNumber(metrics.results)}
+      {!!what && (
+        <div className="text-[12px] text-textItemBlur whitespace-nowrap">
+          {what}
+        </div>
+      )}
+    </>
+  );
+};
+
+// "2.35×": what each unit of spend brought back
+const formatRoas = (roas?: number) =>
+  roas === undefined ? '—' : `${formatAdsNumber(roas, 2)}×`;
 
 // what a row is doing, as a shape, a word and the reason when it needs one
 export const AdsDeliveryStatus: FC<{
@@ -170,15 +216,29 @@ export const AdsDeliveryStatus: FC<{
   const reason = words.reason(entity, delivery, levels);
   return (
     <div className="flex flex-col gap-[2px] min-w-0">
-      <span
-        className={clsx(
-          'inline-flex items-center gap-[6px] font-[500] whitespace-nowrap',
-          adsToneClass[look.tone]
+      <div className="flex items-center gap-[6px] flex-wrap">
+        <span
+          className={clsx(
+            'inline-flex items-center gap-[6px] font-[500] whitespace-nowrap',
+            adsToneClass[look.tone]
+          )}
+        >
+          <AdsStatusIcon kind={look.icon} />
+          {words.labels[delivery.state]}
+        </span>
+        {(delivery.learning === 'LEARNING' ||
+          delivery.learning === 'LIMITED') && (
+          <span className="inline-flex items-center gap-[4px] h-[20px] px-[6px] rounded-[4px] border border-newTableBorder text-[11px] font-[500] text-textItemBlur whitespace-nowrap">
+            <AdsStatusIcon
+              kind={delivery.learning === 'LIMITED' ? 'warning' : 'hourglass'}
+              className="w-[12px] h-[12px]"
+            />
+            {delivery.learning === 'LIMITED'
+              ? words.learningLimited
+              : words.learning}
+          </span>
         )}
-      >
-        <AdsStatusIcon kind={look.icon} />
-        {words.labels[delivery.state]}
-      </span>
+      </div>
       {!!reason && (
         <span className="text-[12px] text-textItemBlur break-words">
           {reason}
@@ -195,7 +255,10 @@ type AdsSortKey =
   | 'impressions'
   | 'clicks'
   | 'ctr'
-  | 'cpc';
+  | 'cpc'
+  | 'results'
+  | 'costPerResult'
+  | 'roas';
 type AdsSort = { key: AdsSortKey; direction: 'asc' | 'desc' };
 
 const sortValue = (entity: AdsEntityInterface, key: AdsSortKey) =>
@@ -218,6 +281,55 @@ const removedStates: Array<AdsDeliveryInterface['state']> = [
   'DELETED',
 ];
 
+// what moves the switch (or removes it), waiting or applying
+const statusActions: Array<AdsChangeInterface['action']> = [
+  'ACTIVATE',
+  'PAUSE',
+  'ARCHIVE',
+];
+
+// a switch of its own: not removed, and promoted posts on X have none
+const switchableOf = (
+  entity: AdsEntityInterface,
+  capabilities?: AdsCapabilitiesInterface
+) => {
+  const delivery = adsDeliveryOf(entity);
+  return (
+    delivery.switch !== null &&
+    !removedStates.includes(delivery.state) &&
+    !(entity.level === 'AD' && capabilities?.adStatus === false)
+  );
+};
+
+// a row the bulk bar can pause or turn on: a switch, and nothing on its way
+// for it already
+const selectableOf = (
+  entity: AdsEntityInterface,
+  capabilities: AdsCapabilitiesInterface | undefined,
+  pending: Record<string, AdsChangeInterface[]>
+) =>
+  switchableOf(entity, capabilities) &&
+  !(pending[entity.id] || []).some((c) => statusActions.includes(c.action));
+
+// the campaigns, or every ad set or ad of the account, or what changed on
+// the network: tabs of the page, next to Changes
+export type AdsView = AdsLevel | 'HISTORY';
+
+export const adsViews = (
+  capabilities?: AdsCapabilitiesInterface
+): AdsView[] => [
+  'CAMPAIGN',
+  ...(capabilities?.listWithoutParent ? (['ADSET', 'AD'] as const) : []),
+  ...(capabilities?.history ? (['HISTORY'] as const) : []),
+];
+
+// the metric columns shown only when the network counts them
+interface AdsResultColumnsInterface {
+  results: boolean;
+  costPerResult: boolean;
+  roas: boolean;
+}
+
 interface AdsTableContextInterface {
   account: AdAccountInterface;
   // the campaigns as last loaded
@@ -226,13 +338,28 @@ interface AdsTableContextInterface {
   levels: Record<AdsLevel, string>;
   capabilities?: AdsCapabilitiesInterface;
   range: AdsDateRange;
+  view: AdsLevel;
   // the changes still on their way, by the campaign, ad set or ad they change
   pending: Record<string, AdsChangeInterface[]>;
   sort: AdsSort;
   expanded: string[];
   toggle: (id: string) => void;
+  // how many cells a row has, and which result columns are among them
+  columns: number;
+  resultColumns: AdsResultColumnsInterface;
+  // the rows picked for the bulk bar that are shown and can still be
+  // picked, all of one level
+  selection: { level: AdsLevel; ids: string[] };
+  select: (entity: AdsEntityInterface, on: boolean) => void;
+  // the ad sets or ads shown under an open row (none: it closed), so the
+  // bulk bar acts on them as they are now
+  showChildren: (parentId: string, rows?: AdsEntityInterface[]) => void;
+  // why the last batch couldn't send a row, by its id
+  failed: Record<string, string>;
   onSent: () => void;
   addAd?: (adSet: AdsEntityInterface) => void;
+  edit: (entity: AdsEntityInterface) => void;
+  duplicate: (entity: AdsEntityInterface) => void;
   showChanges: (entity: AdsEntityInterface) => void;
   showChange: (changeId: string) => void;
   // what an ad shows, in a popup
@@ -290,31 +417,55 @@ const useAdsRow = (entity: AdsEntityInterface, parent?: AdsEntityInterface) => {
     pending,
     onSent,
     addAd,
+    edit,
+    duplicate,
     showChanges,
     preview,
   } = context;
   const change = useAdsEntityChange(account, network, capabilities);
   const statuses = useAdsChangeStatuses();
   const budgetText = useBudgetText();
+  const goals = useGoalNames();
 
   const delivery = adsDeliveryOf(entity);
   const removed = removedStates.includes(delivery.state);
   const levelName = levels[entity.level].toLowerCase();
   const open = pending[entity.id] || [];
-  const statusPending = open.some((c) =>
-    ['ACTIVATE', 'PAUSE', 'ARCHIVE'].includes(c.action)
-  );
+  const statusPending = open.some((c) => statusActions.includes(c.action));
   const budgetPending = open.some((c) => c.action === 'SET_BUDGET');
-  // promoted posts on X have no switch of their own
-  const switchable =
-    delivery.switch !== null &&
-    !removed &&
-    !(entity.level === 'AD' && capabilities?.adStatus === false);
+  const updatePending = open.some((c) => c.action === 'UPDATE');
+  const switchable = switchableOf(entity, capabilities);
   const budget = entity.dailyBudget || entity.lifetimeBudget;
   const editableBudget = !!budget && entity.level !== 'AD' && !removed;
+  // what the network lets change at this level besides status and budget
+  const fields = capabilities?.edit?.[entity.level];
+  const editable =
+    !removed &&
+    !updatePending &&
+    !!fields &&
+    (fields.name || fields.endTime || fields.excludeLocations);
+  // "Campaign · Traffic", with its campaign where the tree doesn't show it
+  const subtitle = [
+    levels[entity.level],
+    entity.goal ? goals[entity.goal] : '',
+    parent && context.view !== 'CAMPAIGN' && parent.level === 'CAMPAIGN'
+      ? t('ads_in_parent', 'in {{name}}', {
+          name: parent.name,
+          interpolation: { escapeValue: false },
+        })
+      : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
+  // one switch at a time: a second click while it is sent does nothing
+  const switching = useRef(false);
   const setSwitch = useCallback(
     async (on: boolean) => {
+      if (switching.current) {
+        return;
+      }
+      switching.current = true;
       const sent = await change({
         level: entity.level,
         entityId: entity.id,
@@ -328,7 +479,9 @@ const useAdsRow = (entity: AdsEntityInterface, parent?: AdsEntityInterface) => {
                 amount: budget.amount,
               }
             : undefined,
+        idempotencyKey: makeId(32),
       });
+      switching.current = false;
       if (sent) {
         onSent();
       }
@@ -372,6 +525,10 @@ const useAdsRow = (entity: AdsEntityInterface, parent?: AdsEntityInterface) => {
         ? t('ads_chip_new_ad', 'New {{ad}}', {
             ad: levels.AD.toLowerCase(),
           })
+        : c.action === 'UPDATE'
+        ? t('ads_chip_edit', 'Edit')
+        : c.action === 'DUPLICATE'
+        ? t('ads_chip_copy', 'Copy')
         : '';
     const who = c.createdByAgent
       ? c.agentName || t('ads_chip_an_agent', 'an agent')
@@ -414,6 +571,17 @@ const useAdsRow = (entity: AdsEntityInterface, parent?: AdsEntityInterface) => {
           },
         ]
       : []),
+    ...(editable
+      ? [{ label: t('ads_edit', 'Edit'), onClick: () => edit(entity) }]
+      : []),
+    ...(capabilities?.duplicate && !removed
+      ? [
+          {
+            label: t('ads_duplicate', 'Duplicate'),
+            onClick: () => duplicate(entity),
+          },
+        ]
+      : []),
     {
       label: t('ads_show_changes', 'Show changes'),
       onClick: () => showChanges(entity),
@@ -441,11 +609,74 @@ const useAdsRow = (entity: AdsEntityInterface, parent?: AdsEntityInterface) => {
     budgetPending,
     editableBudget,
     budgetText: budgetText(entity, levels, parent),
+    subtitle,
     chips,
     setSwitch,
     preview,
     menu,
   };
+};
+
+// picks a row for the bulk bar (one level at a time), a 24px target around
+// the box
+const AdsRowCheckbox: FC<{
+  entity: AdsEntityInterface;
+  // a phone's row: a 44px target
+  large?: boolean;
+}> = ({ entity, large }) => {
+  const t = useT();
+  const { capabilities, pending, selection, select } =
+    useContext(AdsTableContext);
+  const otherLevel = !!selection.ids.length && selection.level !== entity.level;
+  if (!selectableOf(entity, capabilities, pending)) {
+    return (
+      <span
+        className={clsx('shrink-0', large ? 'w-[44px]' : 'w-[24px]')}
+        aria-hidden="true"
+      />
+    );
+  }
+  return (
+    <label
+      className={clsx(
+        'shrink-0 flex items-center justify-center',
+        large ? 'w-[44px] h-[44px]' : 'w-[24px] h-[24px]',
+        otherLevel ? 'cursor-not-allowed' : 'cursor-pointer'
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={selection.ids.includes(entity.id)}
+        disabled={otherLevel}
+        onChange={(event) => select(entity, event.target.checked)}
+        aria-label={t('ads_select_row', 'Select {{name}}', {
+          name: entity.name,
+          interpolation: { escapeValue: false },
+        })}
+        className="w-[18px] h-[18px] shrink-0 accent-newTextColor cursor-[inherit] disabled:opacity-40"
+      />
+    </label>
+  );
+};
+
+// why the last batch didn't send this row
+const AdsRowFailed: FC<{ entityId: string }> = ({ entityId }) => {
+  const t = useT();
+  const { failed } = useContext(AdsTableContext);
+  if (!failed[entityId]) {
+    return null;
+  }
+  return (
+    <div className="mt-[4px] flex items-start gap-[6px] text-[12px] text-red-400">
+      <AdsStatusIcon kind="warning" className="mt-[1px]" />
+      <span className="break-words">
+        {t('ads_bulk_not_sent', 'Not sent: {{message}}', {
+          message: failed[entityId],
+          interpolation: { escapeValue: false },
+        })}
+      </span>
+    </div>
+  );
 };
 
 const AdsPendingChips: FC<{
@@ -488,34 +719,24 @@ const AdsBudgetEditor: FC<{
   const change = useAdsEntityChange(account, network, capabilities);
   const daily = !!entity.dailyBudget;
   const current = (entity.dailyBudget || entity.lifetimeBudget)!.amount;
+  const decimals = capabilities?.currencyDecimals ?? 2;
   const [amount, setAmount] = useState(String(current));
   const [sending, setSending] = useState(false);
+  // one change per opening: Enter twice, or Enter and a click, send it once
+  const [idempotencyKey] = useState(() => makeId(32));
+  const inFlight = useRef(false);
   const [place, setPlace] = useState(position);
   const box = useRef<HTMLDivElement>(null);
   const outside = useClickOutside<HTMLDivElement>(() => position && close());
 
-  // keep it inside the screen
-  useLayoutEffect(() => {
-    if (!place || !box.current) {
-      return;
-    }
-    const rect = box.current.getBoundingClientRect();
-    const padding = 10;
-    const x = Math.max(
-      padding,
-      Math.min(place.x, window.innerWidth - rect.width - padding)
-    );
-    const y =
-      rect.bottom > window.innerHeight - padding
-        ? Math.max(padding, place.y - rect.height - 40)
-        : place.y;
-    if (Math.abs(x - place.x) > 1 || Math.abs(y - place.y) > 1) {
-      setPlace({ x, y });
-    }
-  }, [place]);
+  // above the row when it doesn't fit under it
+  useKeepOnScreen(box, place, setPlace, 40);
 
-  const value = Number(amount.replace(',', '.'));
-  const valid = amount.trim() !== '' && value > 0;
+  // "1,000" or more decimals than the currency has are refused, never read
+  // as another amount
+  const parsed = parseAdsAmount(amount, decimals);
+  const value = parsed ?? 0;
+  const valid = value > 0;
   const raise = valid && value > current;
   const delta = valid ? value - current : 0;
   const percent = valid ? Math.round((delta / current) * 100) : 0;
@@ -526,16 +747,31 @@ const AdsBudgetEditor: FC<{
   const highestRaise = limit.data?.limit?.maxIncreasePercent;
   const error = !amount.trim()
     ? ''
+    : parsed === null
+    ? decimals
+      ? t(
+          'ads_budget_digits',
+          'Enter digits only, without thousands separators, like 1500 or {{example}}',
+          { example: (1500.5).toFixed(decimals) }
+        )
+      : t(
+          'ads_budget_digits_whole',
+          'Enter a whole amount in digits only, without thousands separators, like 1500'
+        )
     : !valid
     ? t('ads_budget_invalid', 'Enter an amount above 0')
     : highest && value > highest
-    ? t(
-        daily ? 'ads_budget_above_daily' : 'ads_budget_above_total',
-        daily
-          ? "Above this ad account's highest daily budget ({{max}})"
-          : "Above this ad account's highest budget in total ({{max}})",
-        { max: money(highest) }
-      )
+    ? daily
+      ? t(
+          'ads_budget_above_daily',
+          "Above this ad account's highest daily budget ({{max}})",
+          { max: money(highest) }
+        )
+      : t(
+          'ads_budget_above_total',
+          "Above this ad account's highest budget in total ({{max}})",
+          { max: money(highest) }
+        )
     : raise && highestRaise && percent > highestRaise
     ? t(
         'ads_budget_above_raise',
@@ -546,13 +782,14 @@ const AdsBudgetEditor: FC<{
   const id = `budget-${entity.id}`;
 
   const save = async () => {
-    if (!valid || error) {
+    if (!valid || error || inFlight.current) {
       return;
     }
     if (value === current) {
       close();
       return;
     }
+    inFlight.current = true;
     setSending(true);
     const sent = await change({
       level: entity.level,
@@ -560,7 +797,9 @@ const AdsBudgetEditor: FC<{
       name: entity.name,
       levelName: levels[entity.level].toLowerCase(),
       budget: { type: daily ? 'DAILY' : 'LIFETIME', amount: value },
+      idempotencyKey,
     });
+    inFlight.current = false;
     setSending(false);
     if (sent) {
       onSent();
@@ -610,18 +849,20 @@ const AdsBudgetEditor: FC<{
               save();
             }
           }}
-          className="w-full h-[40px] rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[12px] text-[14px] outline-none focus:border-newTextColor/60 aria-[invalid=true]:border-red-400 tabular-nums"
+          className={clsx(inputClass, 'tabular-nums')}
         />
         <div id={`${id}-hint`} className="flex flex-col gap-[4px]">
           {valid && value !== current && (
             <div className="tabular-nums">
-              {t(
-                daily ? 'ads_budget_from_to_day' : 'ads_budget_from_to_total',
-                daily
-                  ? '{{from}} → {{to}} a day'
-                  : '{{from}} → {{to}} in total',
-                { from: money(current), to: money(value) }
-              )}{' '}
+              {daily
+                ? t('ads_budget_from_to_day', '{{from}} → {{to}} a day', {
+                    from: money(current),
+                    to: money(value),
+                  })
+                : t('ads_budget_from_to_total', '{{from}} → {{to}} in total', {
+                    from: money(current),
+                    to: money(value),
+                  })}{' '}
               <span className="text-textItemBlur">
                 ({delta > 0 ? '+' : '−'}
                 {money(Math.abs(delta))}, {delta > 0 ? '+' : '−'}
@@ -651,7 +892,7 @@ const AdsBudgetEditor: FC<{
             loading={sending}
             disabled={!valid || !!error}
             onClick={save}
-            className="rounded-[8px] h-[36px]"
+            className={adsButtonClass}
           >
             {raise && !admin
               ? t('ads_send_for_approval', 'Send for approval')
@@ -663,8 +904,6 @@ const AdsBudgetEditor: FC<{
   );
 };
 
-const columns = 9;
-
 const AdsEntityRow: FC<{
   entity: AdsEntityInterface;
   depth: number;
@@ -672,7 +911,7 @@ const AdsEntityRow: FC<{
 }> = ({ entity, depth, parent }) => {
   const t = useT();
   const context = useContext(AdsTableContext);
-  const { levels, expanded, toggle } = context;
+  const { levels, expanded, toggle, resultColumns } = context;
   const row = useAdsRow(entity, parent);
   const [editing, setEditing] = useState<{ x: number; y: number }>();
   const pencil = useRef<HTMLButtonElement>(null);
@@ -698,76 +937,79 @@ const AdsEntityRow: FC<{
             depth > 0 ? 'bg-newBgColorInner' : 'bg-newTableHeader'
           )}
         >
-          <div
-            className="flex items-center gap-[6px] min-w-0"
-            style={{ paddingInlineStart: depth * 20 }}
-          >
-            {expandable ? (
-              <button
-                type="button"
-                aria-expanded={open}
-                aria-label={
-                  open
-                    ? t(
-                        'ads_hide_children',
-                        'Hide the {{level}}s of {{name}}',
-                        {
-                          level: levels[childLevel].toLowerCase(),
-                          name: entity.name,
-                          interpolation: { escapeValue: false },
-                        }
-                      )
-                    : t(
-                        'ads_show_children',
-                        'Show the {{level}}s of {{name}}',
-                        {
-                          level: levels[childLevel].toLowerCase(),
-                          name: entity.name,
-                          interpolation: { escapeValue: false },
-                        }
-                      )
-                }
-                onClick={() => toggle(entity.id)}
-                className="w-[24px] h-[24px] shrink-0 rounded-[4px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
-              >
-                <ChevronRightIcon
-                  size={16}
-                  aria-hidden="true"
-                  className={clsx(
-                    'transition-transform',
-                    open ? 'rotate-90' : 'rtl:rotate-180'
-                  )}
-                />
-              </button>
-            ) : (
-              <span className="w-[24px] shrink-0" />
-            )}
-            {entity.level === 'AD' && (
-              <button
-                type="button"
-                aria-label={t('ads_preview_of', 'Preview {{name}}', {
-                  name: entity.name,
-                  interpolation: { escapeValue: false },
-                })}
-                onClick={() => row.preview(entity)}
-                className="shrink-0 rounded-[8px] hover:opacity-80"
-              >
-                <AdsCreativeThumb
-                  creative={entity.creative}
-                  className="w-[36px] h-[36px]"
-                  small
-                />
-              </button>
-            )}
-            <div className="min-w-0">
-              <div className="font-[600] truncate">{entity.name}</div>
-              <div className="text-[12px] text-textItemBlur truncate">
-                {levels[entity.level]}
+          <div className="flex items-center gap-[6px] min-w-0">
+            <AdsRowCheckbox entity={entity} />
+            <div
+              className="flex items-center gap-[6px] min-w-0"
+              style={{ paddingInlineStart: depth * 20 }}
+            >
+              {expandable ? (
+                <button
+                  type="button"
+                  aria-expanded={open}
+                  aria-label={
+                    open
+                      ? t(
+                          'ads_hide_children',
+                          'Hide the {{level}}s of {{name}}',
+                          {
+                            level: levels[childLevel].toLowerCase(),
+                            name: entity.name,
+                            interpolation: { escapeValue: false },
+                          }
+                        )
+                      : t(
+                          'ads_show_children',
+                          'Show the {{level}}s of {{name}}',
+                          {
+                            level: levels[childLevel].toLowerCase(),
+                            name: entity.name,
+                            interpolation: { escapeValue: false },
+                          }
+                        )
+                  }
+                  onClick={() => toggle(entity.id)}
+                  className="w-[24px] h-[24px] shrink-0 rounded-[4px] flex items-center justify-center text-textItemBlur hover:text-newTextColor hover:bg-boxHover"
+                >
+                  <ChevronRightIcon
+                    size={16}
+                    aria-hidden="true"
+                    className={clsx(
+                      'transition-transform',
+                      open ? 'rotate-90' : 'rtl:rotate-180'
+                    )}
+                  />
+                </button>
+              ) : (
+                <span className="w-[24px] shrink-0" />
+              )}
+              {entity.level === 'AD' && (
+                <button
+                  type="button"
+                  aria-label={t('ads_preview_of', 'Preview {{name}}', {
+                    name: entity.name,
+                    interpolation: { escapeValue: false },
+                  })}
+                  onClick={() => row.preview(entity)}
+                  className="shrink-0 rounded-[8px] hover:opacity-80"
+                >
+                  <AdsCreativeThumb
+                    creative={entity.creative}
+                    className="w-[36px] h-[36px]"
+                    small
+                  />
+                </button>
+              )}
+              <div className="min-w-0">
+                <div className="font-[600] truncate">{entity.name}</div>
+                <div className="text-[12px] text-textItemBlur truncate">
+                  {row.subtitle}
+                </div>
               </div>
             </div>
           </div>
         </th>
-        <td className="px-[16px] py-[10px] min-w-[220px]">
+        <td className="px-[16px] py-[10px] min-w-[260px]">
           <div className="flex items-start gap-[10px]">
             {row.switchable ? (
               <Slider
@@ -786,6 +1028,7 @@ const AdsEntityRow: FC<{
             <div className="min-w-0 pt-[6px]">
               <AdsDeliveryStatus entity={entity} levels={levels} />
               <AdsPendingChips chips={row.chips} />
+              <AdsRowFailed entityId={entity.id} />
             </div>
           </div>
         </td>
@@ -800,7 +1043,7 @@ const AdsEntityRow: FC<{
             >
               {row.budgetText}
             </span>
-            {row.editableBudget && (
+            {row.editableBudget ? (
               <button
                 ref={pencil}
                 type="button"
@@ -818,6 +1061,9 @@ const AdsEntityRow: FC<{
               >
                 <PencilIcon size={14} aria-hidden="true" />
               </button>
+            ) : (
+              // the amounts line up with those that have one
+              <span className="w-[24px] shrink-0" aria-hidden="true" />
             )}
           </div>
           {!!editing && (
@@ -836,6 +1082,21 @@ const AdsEntityRow: FC<{
             ? formatAdsMoney(metrics.spend, context.account.currency)
             : '—'}
         </td>
+        {resultColumns.results && (
+          <td className="px-[16px] py-[10px] text-end tabular-nums">
+            <AdsResults metrics={metrics} />
+          </td>
+        )}
+        {resultColumns.costPerResult && (
+          <td className="px-[16px] py-[10px] text-end tabular-nums">
+            {formatAdsMoney(metrics?.costPerResult, context.account.currency)}
+          </td>
+        )}
+        {resultColumns.roas && (
+          <td className="px-[16px] py-[10px] text-end tabular-nums">
+            {formatRoas(metrics?.roas)}
+          </td>
+        )}
         <td className="px-[16px] py-[10px] text-end tabular-nums">
           {formatAdsNumber(metrics?.impressions)}
         </td>
@@ -872,13 +1133,18 @@ const AdsChildRows: FC<{
   depth: number;
 }> = ({ parent, level, depth }) => {
   const t = useT();
-  const { account, levels, range, sort } = useContext(AdsTableContext);
+  const { account, levels, range, sort, columns, showChildren } =
+    useContext(AdsTableContext);
   const { data, error, isLoading, mutate } = useAdsEntities(
     account.id,
     level,
     parent.id,
     range
   );
+  useEffect(() => {
+    showChildren(parent.id, data || []);
+    return () => showChildren(parent.id);
+  }, [parent.id, data, showChildren]);
   const indent = { paddingInlineStart: 16 + depth * 20 + 30 };
   const name = levels[level].toLowerCase();
 
@@ -949,9 +1215,76 @@ const AdsChildRows: FC<{
   );
 };
 
+// the results the network counts, next to the other numbers of the
+// phone's sheet
+const AdsResultTiles: FC<{
+  metrics?: AdsMetricsInterface;
+  currency: string;
+}> = ({ metrics, currency }) => {
+  const t = useT();
+  const words = useAdsResultTypes();
+  const tiles = [
+    ...(metrics?.results !== undefined
+      ? [
+          {
+            label: metrics.resultType
+              ? words[metrics.resultType]
+              : t('ads_results', 'Results'),
+            value: formatAdsNumber(metrics.results),
+          },
+        ]
+      : []),
+    ...(metrics?.costPerResult !== undefined
+      ? [
+          {
+            label: t('ads_cost_per_result', 'Cost per result'),
+            value: formatAdsMoney(metrics.costPerResult, currency),
+          },
+        ]
+      : []),
+    ...(metrics?.roas !== undefined
+      ? [{ label: t('ads_roas', 'ROAS'), value: formatRoas(metrics.roas) }]
+      : []),
+  ];
+  if (!tiles.length) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-[6px]">
+      <div className="grid grid-cols-3 mobile:!grid-cols-2 gap-[8px] text-[14px]">
+        {tiles.map((item) => (
+          <div
+            key={item.label}
+            className="flex flex-col gap-[2px] p-[10px] rounded-[8px] bg-newTableHeader"
+          >
+            <span className="text-[12px] text-textItemBlur">{item.label}</span>
+            <span className="tabular-nums font-[600]">{item.value}</span>
+          </div>
+        ))}
+      </div>
+      {!!metrics?.attribution?.label && (
+        <div className="text-[12px] text-textItemBlur">
+          {t('ads_attribution', 'Attribution: {{label}}', {
+            label: metrics.attribution.label,
+            interpolation: { escapeValue: false },
+          })}
+        </div>
+      )}
+    </div>
+  );
+};
+
+interface AdsSheetItemInterface {
+  entity: AdsEntityInterface;
+  parent?: AdsEntityInterface;
+  // the list it was opened from: 'all' for the ad sets or ads of the
+  // account, none for the children of parent (or the campaigns)
+  list?: string;
+}
+
 // A phone shows a list, and one campaign, ad set or ad at a time in a sheet
 const AdsEntitySheet: FC<{
-  stack: Array<{ entity: AdsEntityInterface; parent?: AdsEntityInterface }>;
+  stack: AdsSheetItemInterface[];
   push: (entity: AdsEntityInterface, parent: AdsEntityInterface) => void;
   pop: () => void;
   close: () => void;
@@ -965,7 +1298,7 @@ const AdsEntitySheet: FC<{
   const siblings = useAdsEntities(
     account.id,
     opened.entity.level === 'AD' ? 'AD' : 'ADSET',
-    opened.entity.level === 'CAMPAIGN' ? '' : parent?.id || '',
+    opened.entity.level === 'CAMPAIGN' ? '' : opened.list || parent?.id || '',
     range
   );
   const entity =
@@ -974,7 +1307,9 @@ const AdsEntitySheet: FC<{
       : siblings.data?.find((item) => item.id === opened.entity.id)) ||
     opened.entity;
   const row = useAdsRow(entity, parent);
-  const [editing, setEditing] = useState(false);
+  // the one whose budget is being edited: moving to another closes it, so
+  // an amount typed for one is never saved on the next
+  const [editing, setEditing] = useState('');
   const childLevel = entity.level === 'CAMPAIGN' ? 'ADSET' : 'AD';
   const children = useAdsEntities(
     account.id,
@@ -999,9 +1334,7 @@ const AdsEntitySheet: FC<{
             })}
           </button>
         )}
-        <div className="text-[13px] text-textItemBlur">
-          {levels[entity.level]}
-        </div>
+        <div className="text-[13px] text-textItemBlur">{row.subtitle}</div>
         {entity.level === 'AD' && (
           <AdsCreativeView
             key={entity.id}
@@ -1013,6 +1346,7 @@ const AdsEntitySheet: FC<{
           <div className="min-w-0">
             <AdsDeliveryStatus entity={entity} levels={levels} />
             <AdsPendingChips chips={row.chips} />
+            <AdsRowFailed entityId={entity.id} />
           </div>
           {row.switchable && (
             <Slider
@@ -1037,19 +1371,21 @@ const AdsEntitySheet: FC<{
           </div>
           {row.editableBudget &&
             !row.budgetPending &&
-            (editing ? (
+            (editing === entity.id ? (
               <AdsBudgetEditor
+                key={entity.id}
                 entity={entity}
-                close={() => setEditing(false)}
+                close={() => setEditing('')}
               />
             ) : (
-              <AutomationButton onClick={() => setEditing(true)}>
+              <AutomationButton onClick={() => setEditing(entity.id)}>
                 {t('ads_edit_budget', 'Edit budget')}
               </AutomationButton>
             ))}
         </div>
 
         <AdsMetricsGrid entity={entity} currency={account.currency} />
+        <AdsResultTiles metrics={metrics} currency={account.currency} />
 
         <div className="flex flex-col">
           {row.menu({ preview: false }).map((item) => (
@@ -1114,16 +1450,21 @@ const AdsEntitySheet: FC<{
   );
 };
 
-const AdsListRow: FC<{ entity: AdsEntityInterface; onOpen: () => void }> = ({
-  entity,
-  onOpen,
-}) => {
+const AdsListRow: FC<{
+  entity: AdsEntityInterface;
+  onOpen: () => void;
+  // a box for the bulk bar in front of it
+  selectable?: boolean;
+}> = ({ entity, onOpen, selectable }) => {
   const { account, levels } = useContext(AdsTableContext);
-  return (
+  const button = (
     <button
       type="button"
       onClick={onOpen}
-      className="w-full min-h-[56px] px-[12px] py-[10px] flex items-center gap-[12px] text-start rounded-[8px] hover:bg-boxHover"
+      className={clsx(
+        'w-full min-h-[56px] py-[10px] flex items-center gap-[12px] text-start rounded-[8px] hover:bg-boxHover',
+        selectable ? 'pe-[12px] min-w-0' : 'px-[12px]'
+      )}
     >
       {entity.level === 'AD' && (
         <AdsCreativeThumb
@@ -1144,6 +1485,20 @@ const AdsListRow: FC<{ entity: AdsEntityInterface; onOpen: () => void }> = ({
           : '—'}
       </div>
     </button>
+  );
+  if (!selectable) {
+    return button;
+  }
+  return (
+    <div className="flex flex-col min-w-0">
+      <div className="flex items-center min-w-0">
+        <AdsRowCheckbox entity={entity} large />
+        <div className="flex-1 min-w-0">{button}</div>
+      </div>
+      <div className="ps-[44px] pe-[12px]">
+        <AdsRowFailed entityId={entity.id} />
+      </div>
+    </div>
   );
 };
 
@@ -1178,6 +1533,8 @@ export const AdsCampaignsTable: FC<{
   addAd?: (adSet: AdsEntityInterface) => void;
   showChanges: (entity: AdsEntityInterface) => void;
   showChange: (changeId: string) => void;
+  // the tab chosen on the page (adsViews)
+  view: AdsView;
 }> = (props) => {
   const {
     account,
@@ -1191,10 +1548,26 @@ export const AdsCampaignsTable: FC<{
     addAd,
     showChanges,
     showChange,
+    view,
   } = props;
   const t = useT();
   const preview = useAdsCreativePreview(account, network);
+  const edit = useAdsEntityEdit(account, levels, capabilities, onSent);
+  const duplicate = useAdsEntityDuplicate(account, levels, onSent);
   const phone = useMediaQuery('(max-width: 1025px)');
+  // every ad set or ad of the account, asked only while its view is open
+  const adSets = useAdsEntities(
+    account.id,
+    'ADSET',
+    view === 'ADSET' ? 'all' : '',
+    range
+  );
+  const ads = useAdsEntities(
+    account.id,
+    'AD',
+    view === 'AD' ? 'all' : '',
+    range
+  );
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<AdsStatusFilter>('live');
   const [sort, setSort] = useState<AdsSort>({
@@ -1203,9 +1576,23 @@ export const AdsCampaignsTable: FC<{
   });
   // kept when a parent closes, so it opens the way it was
   const [expanded, setExpanded] = useState<string[]>([]);
-  const [sheet, setSheet] = useState<
-    Array<{ entity: AdsEntityInterface; parent?: AdsEntityInterface }>
-  >([]);
+  const [sheet, setSheet] = useState<AdsSheetItemInterface[]>([]);
+  // the ids picked: the rows they stand for are read from what is shown now
+  const [selection, setSelection] = useState<
+    AdsTableContextInterface['selection']
+  >({ level: 'CAMPAIGN', ids: [] });
+  // the ad sets and ads shown under open rows, by the row they are under
+  const [children, setChildren] = useState<
+    Record<string, AdsEntityInterface[]>
+  >({});
+  const [result, setResult] = useState<AdsBulkResultInterface>();
+
+  const level: AdsLevel = view === 'HISTORY' ? 'CAMPAIGN' : view;
+  const list = view === 'ADSET' ? adSets : view === 'AD' ? ads : undefined;
+  const source = useMemo(
+    () => (level === 'CAMPAIGN' ? campaigns : list?.data || []),
+    [level, campaigns, list?.data]
+  );
 
   const toggle = useCallback((id: string) => {
     setExpanded((current) =>
@@ -1214,6 +1601,54 @@ export const AdsCampaignsTable: FC<{
         : [...current, id]
     );
   }, []);
+
+  const select = useCallback((entity: AdsEntityInterface, on: boolean) => {
+    setSelection((current) => {
+      const ids = (current.level === entity.level ? current.ids : []).filter(
+        (id) => id !== entity.id
+      );
+      return { level: entity.level, ids: on ? [...ids, entity.id] : ids };
+    });
+  }, []);
+
+  const showChildren = useCallback(
+    (parentId: string, rows?: AdsEntityInterface[]) => {
+      setChildren((current) => {
+        const next = { ...current };
+        if (rows) {
+          next[parentId] = rows;
+        } else {
+          delete next[parentId];
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  // the rows it couldn't send stay picked, to try them again
+  const onResult = useCallback((outcome: AdsBulkResultInterface) => {
+    setResult(outcome);
+    setSelection((current) => ({
+      level: current.level,
+      ids: current.ids.filter((id) =>
+        outcome.errors.some((item) => item.entityId === id)
+      ),
+    }));
+  }, []);
+
+  const clearSelection = useCallback(() => {
+    setSelection({ level: 'CAMPAIGN', ids: [] });
+    setResult(undefined);
+  }, []);
+
+  const failed = useMemo(
+    () =>
+      Object.fromEntries(
+        (result?.errors || []).map((item) => [item.entityId, item.message])
+      ),
+    [result]
+  );
 
   const byTarget = useMemo(() => {
     const map: Record<string, AdsChangeInterface[]> = {};
@@ -1228,35 +1663,126 @@ export const AdsCampaignsTable: FC<{
   const rows = useMemo(() => {
     const words = search.trim().toLowerCase();
     return sortRows(
-      campaigns.filter(
-        (campaign) =>
-          filters[filter](adsDeliveryOf(campaign)) &&
-          (!words || campaign.name.toLowerCase().includes(words))
+      source.filter(
+        (entity) =>
+          filters[filter](adsDeliveryOf(entity)) &&
+          (!words || entity.name.toLowerCase().includes(words))
       ),
       sort
     );
-  }, [campaigns, search, filter, sort]);
+  }, [source, search, filter, sort]);
 
-  // of the campaigns shown, never across ad accounts
+  // an ad set's campaign, where the tree doesn't show it
+  const parentOf = useCallback(
+    (entity: AdsEntityInterface) =>
+      entity.level === 'ADSET'
+        ? campaigns.find((campaign) => campaign.id === entity.parentId)
+        : undefined,
+    [campaigns]
+  );
+
+  // over every row of the view, so filtering doesn't move the columns
+  const resultColumns = useMemo(
+    () => ({
+      results: source.some((row) => row.metrics?.results !== undefined),
+      costPerResult: source.some(
+        (row) => row.metrics?.costPerResult !== undefined
+      ),
+      roas: source.some((row) => row.metrics?.roas !== undefined),
+    }),
+    [source]
+  );
+  const columns =
+    9 +
+    Number(resultColumns.results) +
+    Number(resultColumns.costPerResult) +
+    Number(resultColumns.roas);
+
+  // of the rows shown, never across ad accounts
   const totals = useMemo(() => {
     const measured = rows.filter((row) => row.metrics);
     if (measured.length < 2) {
       return undefined;
     }
-    const spend = measured.reduce((sum, row) => sum + row.metrics!.spend, 0);
-    const impressions = measured.reduce(
-      (sum, row) => sum + row.metrics!.impressions,
-      0
+    const sum = (value: (metrics: AdsMetricsInterface) => number) =>
+      measured.reduce((total, row) => total + value(row.metrics!), 0);
+    const spend = sum((metrics) => metrics.spend);
+    const impressions = sum((metrics) => metrics.impressions);
+    const clicks = sum((metrics) => metrics.clicks);
+    // results add up only when every row counts the same thing the same way
+    const first = measured[0].metrics!;
+    const same = measured.every(
+      (row) =>
+        row.metrics!.results !== undefined &&
+        row.metrics!.resultType === first.resultType &&
+        row.metrics!.attribution?.label === first.attribution?.label
     );
-    const clicks = measured.reduce((sum, row) => sum + row.metrics!.clicks, 0);
+    const results = same ? sum((metrics) => metrics.results!) : undefined;
+    const valued = measured.every(
+      (row) =>
+        row.metrics!.conversionValue !== undefined ||
+        row.metrics!.roas !== undefined
+    );
+    const value = valued
+      ? sum(
+          (metrics) => metrics.conversionValue ?? metrics.roas! * metrics.spend
+        )
+      : undefined;
     return {
       spend,
       impressions,
       clicks,
       ctr: impressions ? (clicks / impressions) * 100 : undefined,
       cpc: clicks ? spend / clicks : undefined,
+      results: {
+        spend,
+        impressions,
+        clicks,
+        results,
+        resultType: first.resultType,
+        attribution: first.attribution,
+      } as AdsMetricsInterface,
+      costPerResult: results ? spend / results : undefined,
+      roas: value !== undefined && spend ? value / spend : undefined,
     };
   }, [rows]);
+
+  // the box in the Name header picks every row shown that can be picked
+  const selectableRows = useMemo(
+    () => rows.filter((row) => selectableOf(row, capabilities, byTarget)),
+    [rows, capabilities, byTarget]
+  );
+  // the picked rows as they are now: a row hidden by the search or the
+  // filter, under a closed row, or with a change on its way is left out
+  const selected = useMemo(() => {
+    const shown = new Map(
+      [...rows, ...Object.values(children).flat()].map((row) => [row.id, row])
+    );
+    return selection.ids.flatMap((id) => {
+      const row = shown.get(id);
+      return row &&
+        row.level === selection.level &&
+        selectableOf(row, capabilities, byTarget)
+        ? [row]
+        : [];
+    });
+  }, [rows, children, selection, capabilities, byTarget]);
+  const picked = useMemo(
+    () => ({ level: selection.level, ids: selected.map((row) => row.id) }),
+    [selection.level, selected]
+  );
+  const otherLevel = !!selected.length && selection.level !== level;
+  const pickedShown = otherLevel
+    ? 0
+    : selectableRows.filter((row) => picked.ids.includes(row.id)).length;
+  const selectAll = (on: boolean) =>
+    setSelection((current) => {
+      const shown = selectableRows.map((row) => row.id);
+      const ids = (current.level === level ? current.ids : []).filter(
+        (id) => !shown.includes(id)
+      );
+      return { level, ids: on ? [...ids, ...shown] : ids };
+    });
 
   const context: AdsTableContextInterface = useMemo(
     () => ({
@@ -1266,12 +1792,21 @@ export const AdsCampaignsTable: FC<{
       levels,
       capabilities,
       range,
+      view: level,
       pending: byTarget,
       sort,
       expanded,
       toggle,
+      columns,
+      resultColumns,
+      selection: picked,
+      select,
+      showChildren,
+      failed,
       onSent,
       addAd,
+      edit,
+      duplicate,
       showChanges,
       showChange,
       preview,
@@ -1283,20 +1818,56 @@ export const AdsCampaignsTable: FC<{
       levels,
       capabilities,
       range,
+      level,
       byTarget,
       sort,
       expanded,
       toggle,
+      columns,
+      resultColumns,
+      picked,
+      select,
+      showChildren,
+      failed,
       onSent,
       addAd,
+      edit,
+      duplicate,
       showChanges,
       showChange,
       preview,
     ]
   );
 
-  const header = (key: AdsSortKey, label: string, start?: boolean) => {
+  const header = (
+    key: AdsSortKey,
+    label: string,
+    start?: boolean,
+    before?: ReactNode
+  ) => {
     const active = sort.key === key;
+    const button = (
+      <button
+        type="button"
+        onClick={() =>
+          setSort({
+            key,
+            direction:
+              active && sort.direction === 'desc'
+                ? 'asc'
+                : key === 'name'
+                ? 'asc'
+                : 'desc',
+          })
+        }
+        className="inline-flex items-center gap-[4px] hover:text-newTextColor"
+      >
+        {label}
+        <span aria-hidden="true" className={clsx(!active && 'opacity-0')}>
+          {active && sort.direction === 'asc' ? '↑' : '↓'}
+        </span>
+      </button>
+    );
     return (
       <th
         scope="col"
@@ -1314,48 +1885,74 @@ export const AdsCampaignsTable: FC<{
             : 'text-end'
         )}
       >
-        <button
-          type="button"
-          onClick={() =>
-            setSort({
-              key,
-              direction:
-                active && sort.direction === 'desc'
-                  ? 'asc'
-                  : key === 'name'
-                  ? 'asc'
-                  : 'desc',
-            })
-          }
-          className="inline-flex items-center gap-[4px] hover:text-newTextColor"
-        >
-          {label}
-          <span aria-hidden="true" className={clsx(!active && 'opacity-0')}>
-            {active && sort.direction === 'asc' ? '↑' : '↓'}
-          </span>
-        </button>
+        {before ? (
+          <div className="flex items-center gap-[6px]">
+            {before}
+            {button}
+          </div>
+        ) : (
+          button
+        )}
       </th>
     );
   };
 
-  const toolbar: ReactNode = (
+  const selectAllBox = selectableRows.length ? (
+    <label
+      className={clsx(
+        'shrink-0 w-[24px] h-[24px] flex items-center justify-center',
+        otherLevel ? 'cursor-not-allowed' : 'cursor-pointer'
+      )}
+    >
+      <input
+        type="checkbox"
+        checked={pickedShown === selectableRows.length}
+        ref={(box) => {
+          if (box) {
+            box.indeterminate =
+              !!pickedShown && pickedShown < selectableRows.length;
+          }
+        }}
+        disabled={otherLevel}
+        onChange={(event) => selectAll(event.target.checked)}
+        aria-label={t('ads_select_all_shown', 'Select the {{count}} shown', {
+          count: selectableRows.length,
+        })}
+        className="w-[18px] h-[18px] shrink-0 accent-newTextColor cursor-[inherit] disabled:opacity-40"
+      />
+    </label>
+  ) : (
+    <span className="shrink-0 w-[24px]" aria-hidden="true" />
+  );
+
+  const resultHeaders = (
+    <>
+      {resultColumns.results && header('results', t('ads_results', 'Results'))}
+      {resultColumns.costPerResult &&
+        header('costPerResult', t('ads_cost_per_result', 'Cost per result'))}
+      {resultColumns.roas && header('roas', t('ads_roas', 'ROAS'))}
+    </>
+  );
+
+  // the search and filter of a list (the network's history has none)
+  const toolbar: ReactNode = view !== 'HISTORY' && (
     <div className="flex items-center gap-[8px] flex-wrap">
       <input
         type="search"
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder={t('ads_search_campaigns', 'Search {{level}}s', {
-          level: levels.CAMPAIGN.toLowerCase(),
+          level: levels[level].toLowerCase(),
         })}
         aria-label={t('ads_search_campaigns', 'Search {{level}}s', {
-          level: levels.CAMPAIGN.toLowerCase(),
+          level: levels[level].toLowerCase(),
         })}
         className="h-[36px] w-[240px] mobile:flex-1 mobile:w-auto rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[12px] text-[13px] outline-none focus:border-newTextColor/60"
       />
       <select
         value={filter}
         onChange={(event) => setFilter(event.target.value as AdsStatusFilter)}
-        aria-label={t('ads_filter_status', 'Show')}
+        aria-label={t('ads_filter_by_status', 'Filter by status')}
         className="h-[36px] rounded-[8px] border border-newTableBorder bg-newBgColorInner px-[10px] text-[13px] outline-none focus:border-newTextColor/60"
       >
         <option value="live">{t('ads_filter_live', 'Not archived')}</option>
@@ -1368,126 +1965,200 @@ export const AdsCampaignsTable: FC<{
         <option value="off">{t('ads_filter_off', 'Off or ended')}</option>
         <option value="all">{t('ads_filter_all', 'All')}</option>
       </select>
-      <div
-        role="status"
-        className="ms-auto mobile:ms-0 text-[12px] text-textItemBlur"
-      >
-        {t('ads_showing_count', 'Showing {{shown}} of {{count}}', {
-          shown: rows.length,
-          count: campaigns.length,
-        })}
-      </div>
+      {!list?.isLoading && !list?.error && (
+        <div
+          role="status"
+          className="ms-auto mobile:ms-0 text-[12px] text-textItemBlur"
+        >
+          {t('ads_showing_count', 'Showing {{shown}} of {{count}}', {
+            shown: rows.length,
+            count: source.length,
+          })}
+        </div>
+      )}
     </div>
   );
+
+  const body: ReactNode =
+    view === 'HISTORY' ? (
+      <AdsNetworkHistory
+        account={account}
+        network={network}
+        levels={levels}
+        range={range}
+      />
+    ) : list?.isLoading ? (
+      <div className="flex justify-center py-[24px]">
+        <LoadingComponent />
+      </div>
+    ) : list?.error ? (
+      <div className="flex items-center gap-[8px] flex-wrap text-[14px] text-red-400 py-[8px]">
+        {list.error.message}
+        <button
+          type="button"
+          onClick={() => list.mutate()}
+          className="underline text-newTextColor"
+        >
+          {t('try_again', 'Try again')}
+        </button>
+      </div>
+    ) : !source.length ? (
+      <div className="text-[14px] text-textItemBlur py-[16px]">
+        {t('ads_no_children', 'No {{level}}s yet', {
+          level: levels[level].toLowerCase(),
+        })}
+      </div>
+    ) : !rows.length ? (
+      <div className="text-[14px] text-textItemBlur py-[16px] flex items-center gap-[8px]">
+        {t('ads_no_matches', 'Nothing matches.')}
+        <button
+          type="button"
+          onClick={() => {
+            setSearch('');
+            setFilter('all');
+          }}
+          className="underline text-newTextColor"
+        >
+          {t('ads_clear_filters', 'Clear the search and filter')}
+        </button>
+      </div>
+    ) : phone ? (
+      <div className="flex flex-col rounded-[12px] border border-newTableBorder bg-newTableHeader p-[4px]">
+        {rows.map((entity) => (
+          <AdsListRow
+            key={entity.id}
+            entity={entity}
+            selectable
+            onOpen={() =>
+              setSheet([
+                {
+                  entity,
+                  parent: parentOf(entity),
+                  list: level === 'CAMPAIGN' ? undefined : 'all',
+                },
+              ])
+            }
+          />
+        ))}
+      </div>
+    ) : (
+      <div
+        role="region"
+        aria-labelledby="ads-campaigns-caption"
+        tabIndex={0}
+        className="rounded-[12px] border border-newTableBorder bg-newTableHeader relative overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
+      >
+        <table className="w-full text-[13px]">
+          <caption id="ads-campaigns-caption" className="sr-only">
+            {t('ads_campaigns_of', '{{level}}s of {{account}}', {
+              level: levels[level],
+              account: account.name,
+              interpolation: { escapeValue: false },
+            })}
+          </caption>
+          <thead>
+            <tr className="text-textItemBlur">
+              {header('name', t('ads_name', 'Name'), true, selectAllBox)}
+              <th
+                scope="col"
+                className="text-start font-[500] px-[16px] py-[10px]"
+              >
+                {t('ads_status', 'Status')}
+              </th>
+              {header('budget', t('ads_budget', 'Budget'))}
+              {header('spend', t('ads_spend', 'Spend'))}
+              {resultHeaders}
+              {header('impressions', t('ads_impressions', 'Impressions'))}
+              {header('clicks', t('ads_clicks', 'Clicks'))}
+              {header('ctr', t('ads_ctr', 'CTR'))}
+              {header('cpc', t('ads_cpc', 'Cost per click'))}
+              <th scope="col" className="px-[8px] py-[10px]">
+                <span className="sr-only">{t('ads_actions', 'Actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-newTableBorder border-t border-newTableBorder">
+            {rows.map((entity) => (
+              <AdsEntityRow
+                key={entity.id}
+                entity={entity}
+                depth={0}
+                parent={parentOf(entity)}
+              />
+            ))}
+          </tbody>
+          {!!totals && (
+            <tfoot className="border-t border-newTableBorder font-[600]">
+              <tr>
+                <th
+                  scope="row"
+                  colSpan={3}
+                  className="sticky start-0 bg-newTableHeader text-start px-[16px] py-[10px]"
+                >
+                  {t('ads_total_shown', 'Total of the {{count}} shown', {
+                    count: rows.length,
+                  })}
+                </th>
+                <td className="px-[16px] py-[10px] text-end tabular-nums">
+                  {formatAdsMoney(totals.spend, account.currency)}
+                </td>
+                {resultColumns.results && (
+                  <td className="px-[16px] py-[10px] text-end tabular-nums">
+                    <AdsResults metrics={totals.results} />
+                  </td>
+                )}
+                {resultColumns.costPerResult && (
+                  <td className="px-[16px] py-[10px] text-end tabular-nums">
+                    {formatAdsMoney(totals.costPerResult, account.currency)}
+                  </td>
+                )}
+                {resultColumns.roas && (
+                  <td className="px-[16px] py-[10px] text-end tabular-nums">
+                    {formatRoas(totals.roas)}
+                  </td>
+                )}
+                <td className="px-[16px] py-[10px] text-end tabular-nums">
+                  {formatAdsNumber(totals.impressions)}
+                </td>
+                <td className="px-[16px] py-[10px] text-end tabular-nums">
+                  {formatAdsNumber(totals.clicks)}
+                </td>
+                <td className="px-[16px] py-[10px] text-end tabular-nums">
+                  {totals.ctr === undefined
+                    ? '—'
+                    : `${formatAdsNumber(totals.ctr, 2)}%`}
+                </td>
+                <td className="px-[16px] py-[10px] text-end tabular-nums">
+                  {totals.cpc === undefined
+                    ? '—'
+                    : formatAdsMoney(totals.cpc, account.currency)}
+                </td>
+                <td />
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    );
 
   return (
     <AdsTableContext.Provider value={context}>
       <div className="flex flex-col gap-[8px]">
         {toolbar}
-        {!rows.length ? (
-          <div className="text-[14px] text-textItemBlur py-[16px] flex items-center gap-[8px]">
-            {t('ads_no_matches', 'Nothing matches.')}
-            <button
-              type="button"
-              onClick={() => {
-                setSearch('');
-                setFilter('all');
-              }}
-              className="underline text-newTextColor"
-            >
-              {t('ads_clear_filters', 'Clear the search and filter')}
-            </button>
-          </div>
-        ) : phone ? (
-          <div className="flex flex-col rounded-[12px] border border-newTableBorder bg-newTableHeader p-[4px]">
-            {rows.map((entity) => (
-              <AdsListRow
-                key={entity.id}
-                entity={entity}
-                onOpen={() => setSheet([{ entity }])}
-              />
-            ))}
-          </div>
-        ) : (
-          <div
-            role="region"
-            aria-labelledby="ads-campaigns-caption"
-            tabIndex={0}
-            className="rounded-[12px] border border-newTableBorder bg-newTableHeader overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary"
-          >
-            <table className="w-full text-[13px]">
-              <caption id="ads-campaigns-caption" className="sr-only">
-                {t('ads_campaigns_of', '{{level}}s of {{account}}', {
-                  level: levels.CAMPAIGN,
-                  account: account.name,
-                  interpolation: { escapeValue: false },
-                })}
-              </caption>
-              <thead>
-                <tr className="text-textItemBlur">
-                  {header('name', t('ads_name', 'Name'), true)}
-                  <th
-                    scope="col"
-                    className="text-start font-[500] px-[16px] py-[10px]"
-                  >
-                    {t('ads_status', 'Status')}
-                  </th>
-                  {header('budget', t('ads_budget', 'Budget'))}
-                  {header('spend', t('ads_spend', 'Spend'))}
-                  {header('impressions', t('ads_impressions', 'Impressions'))}
-                  {header('clicks', t('ads_clicks', 'Clicks'))}
-                  {header('ctr', t('ads_ctr', 'CTR'))}
-                  {header('cpc', t('ads_cpc', 'Cost per click'))}
-                  <th scope="col" className="px-[8px] py-[10px]">
-                    <span className="sr-only">
-                      {t('ads_actions', 'Actions')}
-                    </span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-newTableBorder border-t border-newTableBorder">
-                {rows.map((entity) => (
-                  <AdsEntityRow key={entity.id} entity={entity} depth={0} />
-                ))}
-              </tbody>
-              {!!totals && (
-                <tfoot className="border-t border-newTableBorder font-[600]">
-                  <tr>
-                    <th
-                      scope="row"
-                      colSpan={3}
-                      className="sticky start-0 bg-newTableHeader text-start px-[16px] py-[10px]"
-                    >
-                      {t('ads_total_shown', 'Total of the {{count}} shown', {
-                        count: rows.length,
-                      })}
-                    </th>
-                    <td className="px-[16px] py-[10px] text-end tabular-nums">
-                      {formatAdsMoney(totals.spend, account.currency)}
-                    </td>
-                    <td className="px-[16px] py-[10px] text-end tabular-nums">
-                      {formatAdsNumber(totals.impressions)}
-                    </td>
-                    <td className="px-[16px] py-[10px] text-end tabular-nums">
-                      {formatAdsNumber(totals.clicks)}
-                    </td>
-                    <td className="px-[16px] py-[10px] text-end tabular-nums">
-                      {totals.ctr === undefined
-                        ? '—'
-                        : `${formatAdsNumber(totals.ctr, 2)}%`}
-                    </td>
-                    <td className="px-[16px] py-[10px] text-end tabular-nums">
-                      {totals.cpc === undefined
-                        ? '—'
-                        : formatAdsMoney(totals.cpc, account.currency)}
-                    </td>
-                    <td />
-                  </tr>
-                </tfoot>
-              )}
-            </table>
-          </div>
+        {view !== 'HISTORY' && !!selected.length && (
+          <AdsBulkBar
+            account={account}
+            network={network}
+            level={selection.level}
+            selected={selected}
+            clear={clearSelection}
+            onResult={onResult}
+          />
         )}
+        {view !== 'HISTORY' && !!result && (
+          <AdsBulkNotice result={result} dismiss={() => setResult(undefined)} />
+        )}
+        {body}
       </div>
       {phone && !!sheet.length && (
         <AdsEntitySheet

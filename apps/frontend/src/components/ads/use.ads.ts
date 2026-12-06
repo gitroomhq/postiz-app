@@ -57,21 +57,72 @@ export interface AdAccountInterface {
   connection: { name: string; picture?: string; refreshNeeded: boolean };
 }
 
+export type AdsActionType =
+  | 'LINK_CLICK'
+  | 'LANDING_PAGE_VIEW'
+  | 'VIDEO_VIEW'
+  | 'ENGAGEMENT'
+  | 'LEAD'
+  | 'PURCHASE'
+  | 'ADD_TO_CART'
+  | 'CHECKOUT'
+  | 'REGISTRATION'
+  | 'APP_INSTALL'
+  | 'CONVERSION';
+
+export type AdsBreakdown =
+  | 'AGE'
+  | 'GENDER'
+  | 'COUNTRY'
+  | 'REGION'
+  | 'PLACEMENT'
+  | 'DEVICE'
+  | 'PLATFORM';
+
+// how conversions are counted (7-day click, 1-day view...)
+export interface AdsAttributionInterface {
+  clickDays?: number;
+  viewDays?: number;
+  label: string;
+}
+
 export interface AdsMetricsInterface {
   spend: number;
   impressions: number;
   reach?: number;
   clicks: number;
+  // a percent
   ctr?: number;
   cpc?: number;
   cpm?: number;
   frequency?: number;
+  linkClicks?: number;
+  videoViews?: number;
+  actions?: Array<{ type: AdsActionType; count: number; value?: number }>;
+  // what the campaign optimizes for, counted
+  results?: number;
+  resultType?: AdsActionType | 'REACH' | 'IMPRESSION';
+  costPerResult?: number;
+  conversionValue?: number;
+  roas?: number;
+  attribution?: AdsAttributionInterface;
+  currency?: string;
 }
 
 export interface AdsResultsInterface {
   currency: string;
   totals: AdsMetricsInterface;
+  // per day, or per week (from Monday) with timeIncrement week
   daily: Array<AdsMetricsInterface & { date: string }>;
+  // the days the network still has, when fewer than asked
+  coverage?: AdsDateRange;
+  breakdown?: {
+    by: AdsBreakdown;
+    rows: Array<AdsMetricsInterface & { key: string; label: string }>;
+  };
+  timeIncrement?: 'week';
+  // when the network was read (the numbers are kept up to 15 minutes)
+  fetchedAt?: string;
 }
 
 export interface AdsMoneyInterface {
@@ -102,7 +153,17 @@ export interface AdsDeliveryInterface {
     | 'ACCOUNT'
     | 'OTHER';
   text?: string;
+  // still learning who to show it to, or can't finish learning
+  learning?: 'LEARNING' | 'LIMITED' | 'DONE';
 }
+
+export type AdsGoal =
+  | 'AWARENESS'
+  | 'TRAFFIC'
+  | 'ENGAGEMENT'
+  | 'VIDEO_VIEWS'
+  | 'LEADS'
+  | 'SALES';
 
 export interface AdsCampaignInterface {
   id: string;
@@ -118,6 +179,7 @@ export interface AdsCampaignInterface {
   // missing in numbers cached before it was added
   delivery?: AdsDeliveryInterface;
   objective?: string;
+  goal?: AdsGoal;
   dailyBudget?: AdsMoneyInterface;
   lifetimeBudget?: AdsMoneyInterface;
   startTime?: string;
@@ -145,13 +207,47 @@ export class AdsRequestError extends Error {
   }
 }
 
+// what a refused request says: the ad network's or the server's words, or
+// the fields a check of the request refused (a list)
+export const adsErrorMessage = (body: any, fallback: string): string =>
+  typeof body?.message === 'string'
+    ? body.message
+    : Array.isArray(body?.message) && body.message.length
+    ? body.message
+        .filter((message: unknown) => typeof message === 'string')
+        .join(', ')
+    : fallback;
+
+// an amount as typed: digits with one decimal point or comma, never a
+// thousands separator ("1,000" is refused, not read as 1, even in a
+// currency with 3 decimals), with no more decimals than the currency has.
+// null when it isn't one
+export const parseAdsAmount = (value: string, decimals = 2): number | null => {
+  const text = value.trim();
+  if (!/^\d+([.,]\d+)?$/.test(text)) {
+    return null;
+  }
+  const [whole, fraction = ''] = text.split(/[.,]/);
+  if (
+    fraction.length > decimals ||
+    (text.includes(',') && fraction.length === 3)
+  ) {
+    return null;
+  }
+  return Number(`${whole}.${fraction || '0'}`);
+};
+
+// an amount kept to the currency's decimals (3 for KWD, 0 for JPY)
+export const roundAdsAmount = (amount: number, decimals = 2) =>
+  Math.round(amount * 10 ** decimals) / 10 ** decimals;
+
 // a failed request (the network refused, the connection expired: 409) carries
 // the message to show
 const json = async (response: Response) => {
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new AdsRequestError(
-      typeof body?.message === 'string' ? body.message : 'Something went wrong',
+      adsErrorMessage(body, 'Something went wrong'),
       response.status
     );
   }
@@ -212,8 +308,46 @@ export const useAdsAvailableAccounts = (connectionId?: string) => {
   );
 };
 
+export interface AdsResultsOptions {
+  // one campaign, ad set or ad
+  level?: AdsLevel;
+  entityId?: string;
+  breakdown?: AdsBreakdown;
+  timeIncrement?: 'day' | 'week';
+}
+
+const resultsQuery = (range: AdsDateRange, options: AdsResultsOptions = {}) =>
+  new URLSearchParams({
+    from: range.from,
+    to: range.to,
+    ...(options.level && options.entityId
+      ? { level: options.level, entityId: options.entityId }
+      : {}),
+    ...(options.breakdown ? { breakdown: options.breakdown } : {}),
+    ...(options.timeIncrement ? { timeIncrement: options.timeIncrement } : {}),
+  }).toString();
+
 // nothing to ask while the connection needs to be connected again
 export const useAdsResults = (
+  adAccountId: string,
+  range: AdsDateRange,
+  expired: boolean,
+  options: AdsResultsOptions = {}
+) => {
+  const fetch = useFetch();
+  const query = resultsQuery(range, options);
+  const load = useCallback(async () => {
+    return json(await fetch(`/ads/accounts/${adAccountId}/results?${query}`));
+  }, [adAccountId, query]);
+  return useSWR<AdsResultsInterface, AdsRequestError>(
+    expired ? null : `ads-results-${adAccountId}-${query}`,
+    load,
+    swrOptions
+  );
+};
+
+// the account check over the range: what to fix, with the change for it
+export const useAdsCheck = (
   adAccountId: string,
   range: AdsDateRange,
   expired: boolean
@@ -222,12 +356,33 @@ export const useAdsResults = (
   const load = useCallback(async () => {
     return json(
       await fetch(
-        `/ads/accounts/${adAccountId}/results?from=${range.from}&to=${range.to}`
+        `/ads/accounts/${adAccountId}/check?from=${range.from}&to=${range.to}`
       )
     );
   }, [adAccountId, range.from, range.to]);
-  return useSWR<AdsResultsInterface, AdsRequestError>(
-    expired ? null : `ads-results-${adAccountId}-${range.from}-${range.to}`,
+  return useSWR<AdsCheckInterface, AdsRequestError>(
+    expired ? null : `ads-check-${adAccountId}-${range.from}-${range.to}`,
+    load,
+    swrOptions
+  );
+};
+
+// what changed on the network itself in the range (capabilities.history)
+export const useAdsHistory = (
+  adAccountId: string,
+  range: AdsDateRange,
+  enabled: boolean
+) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return json(
+      await fetch(
+        `/ads/accounts/${adAccountId}/history?from=${range.from}&to=${range.to}`
+      )
+    );
+  }, [adAccountId, range.from, range.to]);
+  return useSWR<AdsHistoryEventInterface[], AdsRequestError>(
+    enabled ? `ads-history-${adAccountId}-${range.from}-${range.to}` : null,
     load,
     swrOptions
   );
@@ -282,6 +437,10 @@ export interface AdsEntityInterface {
   lifetimeBudget?: AdsMoneyInterface;
   startTime?: string;
   stopTime?: string;
+  objective?: string;
+  goal?: AdsGoal;
+  // what the network optimizes delivery for (ad sets)
+  optimization?: string;
   metrics?: AdsMetricsInterface;
   // ads only
   creative?: AdsCreativeInterface;
@@ -295,6 +454,11 @@ export interface AdsCreativeInterface {
   text?: string;
   headline?: string;
   url?: string;
+  // where the ad sends people, and its button
+  link?: string;
+  callToAction?: string;
+  // more than one picture (a carousel)
+  cards?: number;
 }
 
 // the switch and delivery of a row, from its status when the numbers were
@@ -327,29 +491,68 @@ export interface AdsTargetingOptionInterface {
 
 export interface AdsCapabilitiesInterface {
   currency: string;
+  // the decimals a budget takes in this currency (0 for JPY)
+  currencyDecimals: number;
+  // the smallest daily budget in the account's currency, when known
+  minimumDailyBudget?: AdsMoneyInterface;
   levels: Record<AdsLevel, string>;
   budgetLevel: AdsLevel;
   goals: string[];
-  boost: { sources: string[]; goals: string[] };
+  // link: a promoted post takes a link and a button of its own
+  boost: { sources: string[]; goals: string[]; link: boolean };
   createCampaign: boolean;
   // a new ad can be added to an existing ad set
   createAd: boolean;
   // false: an ad has no status, added to a running ad set it runs at once
   adStatus: boolean;
-  // the picture or video of a new ad
-  media: { required: boolean; types: Array<'image' | 'video'> };
+  // the picture or video of a new ad; more than one (up to max) makes a
+  // carousel
+  media: { required: boolean; types: Array<'image' | 'video'>; max: number };
+  metrics: {
+    actions: AdsActionType[];
+    attribution?: AdsAttributionInterface;
+    // one campaign, ad set or ad can be read alone
+    entityResults: boolean;
+    breakdowns: AdsBreakdown[];
+    maxDaysBack?: number;
+  };
+  // what LEADS and SALES count
+  conversions: { leadForms: boolean; events: boolean };
+  // what can be changed besides status and budget, per level
+  edit: Record<
+    AdsLevel,
+    { name: boolean; endTime: boolean; excludeLocations: boolean }
+  >;
+  duplicate: boolean;
+  // ad sets and ads can be listed for the whole account
+  listWithoutParent: boolean;
+  // edits rest this long after a big one (the network's learning)
+  editCooldownHours?: number;
+  history: boolean;
+  previews: Array<{ id: string; label: string }>;
+  // false: only an ad that exists can be previewed (missing: both)
+  previewNewAds?: boolean;
+  reachEstimate: boolean;
+  audiences: { read: boolean; lookalike: boolean };
+  adLibrary: boolean;
   // how a daily budget is spent: on average, evenly, or as a target
   budgetPacing: 'average' | 'even' | 'target';
   // "per day" / "in total" is fixed once created
   budgetTypeLocked: boolean;
   textLimits: { text?: number; headline?: number };
+  // the parts of a new ad besides its text (missing: both)
+  creativeFields?: { headline: boolean; description: boolean };
   preview: 'feed' | 'pin';
   callToActions: string[];
   targeting: {
     locationTypes: string[];
+    excludeLocations: boolean;
     age: boolean;
+    // 65 (or 55) means and older
+    ageRange: { min: number; max: number };
     genders: boolean;
     interests: boolean;
+    audiences: boolean;
   };
   declarations: Array<{
     id: string;
@@ -399,14 +602,34 @@ export type AdsChangeStatus =
 export interface AdsChangeValuesInterface {
   status?: string;
   dailyBudget?: number;
+  // a daily budget set to start later (the next day): what a new one
+  // replaces
+  nextDailyBudget?: number;
   lifetimeBudget?: number;
+  name?: string;
+  // ISO, null: no end
+  stopTime?: string | null;
+  endTime?: string | null;
+  excludeLocations?: AdsTargetingOptionInterface[];
 }
+
+export type AdsChangeAction =
+  | 'PAUSE'
+  | 'ACTIVATE'
+  | 'SET_BUDGET'
+  | 'ARCHIVE'
+  | 'BOOST_POST'
+  | 'CREATE_CAMPAIGN'
+  | 'CREATE_AD'
+  | 'DUPLICATE'
+  | 'UPDATE'
+  | 'CREATE_AUDIENCE';
 
 export interface AdsChangeInterface {
   id: string;
   adAccountId: string;
   provider: string;
-  action: string;
+  action: AdsChangeAction;
   riskClass: 'REDUCES_SPEND' | 'NO_SPEND' | 'ADDS_SPEND' | 'DESTRUCTIVE';
   summary: string;
   status: AdsChangeStatus;
@@ -423,13 +646,48 @@ export interface AdsChangeInterface {
   rejectedById?: string;
   note?: string;
   error?: string;
-  // JSON: what the network created, or how the target looks after it
-  // ({after}) or now ({now}, when it changed on the network meanwhile)
-  result?: string;
+  // what the network created ({entities}), or how the target looks after
+  // it ({after}) or now ({now}, when it changed on the network meanwhile);
+  // recovered: found on the network after its answer was lost
+  result?: {
+    entities?: Array<{ level: AdsLevel; id: string }>;
+    after?: AdsChangeValuesInterface;
+    now?: AdsChangeValuesInterface;
+    recovered?: boolean;
+  };
+  // names of who asked, approved and rejected it
+  createdByName?: string;
+  approvedByName?: string;
+  rejectedByName?: string;
+  // proposed together with others (a batch, pause everything)
+  groupId?: string;
+  // the account check finding it answers
+  findingId?: string;
+  // the applied change it takes back
+  undoOf?: string;
+  // what it adds to the spend
+  spend?: {
+    daily?: number;
+    lifetime?: number;
+    increasePercent?: number;
+    addedDaily?: number;
+    // a new budget in total, or what a raise of one adds
+    addedLifetime?: number;
+  };
+  // shown to whoever approves it (learning phase, month's pace)
+  warnings: string[];
+  // a week after it was applied: the numbers before and after
+  impact?: {
+    before?: AdsMetricsInterface;
+    after?: AdsMetricsInterface;
+    days?: number;
+    readAt?: string;
+    unavailable?: boolean;
+  };
   createdAt: string;
   updatedAt: string;
   adAccount: { name: string; currency: string };
-  // what it changes, from and to (lists only)
+  // what it changes, from and to
   target?: { level: AdsLevel; entityId: string; entityName?: string };
   set?: AdsChangeValuesInterface;
   before?: AdsChangeValuesInterface;
@@ -437,14 +695,158 @@ export interface AdsChangeInterface {
   expiresAt?: string;
 }
 
+// the answer to a proposal: the change, and where an admin approves it
+export type AdsProposalResponse = AdsChangeInterface & {
+  approvalUrl?: string;
+  // the same idempotency key was sent before
+  repeated?: boolean;
+};
+
+export interface AdsProtectedEntityInterface {
+  level: AdsLevel;
+  id: string;
+  name: string;
+}
+
 export interface AdsSpendLimitInterface {
   currency: string;
+  currencyDecimals: number;
   limit: {
     maxDailyBudget: number | null;
     maxLifetimeBudget: number | null;
     maxIncreasePercent: number | null;
     agentApply: boolean;
+    // everything running together, a day
+    maxAccountDailyBudget: number | null;
+    // hours between two budget or setting changes of the same thing
+    cooldownHours: number | null;
+    // only a person may change these
+    protectedEntities: AdsProtectedEntityInterface[];
+    // the account's goals
+    targetCpa: number | null;
+    targetRoas: number | null;
+    monthlyBudget: number | null;
+    monthlyBudgetHard: boolean;
+    mainConversion: AdsActionType | null;
   } | null;
+}
+
+export type AdsCheckStatus =
+  | 'pass'
+  | 'fail'
+  | 'unknown'
+  | 'not_applicable'
+  | 'too_early';
+
+// one problem the account check found, and the change that answers it
+export interface AdsFindingInterface {
+  id: string;
+  checkId: string;
+  severity: 'high' | 'medium' | 'low';
+  title: string;
+  detail: string;
+  entity?: { level: AdsLevel; id: string; name: string };
+  evidence: Array<{
+    metric: string;
+    value: number;
+    compareTo?: number;
+    window: string;
+  }>;
+  atStake?: number;
+  suggestedChange?: {
+    action: 'PAUSE' | 'SET_BUDGET';
+    level: AdsLevel;
+    entityId: string;
+    budgetType?: 'DAILY' | 'LIFETIME';
+    amount?: number;
+    // the budget it was worked out from, sent back with it
+    from?: number;
+  };
+  // the answer is a new picture or text: write a new post
+  refreshCreative?: boolean;
+}
+
+export interface AdsCheckInterface {
+  currency: string;
+  range: AdsDateRange;
+  fetchedAt?: string;
+  checks: Array<{
+    id: string;
+    severity: 'high' | 'medium' | 'low';
+    title: string;
+    status: AdsCheckStatus;
+    // why it couldn't be judged
+    why?: string;
+    findings: AdsFindingInterface[];
+  }>;
+}
+
+// what changed on the network, by anyone
+export interface AdsHistoryEventInterface {
+  time: string;
+  level: AdsLevel;
+  entityId: string;
+  entityName?: string;
+  event: string;
+  from?: string;
+  to?: string;
+  actor?: string;
+}
+
+export interface AdsAudienceInterface {
+  id: string;
+  name: string;
+  type: string;
+  size?: number;
+  ready: boolean;
+}
+
+export interface AdsLeadFormInterface {
+  id: string;
+  name: string;
+  status: string;
+  identityId?: string;
+  leads?: number;
+}
+
+export interface AdsConversionEventInterface {
+  id: string;
+  name: string;
+  type: AdsActionType;
+  source?: string;
+  active?: boolean;
+}
+
+export interface AdsLibraryAdInterface {
+  id: string;
+  advertiser: string;
+  text?: string;
+  headline?: string;
+  startTime?: string;
+  endTime?: string;
+  url?: string;
+  platforms?: string[];
+}
+
+export interface AdsReachEstimateInterface {
+  min?: number;
+  max?: number;
+  dailyResults?: { min?: number; max?: number; type?: string };
+}
+
+export interface AdsPreviewInterface {
+  url: string;
+  height?: number;
+}
+
+// an AI agent connected to the organization and what it may do with ads
+export interface AdsAgentInterface {
+  oauthAppId: string;
+  name: string;
+  connectedAt: string;
+  level: 'STANDARD' | 'PROPOSE_ONLY' | 'READ_ONLY';
+  maxChangesPerDay: number | null;
+  changesToday: number;
 }
 
 // no numbers is not zero
@@ -484,7 +886,9 @@ export const adsChangeWaiting = (
   change.status === 'PROPOSED' ||
   (change.status === 'WAITING_FOR_POST' && !change.approvedAt);
 
-// the ad sets of a campaign or the ads of an ad set, asked when expanded
+// the ad sets of a campaign or the ads of an ad set, asked when expanded;
+// parentId 'all': every ad set or ad of the account (the level views, where
+// capabilities.listWithoutParent), empty: nothing to ask
 export const useAdsEntities = (
   adAccountId: string,
   level: 'ADSET' | 'AD',
@@ -493,12 +897,14 @@ export const useAdsEntities = (
 ) => {
   const fetch = useFetch();
   const load = useCallback(async () => {
+    const query = new URLSearchParams({
+      level,
+      from: range.from,
+      to: range.to,
+      ...(parentId !== 'all' ? { parentId } : {}),
+    });
     return json(
-      await fetch(
-        `/ads/accounts/${adAccountId}/entities?level=${level}&parentId=${encodeURIComponent(
-          parentId
-        )}&from=${range.from}&to=${range.to}`
-      )
+      await fetch(`/ads/accounts/${adAccountId}/entities?${query.toString()}`)
     );
   }, [adAccountId, level, parentId, range.from, range.to]);
   return useSWR<AdsEntityInterface[], AdsRequestError>(
@@ -564,10 +970,10 @@ export const useAdsBoostablePosts = (adAccountId: string, enabled: boolean) => {
   );
 };
 
-// nothing to ask under two letters
+// nothing to ask under two letters (saved audiences: all of them)
 export const useAdsTargetingSearch = (
   adAccountId: string,
-  type: 'location' | 'interest',
+  type: 'location' | 'interest' | 'audience',
   q: string
 ) => {
   const fetch = useFetch();
@@ -581,7 +987,9 @@ export const useAdsTargetingSearch = (
     );
   }, [adAccountId, type, q]);
   return useSWR<AdsTargetingOptionInterface[], AdsRequestError>(
-    q.trim().length >= 2 ? `ads-targeting-${adAccountId}-${type}-${q}` : null,
+    q.trim().length >= 2 || type === 'audience'
+      ? `ads-targeting-${adAccountId}-${type}-${q}`
+      : null,
     load,
     swrOptions
   );
@@ -593,7 +1001,9 @@ export const useAdsTargetingSearch = (
 export const useAdsReload = () => {
   const { mutate } = useSWRConfig();
   return useCallback(
-    (kind: 'ads-changes-' | 'ads-entities-') =>
+    (
+      kind: 'ads-changes-' | 'ads-entities-' | 'ads-campaigns-' | 'ads-check-'
+    ) =>
       mutate((key: string) => typeof key === 'string' && key.startsWith(kind)),
     [mutate]
   );
@@ -615,7 +1025,9 @@ export const useAdsChanges = (
       limit: String(limit),
       ...(adAccountId ? { adAccountId } : {}),
     });
-    return json(await fetch(`/ads/changes?${query.toString()}`));
+    // the newest page: "Show earlier changes" asks with a higher limit
+    return (await json(await fetch(`/ads/changes?${query.toString()}`)))
+      .changes;
   }, [adAccountId, status, limit]);
   return useSWR<AdsChangeInterface[], AdsRequestError>(
     user?.ads ? `ads-changes-${adAccountId || 'all'}-${status}-${limit}` : null,
@@ -643,6 +1055,124 @@ export const useAdsSpendLimit = (adAccountId: string) => {
   }, [adAccountId]);
   return useSWR<AdsSpendLimitInterface, AdsRequestError>(
     `ads-limit-${adAccountId}`,
+    load,
+    swrOptions
+  );
+};
+
+// the lead forms and how many filled them (capabilities.conversions)
+export const useAdsLeadForms = (adAccountId: string, enabled: boolean) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return json(await fetch(`/ads/accounts/${adAccountId}/lead-forms`));
+  }, [adAccountId]);
+  return useSWR<AdsLeadFormInterface[], AdsRequestError>(
+    enabled ? `ads-lead-forms-${adAccountId}` : null,
+    load,
+    swrOptions
+  );
+};
+
+// website events LEADS and SALES can count (capabilities.conversions)
+export const useAdsConversionEvents = (
+  adAccountId: string,
+  enabled: boolean
+) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    return json(await fetch(`/ads/accounts/${adAccountId}/conversion-events`));
+  }, [adAccountId]);
+  return useSWR<AdsConversionEventInterface[], AdsRequestError>(
+    enabled ? `ads-conversion-events-${adAccountId}` : null,
+    load,
+    swrOptions
+  );
+};
+
+// ads others run, from the network's public library (nothing under two
+// letters)
+export const useAdsLibrary = (
+  adAccountId: string,
+  q: string,
+  country: string
+) => {
+  const fetch = useFetch();
+  const load = useCallback(async () => {
+    const query = new URLSearchParams({ q, country });
+    return json(
+      await fetch(`/ads/accounts/${adAccountId}/ad-library?${query.toString()}`)
+    );
+  }, [adAccountId, q, country]);
+  return useSWR<AdsLibraryAdInterface[], AdsRequestError>(
+    q.trim().length >= 2 && /^[A-Z]{2}$/.test(country)
+      ? `ads-library-${adAccountId}-${country}-${q}`
+      : null,
+    load,
+    swrOptions
+  );
+};
+
+// how many people an audience could reach, asked again when it changes
+export const useAdsReach = (
+  adAccountId: string,
+  request: {
+    goal: string;
+    targeting: Record<string, unknown>;
+    budget?: { type: 'DAILY' | 'LIFETIME'; amount: number };
+  } | null
+) => {
+  const fetch = useFetch();
+  const body = request ? JSON.stringify(request) : '';
+  const load = useCallback(async () => {
+    return json(
+      await fetch(`/ads/accounts/${adAccountId}/reach`, {
+        method: 'POST',
+        body,
+      })
+    );
+  }, [adAccountId, body]);
+  return useSWR<AdsReachEstimateInterface, AdsRequestError>(
+    body ? `ads-reach-${adAccountId}-${body}` : null,
+    load,
+    swrOptions
+  );
+};
+
+// the network's drawing of an ad in one placement (capabilities.previews)
+export const useAdsPreview = (
+  adAccountId: string,
+  request: {
+    placement: string;
+    adId?: string;
+    creative?: Record<string, unknown>;
+  } | null
+) => {
+  const fetch = useFetch();
+  const body = request ? JSON.stringify(request) : '';
+  const load = useCallback(async () => {
+    return json(
+      await fetch(`/ads/accounts/${adAccountId}/preview`, {
+        method: 'POST',
+        body,
+      })
+    );
+  }, [adAccountId, body]);
+  return useSWR<AdsPreviewInterface, AdsRequestError>(
+    body ? `ads-preview-${adAccountId}-${body}` : null,
+    load,
+    swrOptions
+  );
+};
+
+// the AI agents connected to the organization and what each may do
+export const useAdsAgents = (enabled: boolean) => {
+  const fetch = useFetch();
+  const user = useUser();
+  const load = useCallback(async () => {
+    return json(await fetch('/ads/agents'));
+  }, []);
+  return useSWR<AdsAgentInterface[], AdsRequestError>(
+    user?.ads && enabled ? 'ads-agents' : null,
     load,
     swrOptions
   );

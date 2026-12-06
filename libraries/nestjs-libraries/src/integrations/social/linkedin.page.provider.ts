@@ -358,6 +358,25 @@ export class LinkedinPageProvider
     );
   }
 
+  adsNetwork = 'linkedin';
+
+  // a Page post is published as urn:li:share or urn:li:ugcPost (the
+  // x-restli-id of the Posts API), the Page's ad account sponsors it as it is
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    if (
+      !/^urn:li:(share|ugcPost):\d+$/.test(releaseId || '') ||
+      !this.isPageId(String(integration.internalId))
+    ) {
+      return null;
+    }
+    return {
+      network: 'linkedin',
+      type: 'linkedin_post',
+      id: releaseId,
+      accountId: integration.internalId,
+    };
+  }
+
   analyticsDays() {
     return [7, 30, 90];
   }

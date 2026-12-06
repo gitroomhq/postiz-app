@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { adsEnabled } from '@gitroom/helpers/utils/ads.enabled';
 import { Request, Response } from 'express';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
@@ -63,6 +64,8 @@ export const startMcp = async (app: INestApplication) => {
       return {
         ...authorization.organization,
         mcpAgent: {
+          // what an admin lets this agent do with ads is kept per app
+          id: authorization.oauthAppId,
           name: authorization.oauthApp.name,
           userId: authorization.userId,
         },
@@ -201,6 +204,23 @@ export const startMcp = async (app: INestApplication) => {
     appResources,
   });
 
+  // An ads-only server for agents that manage ads (fewer tools to choose
+  // from): the ads tools and what they need (posts to promote, the media
+  // library). Same OAuth as the others, never listed in a directory, only
+  // where ads are on.
+  const adsServer = new MCPServer({
+    name: 'Postiz Ads MCP',
+    version: '1.0.0',
+    protocolVersion: '2026-07-28',
+    tools: Object.fromEntries(
+      Object.entries(tools).filter(([name]) =>
+        [...adsTools, 'postsListTool', 'mediaListTool', 'integrationList'].includes(
+          name
+        )
+      )
+    ) as typeof tools,
+  });
+
   // a widget of a hidden tool is hidden with it
   const { [CLIPPING_WIDGET_URI]: hiddenWidget, ...claudeAppResources } = appResources as Record<string, (typeof appResources)[typeof UPLOAD_WIDGET_URI]>;
 
@@ -332,6 +352,10 @@ export const startMcp = async (app: INestApplication) => {
     // Clients that register themselves through DCR (/oauth/register) - not
     // directory-reviewed, so they get the full toolset (media generation included)
     '/mcp-oauth-dynamic': { middleware: createResourceMiddleware('/mcp-oauth-dynamic', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },
+    // Agents that only manage ads (ADS_ENABLED), not directory-reviewed
+    ...(adsEnabled()
+      ? { '/mcp-oauth-ads': { middleware: createResourceMiddleware('/mcp-oauth-ads', '/mcp-oauth-dynamic'), mcpServer: adsServer } }
+      : {}),
   };
 
   if (process.env.OPENAI_APP_CHALLANGE) {

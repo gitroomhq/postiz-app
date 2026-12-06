@@ -1,4 +1,4 @@
-import { FC } from 'react';
+import { FC, ReactNode } from 'react';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
@@ -141,13 +141,15 @@ const TileContext: FC<{ metric: AnalyticsMetric; value: number }> = ({
 };
 
 // One headline number. A metric with a point per day is a button that shows
-// itself in the chart.
+// itself in the chart. A page with its own formats (money) gives the value
+// and the line under it.
 export const MetricTile: FC<{
   metric: AnalyticsMetric;
   selected?: boolean;
   onClick?: () => void;
   className?: string;
-}> = ({ metric, selected, onClick, className: extraClassName }) => {
+  display?: { value: string; title?: string; context?: ReactNode };
+}> = ({ metric, selected, onClick, className: extraClassName, display }) => {
   const value = metricTotal(metric);
   const className = clsx(
     extraClassName,
@@ -162,13 +164,21 @@ export const MetricTile: FC<{
         {metric.label}
       </div>
       <div
-        className="text-[26px] leading-[32px] font-[600] tabular-nums"
-        title={formatMetric(value, metric, false)}
+        className="text-[26px] leading-[32px] font-[600] tabular-nums truncate"
+        title={
+          display
+            ? display.title || display.value
+            : formatMetric(value, metric, false)
+        }
       >
-        {formatMetric(value, metric)}
+        {display?.value || formatMetric(value, metric)}
       </div>
       <div className="flex items-center gap-[6px] min-h-[18px] text-[12px] text-textItemBlur min-w-0">
-        <TileContext metric={metric} value={value} />
+        {display ? (
+          <span className="truncate">{display.context}</span>
+        ) : (
+          <TileContext metric={metric} value={value} />
+        )}
       </div>
       {selected && (
         <div className="absolute start-0 end-0 bottom-0 h-[2px] bg-btnPrimary" />

@@ -7,6 +7,8 @@ export default async function Page(props: {
   params: Promise<{ provider: string }>;
   searchParams: Promise<{
     code?: string;
+    // TikTok for Business names the code auth_code
+    auth_code?: string;
     state?: string;
     error?: string;
     oauth_token?: string;
@@ -31,7 +33,7 @@ export default async function Page(props: {
               state: searchParams.oauth_token,
             }
           : {
-              code: searchParams.code,
+              code: searchParams.code || searchParams.auth_code,
               state: searchParams.state,
               error: searchParams.error || searchParams.denied,
             }

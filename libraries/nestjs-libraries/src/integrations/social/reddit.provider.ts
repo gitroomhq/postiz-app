@@ -687,6 +687,28 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  adsNetwork = 'reddit';
+
+  // postId is stored without the t3_ prefix, comma-separated when posted to
+  // several subreddits. Those are several Reddit posts and an ad promotes
+  // one: which one isn't chosen for the user, such a post isn't offered.
+  // The Ads API takes the fullname (t3_...).
+  adsSource(integration: Pick<Integration, 'internalId'>, releaseId: string) {
+    const ids = (releaseId || '')
+      .split(',')
+      .map((id) => id.trim())
+      .filter(Boolean);
+    if (ids.length !== 1 || !/^(t3_)?[a-z0-9]+$/i.test(ids[0])) {
+      return null;
+    }
+    return {
+      network: 'reddit',
+      type: 'reddit_post',
+      id: ids[0].startsWith('t3_') ? ids[0] : `t3_${ids[0]}`,
+      accountId: integration.internalId,
+    };
+  }
+
   async postAnalytics(
     integrationId: string,
     accessToken: string,

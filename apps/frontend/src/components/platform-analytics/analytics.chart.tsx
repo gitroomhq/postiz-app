@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useEffect, useMemo, useRef } from 'react';
+import { FC, ReactNode, useEffect, useMemo, useRef } from 'react';
 import DrawChart from 'chart.js/auto';
 import dayjs from 'dayjs';
 import useCookie from 'react-use-cookie';
@@ -15,7 +15,11 @@ import {
 export const AnalyticsChart: FC<{
   metric: AnalyticsMetric;
   className?: string;
-}> = ({ metric, className }) => {
+  // a control of the page next to the peak, like per day or per week
+  actions?: ReactNode;
+  // a page with its own formats (money) writes the values itself
+  format?: (value: number) => string;
+}> = ({ metric, className, actions, format }) => {
   const t = useT();
   const [mode] = useCookie('mode', 'dark');
   const ref = useRef<HTMLCanvasElement>(null);
@@ -130,7 +134,9 @@ export const AnalyticsChart: FC<{
               color: text,
               maxTicksLimit: 5,
               callback(value) {
-                return formatMetric(Number(value), metric);
+                return format
+                  ? format(Number(value))
+                  : formatMetric(Number(value), metric);
               },
             },
           },
@@ -153,11 +159,11 @@ export const AnalyticsChart: FC<{
                 );
               },
               label(item) {
-                return `${item.dataset.label}: ${formatMetric(
-                  Number(item.raw),
-                  metric,
-                  false
-                )}`;
+                return `${item.dataset.label}: ${
+                  format
+                    ? format(Number(item.raw))
+                    : formatMetric(Number(item.raw), metric, false)
+                }`;
               },
             },
           },
@@ -166,20 +172,25 @@ export const AnalyticsChart: FC<{
     });
 
     return () => chart.destroy();
-  }, [points, average, metric, mode]);
+  }, [points, average, metric, mode, format]);
 
   return (
     <div className="flex flex-col gap-[12px]">
-      <div className="flex items-center justify-between gap-[12px] text-[13px]">
+      <div className="flex items-center justify-between flex-wrap gap-[12px] text-[13px]">
         <div className="font-[600] text-[15px]">{metric.label}</div>
-        {peak && (
-          <div className="text-textItemBlur">
-            {t('analytics_peak', 'Peak {{value}} on {{date}}', {
-              value: formatMetric(peak.value, metric),
-              date: dayjs(peak.date).format('MMM D'),
-            })}
-          </div>
-        )}
+        <div className="flex items-center gap-[12px] flex-wrap justify-end">
+          {peak && (
+            <div className="text-textItemBlur">
+              {t('analytics_peak', 'Peak {{value}} on {{date}}', {
+                value: format
+                  ? format(peak.value)
+                  : formatMetric(peak.value, metric),
+                date: dayjs(peak.date).format('MMM D'),
+              })}
+            </div>
+          )}
+          {actions}
+        </div>
       </div>
       <div className={className || 'h-[320px] mobile:h-[220px]'}>
         <canvas ref={ref} />

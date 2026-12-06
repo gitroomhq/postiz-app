@@ -1,7 +1,7 @@
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AdsService } from '@gitroom/nestjs-libraries/database/prisma/ads/ads.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import {
@@ -33,10 +33,10 @@ export class AdCampaignCreateTool implements AgentToolInterface {
       },
       description: `
 Use this when the user wants a new ad campaign that is not a promoted post: new text, an image or a video from the media library, a link and a call to action.
-Get the identity (who the ad runs as) and the goals with adsCapabilitiesTool, the media id with mediaListTool, and the locations with adsTargetingSearchTool.
+Get the identity (who the ad runs as), the goals, the lead forms and website events (for LEADS and SALES: conversion) with adsCapabilitiesTool, the media id with mediaListTool, and the locations, interests and saved audiences with adsTargetingSearchTool. Several images make a carousel where media.max allows it, each card with its own headline and link (cards).
 Always show the user the full plan (text, media, link, budget, dates, audience, whether it starts spending) and get their confirmation first.
 It creates a campaign, an ad set and an ad on the ad network, paused unless activate is true. The ad is only shown as an ad, never posted on the profile. Spending changes wait for a person to approve them in Postiz unless the ad account's spend limit lets agents apply them; the result then has status PROPOSED and an approvalUrl to give the user. Follow its status with adChangesListTool.
-If it can not be done, the result contains output.errors explaining why.
+If it can not be done, the result contains output.errors explaining why, and output.error {code, message, retryable, validValues} to act on: retryable errors (RATE_LIMITED, UNAVAILABLE) can be tried again later, validValues lists what is accepted instead, TOKEN_EXPIRED means the user connects the ad network again in Postiz.
 `,
       inputSchema: z.object({
         adAccountId: z
@@ -89,8 +89,20 @@ If it can not be done, the result contains output.errors explaining why.
             .describe(
               'Options found with adsTargetingSearchTool (type location), passed as returned'
             ),
-          ageMin: z.number().int().min(13).max(65).optional(),
-          ageMax: z.number().int().min(13).max(65).optional(),
+          ageMin: z
+            .number()
+            .int()
+            .min(13)
+            .max(65)
+            .optional()
+            .describe('Within adsCapabilitiesTool targeting.ageRange'),
+          ageMax: z
+            .number()
+            .int()
+            .min(13)
+            .max(65)
+            .optional()
+            .describe('Within targeting.ageRange; its max means and older'),
           genders: z.array(z.enum(['male', 'female'])).optional(),
           interests: z
             .array(
@@ -100,12 +112,54 @@ If it can not be done, the result contains output.errors explaining why.
             .describe(
               'Options found with adsTargetingSearchTool (type interest)'
             ),
+          excludedLocations: z
+            .array(
+              z.object({ id: z.string(), name: z.string(), type: z.string() })
+            )
+            .max(50)
+            .optional()
+            .describe(
+              'Locations to leave out (type location), where adsCapabilitiesTool targeting.excludeLocations'
+            ),
+          audiences: z
+            .array(
+              z.object({ id: z.string(), name: z.string(), type: z.string() })
+            )
+            .max(50)
+            .optional()
+            .describe(
+              'Saved audiences to reach (adsTargetingSearchTool type audience), where targeting.audiences'
+            ),
+          excludedAudiences: z
+            .array(
+              z.object({ id: z.string(), name: z.string(), type: z.string() })
+            )
+            .max(50)
+            .optional()
+            .describe('Saved audiences to leave out (type audience)'),
         }),
         declarations: z
           .record(z.string(), z.array(z.string()))
           .optional()
           .describe(
             'The answer to every declaration adsCapabilitiesTool lists, by its id (for Meta: special_ad_categories, ["NONE"] when none applies). Ask the user, never assume'
+          ),
+        conversion: z
+          .object({
+            eventId: z
+              .string()
+              .optional()
+              .describe(
+                'A website event id from adsCapabilitiesTool conversionEvents'
+              ),
+            leadFormId: z
+              .string()
+              .optional()
+              .describe('A lead form id from adsCapabilitiesTool leadForms'),
+          })
+          .optional()
+          .describe(
+            'What LEADS and SALES count: one lead form (LEADS) or one website event. Only with those goals'
           ),
         activate: z
           .boolean()
@@ -131,11 +185,36 @@ If it can not be done, the result contains output.errors explaining why.
             .describe('One of the calls to action adsCapabilitiesTool lists'),
           media: z
             .array(z.string())
-            .max(1)
+            .max(10)
             .describe(
-              'The "id" of one image or video of the media library (mediaListTool)'
+              'The "id" of an image or video of the media library (mediaListTool). Several images make a carousel, up to adsCapabilitiesTool media.max; a video is one ad on its own'
+            ),
+          cards: z
+            .array(
+              z.object({
+                headline: z.string().max(255).optional(),
+                link: z.string().url().max(2000).optional(),
+              })
+            )
+            .max(10)
+            .optional()
+            .describe(
+              "A carousel's cards, one for each media in the same order: each card's own headline and link"
             ),
         }),
+        idempotencyKey: z
+          .string()
+          .regex(/^[A-Za-z0-9_.:-]+$/)
+          .max(100)
+          .optional()
+          .describe(
+            'The same key returns the same change instead of a new one'
+          ),
+        findingId: z
+          .string()
+          .max(200)
+          .optional()
+          .describe('The account check finding this answers (its id)'),
         reason: z
           .string()
           .max(500)
@@ -155,9 +234,8 @@ If it can not be done, the result contains output.errors explaining why.
         const organizationId = organization.id;
 
         if (!adsEnabledForOrganization(organizationId)) {
-          return {
-            output: { errors: 'Ads are not available for this account yet' },
-          };
+          const error = AdsService.errorBody(AdsService.disabledError());
+          return { output: { errors: error.message, error } };
         }
 
         try {
@@ -170,11 +248,10 @@ If it can not be done, the result contains output.errors explaining why.
             ),
           };
         } catch (err) {
-          // the ad network's answer, or a change the policy refuses
-          if (err instanceof HttpException) {
-            return { output: { errors: err.message } };
-          }
-          throw err;
+          // the ad network's answer, or a change the policy refuses, as
+          // words (errors) and as data (error)
+          const error = AdsService.errorBody(err);
+          return { output: { errors: error.message, error } };
         }
       },
     });

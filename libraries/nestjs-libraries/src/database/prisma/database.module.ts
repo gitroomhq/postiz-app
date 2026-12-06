@@ -37,6 +37,10 @@ import { AdsProviderManager } from '@gitroom/nestjs-libraries/services/ads/ads.p
 import { MetaAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/meta.ads.provider';
 import { XAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/x.ads.provider';
 import { PinterestAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/pinterest.ads.provider';
+import { TiktokAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/tiktok.ads.provider';
+import { GoogleAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/google.ads.provider';
+import { LinkedinAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/linkedin.ads.provider';
+import { RedditAdsProvider } from '@gitroom/nestjs-libraries/services/ads/providers/reddit.ads.provider';
 import { AgenciesService } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.service';
 import { AgenciesRepository } from '@gitroom/nestjs-libraries/database/prisma/agencies/agencies.repository';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
@@ -119,6 +123,10 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     MetaAdsProvider,
     XAdsProvider,
     PinterestAdsProvider,
+    TiktokAdsProvider,
+    GoogleAdsProvider,
+    LinkedinAdsProvider,
+    RedditAdsProvider,
     FalService,
     EmailService,
     EncryptionService,

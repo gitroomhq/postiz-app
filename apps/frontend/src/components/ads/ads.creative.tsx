@@ -1,6 +1,6 @@
 'use client';
 
-import { FC, useCallback, useState } from 'react';
+import { FC, useCallback, useMemo, useState } from 'react';
 import clsx from 'clsx';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
@@ -9,6 +9,7 @@ import {
   AdAccountInterface,
   AdsCreativeInterface,
   AdsEntityInterface,
+  AdsPreviewInterface,
   formatAdsMoney,
   formatAdsNumber,
 } from '@gitroom/frontend/components/ads/use.ads';
@@ -121,6 +122,14 @@ export const AdsCreativeView: FC<{
             {t('ads_video', 'Video')}
           </span>
         )}
+        {/* a carousel: the network shares its first picture */}
+        {!creative?.video && (creative?.cards || 0) > 1 && shown && (
+          <span className="absolute top-[8px] start-[8px] px-[8px] h-[24px] rounded-full bg-black/60 text-white text-[12px] inline-flex items-center">
+            {t('ads_carousel_cards', 'Carousel, {{count}} cards', {
+              count: creative?.cards,
+            })}
+          </span>
+        )}
       </div>
       {!!creative?.headline && (
         <div className="text-[16px] font-[600] break-words">
@@ -146,6 +155,39 @@ export const AdsCreativeView: FC<{
         </a>
       )}
     </div>
+  );
+};
+
+// The network's own drawing of an ad (capabilities.previews): a page of the
+// network's site shown in a frame, another origin that can't reach Postiz
+export const AdsNetworkFrame: FC<{
+  preview: AdsPreviewInterface;
+  title: string;
+}> = ({ preview, title }) => {
+  // only a page of the network's own site may run its scripts
+  const src = useMemo(() => {
+    const url = httpsOnly(preview.url);
+    try {
+      return url && new URL(url).origin !== window.location.origin
+        ? url
+        : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [preview.url]);
+
+  if (!src) {
+    return null;
+  }
+  return (
+    <iframe
+      src={src}
+      title={title}
+      sandbox="allow-scripts allow-same-origin"
+      loading="lazy"
+      style={{ height: preview.height || 600 }}
+      className="w-full max-h-[80vh] rounded-[8px] border border-newTableBorder bg-white"
+    />
   );
 };
 

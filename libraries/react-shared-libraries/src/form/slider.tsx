@@ -32,7 +32,7 @@ export const Slider: FC<{
         }
       }}
       className={clsx(
-        'w-[57px] h-[34px] p-[4px] border-fifth border rounded-[100px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
+        'w-[57px] h-[34px] shrink-0 p-[4px] border-fifth border rounded-[100px] outline-none focus-visible:ring-2 focus-visible:ring-btnPrimary',
         value === 'on' && fill && 'bg-customColor4',
         // the track stays visible when off, on any background
         value === 'off' && fill && 'bg-newTextColor/10',

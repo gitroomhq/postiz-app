@@ -1,7 +1,7 @@
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { HttpException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { AdsService } from '@gitroom/nestjs-libraries/database/prisma/ads/ads.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import {
@@ -35,7 +35,7 @@ export class AdAccountsListTool implements AgentToolInterface {
 Use this when the user asks about their ad accounts, or before any other ads tool to get the "id" of an ad account.
 It lists the ad accounts the organization manages in Postiz (Meta, X, Pinterest...), with their currency and timezone, the ad networks that can be connected, and the connections that must be connected again (refreshNeeded).
 Postiz never pays for ads: the ad network charges the user's own ad account.
-If it can not be done, the result contains output.errors explaining why.
+If it can not be done, the result contains output.errors explaining why, and output.error {code, message, retryable, validValues} to act on: retryable errors (RATE_LIMITED, UNAVAILABLE) can be tried again later, validValues lists what is accepted instead, TOKEN_EXPIRED means the user connects the ad network again in Postiz.
 `,
       inputSchema: z.object({}),
       outputSchema: z.object({
@@ -48,9 +48,8 @@ If it can not be done, the result contains output.errors explaining why.
         ).id;
 
         if (!adsEnabledForOrganization(organizationId)) {
-          return {
-            output: { errors: 'Ads are not available for this account yet' },
-          };
+          const error = AdsService.errorBody(AdsService.disabledError());
+          return { output: { errors: error.message, error } };
         }
 
         try {
@@ -73,11 +72,10 @@ If it can not be done, the result contains output.errors explaining why.
             },
           };
         } catch (err) {
-          // the ad network's answer, or a change the policy refuses
-          if (err instanceof HttpException) {
-            return { output: { errors: err.message } };
-          }
-          throw err;
+          // the ad network's answer, or a change the policy refuses, as
+          // words (errors) and as data (error)
+          const error = AdsService.errorBody(err);
+          return { output: { errors: error.message, error } };
         }
       },
     });
