@@ -1121,5 +1121,12 @@
   "amount": "Montant",
   "granted_type": "{{type}} : crédit accordé",
   "credits_usage_tab": "Utilisation",
-  "grant_credits_tab": "Accorder des crédits"
+  "grant_credits_tab": "Accorder des crédits",
+  "review_ask_title": "Comment se passe votre expérience avec Postiz ?",
+  "review_ask_description": "Nous aimerions beaucoup un avis honnête sur {{platform}}. Cela prend environ 2 minutes.",
+  "review_ask_button": "Laissez-nous un avis sur {{platform}}",
+  "review_ask_stop_title": "Ne plus me demander d'avis ?",
+  "review_ask_stop_button": "Ne plus me demander",
+  "review_ask_stop_done": "C'est fait, nous ne vous demanderons plus d'avis.",
+  "review_ask_link_invalid": "Ce lien n'est pas valide."
 }

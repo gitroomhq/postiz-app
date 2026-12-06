@@ -1121,5 +1121,12 @@
   "amount": "数量",
   "granted_type": "已发放 {{type}}",
   "credits_usage_tab": "用量",
-  "grant_credits_tab": "发放点数"
+  "grant_credits_tab": "发放点数",
+  "review_ask_title": "Postiz 用得怎么样？",
+  "review_ask_description": "欢迎在 {{platform}} 上留下您的真实评价，大约只需 2 分钟。",
+  "review_ask_button": "在 {{platform}} 上评价我们",
+  "review_ask_stop_title": "不再请我写评价？",
+  "review_ask_stop_button": "不要再问我",
+  "review_ask_stop_done": "好的，我们不会再请您写评价了。",
+  "review_ask_link_invalid": "此链接无效。"
 }

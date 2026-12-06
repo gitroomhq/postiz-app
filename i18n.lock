@@ -1126,3 +1126,10 @@ checksums:
     granted_type: c3d252ad64c88fa3a8248ca377ef77af
     credits_usage_tab: 9ee126f9eeb9a2ecc83946e21c61eedb
     grant_credits_tab: 5b6e1ec53bae9af5086f1321d40f0a91
+    review_ask_title: a36df45354e3d3195c35b73b3d444e27
+    review_ask_description: 2938d365c1ee0c7ba1df332f0139ac83
+    review_ask_button: 56c5c6244b49efbab1c3ab03abc78633
+    review_ask_stop_title: 89d73a853ac2206d14ef4d18d88dfae9
+    review_ask_stop_button: 910d48d31e7c7ce132cc521836e25aa5
+    review_ask_stop_done: c0e2183d886d5a72d873efd99b0109ce
+    review_ask_link_invalid: 207db961156ccd178de206c9b600a37f

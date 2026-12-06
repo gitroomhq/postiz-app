@@ -1121,5 +1121,12 @@
   "amount": "Số lượng",
   "granted_type": "Đã cấp {{type}}",
   "credits_usage_tab": "Mức sử dụng",
-  "grant_credits_tab": "Cấp tín dụng"
+  "grant_credits_tab": "Cấp tín dụng",
+  "review_ask_title": "Postiz hoạt động với bạn thế nào?",
+  "review_ask_description": "Chúng tôi rất mong nhận được đánh giá chân thực của bạn trên {{platform}}. Chỉ mất khoảng 2 phút.",
+  "review_ask_button": "Đánh giá chúng tôi trên {{platform}}",
+  "review_ask_stop_title": "Ngừng đề nghị tôi đánh giá?",
+  "review_ask_stop_button": "Đừng hỏi lại tôi",
+  "review_ask_stop_done": "Xong, chúng tôi sẽ không đề nghị bạn đánh giá nữa.",
+  "review_ask_link_invalid": "Liên kết này không hợp lệ."
 }

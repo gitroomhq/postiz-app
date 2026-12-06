@@ -1121,5 +1121,12 @@
   "amount": "Menge",
   "granted_type": "{{type}} gewährt",
   "credits_usage_tab": "Verbrauch",
-  "grant_credits_tab": "Guthaben gewähren"
+  "grant_credits_tab": "Guthaben gewähren",
+  "review_ask_title": "Wie läuft es mit Postiz?",
+  "review_ask_description": "Wir freuen uns über eine ehrliche Bewertung auf {{platform}}. Das dauert etwa 2 Minuten.",
+  "review_ask_button": "Bewerte uns auf {{platform}}",
+  "review_ask_stop_title": "Nicht mehr um eine Bewertung bitten?",
+  "review_ask_stop_button": "Nicht mehr fragen",
+  "review_ask_stop_done": "Erledigt, wir bitten dich nicht mehr um eine Bewertung.",
+  "review_ask_link_invalid": "Dieser Link ist ungültig."
 }

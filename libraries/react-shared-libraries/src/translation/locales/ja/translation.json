@@ -1121,5 +1121,12 @@
   "amount": "数量",
   "granted_type": "付与済みの{{type}}",
   "credits_usage_tab": "利用状況",
-  "grant_credits_tab": "クレジットを付与"
+  "grant_credits_tab": "クレジットを付与",
+  "review_ask_title": "Postiz の使い心地はいかがですか？",
+  "review_ask_description": "{{platform}} で率直なレビューをいただけるとうれしいです。所要時間は約 2 分です。",
+  "review_ask_button": "{{platform}} でレビューする",
+  "review_ask_stop_title": "レビューの依頼を停止しますか？",
+  "review_ask_stop_button": "今後は表示しない",
+  "review_ask_stop_done": "完了しました。今後レビューをお願いすることはありません。",
+  "review_ask_link_invalid": "このリンクは無効です。"
 }

@@ -1121,5 +1121,12 @@
   "amount": "Quantidade",
   "granted_type": "{{type}} concedido",
   "credits_usage_tab": "Uso",
-  "grant_credits_tab": "Conceder créditos"
+  "grant_credits_tab": "Conceder créditos",
+  "review_ask_title": "Como o Postiz está funcionando para você?",
+  "review_ask_description": "Adoraríamos uma avaliação sincera no {{platform}}. Leva cerca de 2 minutos.",
+  "review_ask_button": "Avalie-nos no {{platform}}",
+  "review_ask_stop_title": "Parar de me pedir uma avaliação?",
+  "review_ask_stop_button": "Não perguntar novamente",
+  "review_ask_stop_done": "Pronto, não pediremos mais uma avaliação.",
+  "review_ask_link_invalid": "Este link não é válido."
 }

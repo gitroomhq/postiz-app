@@ -1121,5 +1121,12 @@
   "amount": "수량",
   "granted_type": "지급된 {{type}}",
   "credits_usage_tab": "사용량",
-  "grant_credits_tab": "크레딧 지급"
+  "grant_credits_tab": "크레딧 지급",
+  "review_ask_title": "Postiz 사용은 어떠신가요?",
+  "review_ask_description": "{{platform}}에 솔직한 리뷰를 남겨 주시면 감사하겠습니다. 약 2분 정도 걸립니다.",
+  "review_ask_button": "{{platform}}에 리뷰 남기기",
+  "review_ask_stop_title": "리뷰 요청을 그만 받으시겠어요?",
+  "review_ask_stop_button": "다시 묻지 않기",
+  "review_ask_stop_done": "완료되었습니다. 더 이상 리뷰를 요청하지 않겠습니다.",
+  "review_ask_link_invalid": "유효하지 않은 링크입니다."
 }

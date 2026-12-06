@@ -1121,5 +1121,12 @@
   "amount": "Cantidad",
   "granted_type": "{{type}}: otorgado",
   "credits_usage_tab": "Consumo",
-  "grant_credits_tab": "Otorgar créditos"
+  "grant_credits_tab": "Otorgar créditos",
+  "review_ask_title": "¿Qué tal te está funcionando Postiz?",
+  "review_ask_description": "Nos encantaría recibir una reseña sincera en {{platform}}. Solo toma unos 2 minutos.",
+  "review_ask_button": "Déjanos una reseña en {{platform}}",
+  "review_ask_stop_title": "¿Dejar de pedirme una reseña?",
+  "review_ask_stop_button": "No volver a preguntar",
+  "review_ask_stop_done": "Listo, no volveremos a pedirte una reseña.",
+  "review_ask_link_invalid": "Este enlace no es válido."
 }

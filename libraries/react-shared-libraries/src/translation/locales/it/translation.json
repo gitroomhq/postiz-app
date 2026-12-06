@@ -1121,5 +1121,12 @@
   "amount": "Quantità",
   "granted_type": "Assegnazione: {{type}}",
   "credits_usage_tab": "Utilizzo",
-  "grant_credits_tab": "Assegna crediti"
+  "grant_credits_tab": "Assegna crediti",
+  "review_ask_title": "Come ti trovi con Postiz?",
+  "review_ask_description": "Ci farebbe piacere una recensione sincera su {{platform}}. Ci vogliono circa 2 minuti.",
+  "review_ask_button": "Lasciaci una recensione su {{platform}}",
+  "review_ask_stop_title": "Non chiedermi più una recensione?",
+  "review_ask_stop_button": "Non chiedermelo più",
+  "review_ask_stop_done": "Fatto, non ti chiederemo più una recensione.",
+  "review_ask_link_invalid": "Questo link non è valido."
 }

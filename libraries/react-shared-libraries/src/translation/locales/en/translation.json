@@ -1123,5 +1123,12 @@
   "amount": "Amount",
   "granted_type": "Granted {{type}}",
   "credits_usage_tab": "Usage",
-  "grant_credits_tab": "Grant credits"
+  "grant_credits_tab": "Grant credits",
+  "review_ask_title": "How is Postiz working for you?",
+  "review_ask_description": "We'd love an honest review on {{platform}}. It takes about 2 minutes.",
+  "review_ask_button": "Review us on {{platform}}",
+  "review_ask_stop_title": "Stop asking me for a review?",
+  "review_ask_stop_button": "Don't ask me again",
+  "review_ask_stop_done": "Done, we won't ask you for a review again.",
+  "review_ask_link_invalid": "This link is not valid."
 }

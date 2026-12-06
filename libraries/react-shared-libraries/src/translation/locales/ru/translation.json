@@ -1121,5 +1121,12 @@
   "amount": "Количество",
   "granted_type": "Начисление: {{type}}",
   "credits_usage_tab": "Расход кредитов",
-  "grant_credits_tab": "Начислить кредиты"
+  "grant_credits_tab": "Начислить кредиты",
+  "review_ask_title": "Как вам работается с Postiz?",
+  "review_ask_description": "Будем рады честному отзыву на {{platform}}. Это займёт около 2 минут.",
+  "review_ask_button": "Оставить отзыв на {{platform}}",
+  "review_ask_stop_title": "Больше не просить меня об отзыве?",
+  "review_ask_stop_button": "Больше не спрашивать",
+  "review_ask_stop_done": "Готово, мы больше не будем просить вас об отзыве.",
+  "review_ask_link_invalid": "Эта ссылка недействительна."
 }

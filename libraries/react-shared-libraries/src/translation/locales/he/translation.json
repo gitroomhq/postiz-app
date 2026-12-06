@@ -1121,5 +1121,12 @@
   "amount": "כמות",
   "granted_type": "הוקצה: {{type}}",
   "credits_usage_tab": "שימוש",
-  "grant_credits_tab": "הקצאת קרדיטים"
+  "grant_credits_tab": "הקצאת קרדיטים",
+  "review_ask_title": "איך Postiz עובד בשבילך?",
+  "review_ask_description": "נשמח לביקורת כנה ב-{{platform}}. זה לוקח בערך 2 דקות.",
+  "review_ask_button": "כתבו עלינו ביקורת ב-{{platform}}",
+  "review_ask_stop_title": "להפסיק לבקש ממני ביקורת?",
+  "review_ask_stop_button": "אל תבקשו ממני שוב",
+  "review_ask_stop_done": "בוצע, לא נבקש ממך ביקורת שוב.",
+  "review_ask_link_invalid": "הקישור הזה אינו תקין."
 }

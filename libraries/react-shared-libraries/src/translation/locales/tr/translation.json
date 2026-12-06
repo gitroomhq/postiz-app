@@ -1121,5 +1121,12 @@
   "amount": "Miktar",
   "granted_type": "{{type}} verildi",
   "credits_usage_tab": "Kullanım",
-  "grant_credits_tab": "Kredi ver"
+  "grant_credits_tab": "Kredi ver",
+  "review_ask_title": "Postiz sizin için nasıl gidiyor?",
+  "review_ask_description": "{{platform}} üzerinde dürüst bir değerlendirme yazarsanız çok seviniriz. Yaklaşık 2 dakika sürer.",
+  "review_ask_button": "{{platform}} üzerinde bizi değerlendirin",
+  "review_ask_stop_title": "Değerlendirme istemeyi bırakalım mı?",
+  "review_ask_stop_button": "Bir daha sorma",
+  "review_ask_stop_done": "Tamam, sizden bir daha değerlendirme istemeyeceğiz.",
+  "review_ask_link_invalid": "Bu bağlantı geçerli değil."
 }

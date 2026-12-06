@@ -1121,5 +1121,12 @@
   "amount": "পরিমাণ",
   "granted_type": "বরাদ্দকৃত {{type}}",
   "credits_usage_tab": "ব্যবহার",
-  "grant_credits_tab": "ক্রেডিট বরাদ্দ করুন"
+  "grant_credits_tab": "ক্রেডিট বরাদ্দ করুন",
+  "review_ask_title": "Postiz আপনার জন্য কেমন কাজ করছে?",
+  "review_ask_description": "{{platform}}-এ একটি সৎ রিভিউ পেলে আমরা খুশি হব। এতে প্রায় ২ মিনিট লাগে।",
+  "review_ask_button": "{{platform}}-এ আমাদের রিভিউ দিন",
+  "review_ask_stop_title": "আর রিভিউ চাওয়া বন্ধ করবেন?",
+  "review_ask_stop_button": "আর জিজ্ঞাসা করবেন না",
+  "review_ask_stop_done": "হয়ে গেছে, আমরা আর আপনার কাছে রিভিউ চাইব না।",
+  "review_ask_link_invalid": "এই লিংকটি বৈধ নয়।"
 }
