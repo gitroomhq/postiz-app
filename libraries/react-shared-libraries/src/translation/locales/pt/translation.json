@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "Parar de me pedir uma avaliação?",
   "review_ask_stop_button": "Não perguntar novamente",
   "review_ask_stop_done": "Pronto, não pediremos mais uma avaliação.",
-  "review_ask_link_invalid": "Este link não é válido."
+  "review_ask_link_invalid": "Este link não é válido.",
+  "play": "Reproduzir",
+  "stop": "Parar",
+  "tiktok_music_library_only": "Só é possível anexar faixas em alta da biblioteca de músicas comerciais do TikTok aqui. Outros sons do TikTok não estão disponíveis.",
+  "tiktok_music_preview_unavailable": "Prévia indisponível",
+  "instagram_audio_preview_unavailable": "Prévia indisponível"
 }

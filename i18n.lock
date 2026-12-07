@@ -1139,3 +1139,8 @@ checksums:
     review_ask_stop_button: 910d48d31e7c7ce132cc521836e25aa5
     review_ask_stop_done: c0e2183d886d5a72d873efd99b0109ce
     review_ask_link_invalid: 207db961156ccd178de206c9b600a37f
+    play: 027e225503c43b6e9cc9698e70c2736a
+    stop: 4c4b4d44708ba05fe8726cbc80122228
+    tiktok_music_library_only: 579057f214606ce46f6687a390e08b58
+    tiktok_music_preview_unavailable: 5a96edd920b6cde71032b178decdc71b
+    instagram_audio_preview_unavailable: 5a96edd920b6cde71032b178decdc71b

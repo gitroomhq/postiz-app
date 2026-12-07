@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "আর রিভিউ চাওয়া বন্ধ করবেন?",
   "review_ask_stop_button": "আর জিজ্ঞাসা করবেন না",
   "review_ask_stop_done": "হয়ে গেছে, আমরা আর আপনার কাছে রিভিউ চাইব না।",
-  "review_ask_link_invalid": "এই লিংকটি বৈধ নয়।"
+  "review_ask_link_invalid": "এই লিংকটি বৈধ নয়।",
+  "play": "চালান",
+  "stop": "বন্ধ করুন",
+  "tiktok_music_library_only": "এখানে শুধু TikTok-এর বাণিজ্যিক সংগীত লাইব্রেরির ট্রেন্ডিং ট্র্যাকগুলো যোগ করা যাবে। TikTok-এর অন্যান্য সাউন্ড এখানে পাওয়া যায় না।",
+  "tiktok_music_preview_unavailable": "প্রিভিউ উপলভ্য নয়",
+  "instagram_audio_preview_unavailable": "প্রিভিউ উপলভ্য নয়"
 }

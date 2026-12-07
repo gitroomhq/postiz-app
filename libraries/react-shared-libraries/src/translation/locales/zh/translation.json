@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "不再请我写评价？",
   "review_ask_stop_button": "不要再问我",
   "review_ask_stop_done": "好的，我们不会再请您写评价了。",
-  "review_ask_link_invalid": "此链接无效。"
+  "review_ask_link_invalid": "此链接无效。",
+  "play": "播放",
+  "stop": "停止",
+  "tiktok_music_library_only": "此处仅可添加 TikTok 商用音乐库中的热门曲目，无法使用 TikTok 上的其他音频。",
+  "tiktok_music_preview_unavailable": "无法试听",
+  "instagram_audio_preview_unavailable": "无法试听"
 }

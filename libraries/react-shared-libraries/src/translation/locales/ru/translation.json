@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "Больше не просить меня об отзыве?",
   "review_ask_stop_button": "Больше не спрашивать",
   "review_ask_stop_done": "Готово, мы больше не будем просить вас об отзыве.",
-  "review_ask_link_invalid": "Эта ссылка недействительна."
+  "review_ask_link_invalid": "Эта ссылка недействительна.",
+  "play": "Воспроизвести",
+  "stop": "Остановить",
+  "tiktok_music_library_only": "Здесь можно прикреплять только популярные треки из коммерческой музыкальной библиотеки TikTok. Другие звуки TikTok недоступны.",
+  "tiktok_music_preview_unavailable": "Предпрослушивание недоступно",
+  "instagram_audio_preview_unavailable": "Предпрослушивание недоступно"
 }

@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "리뷰 요청을 그만 받으시겠어요?",
   "review_ask_stop_button": "다시 묻지 않기",
   "review_ask_stop_done": "완료되었습니다. 더 이상 리뷰를 요청하지 않겠습니다.",
-  "review_ask_link_invalid": "유효하지 않은 링크입니다."
+  "review_ask_link_invalid": "유효하지 않은 링크입니다.",
+  "play": "재생",
+  "stop": "정지",
+  "tiktok_music_library_only": "여기에는 TikTok 상업용 음악 라이브러리의 인기곡만 첨부할 수 있습니다. 다른 TikTok 사운드는 사용할 수 없습니다.",
+  "tiktok_music_preview_unavailable": "미리 듣기 불가",
+  "instagram_audio_preview_unavailable": "미리 듣기 불가"
 }

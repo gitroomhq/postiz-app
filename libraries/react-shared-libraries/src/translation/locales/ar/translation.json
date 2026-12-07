@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "هل تريد إيقاف طلب التقييم منك؟",
   "review_ask_stop_button": "لا تسألني مرة أخرى",
   "review_ask_stop_done": "تم، لن نطلب منك تقييمًا مرة أخرى.",
-  "review_ask_link_invalid": "هذا الرابط غير صالح."
+  "review_ask_link_invalid": "هذا الرابط غير صالح.",
+  "play": "تشغيل",
+  "stop": "إيقاف",
+  "tiktok_music_library_only": "لا يمكن إرفاق سوى المقاطع الموسيقية الرائجة من مكتبة الموسيقى التجارية على تيك توك هنا. الأصوات الأخرى على تيك توك غير متاحة.",
+  "tiktok_music_preview_unavailable": "المعاينة غير متاحة",
+  "instagram_audio_preview_unavailable": "المعاينة غير متاحة"
 }

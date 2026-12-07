@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "Nicht mehr um eine Bewertung bitten?",
   "review_ask_stop_button": "Nicht mehr fragen",
   "review_ask_stop_done": "Erledigt, wir bitten dich nicht mehr um eine Bewertung.",
-  "review_ask_link_invalid": "Dieser Link ist ungültig."
+  "review_ask_link_invalid": "Dieser Link ist ungültig.",
+  "play": "Abspielen",
+  "stop": "Stoppen",
+  "tiktok_music_library_only": "Hier können nur angesagte Titel aus der kommerziellen Musikbibliothek von TikTok hinzugefügt werden. Andere TikTok-Sounds sind nicht verfügbar.",
+  "tiktok_music_preview_unavailable": "Vorschau nicht verfügbar",
+  "instagram_audio_preview_unavailable": "Vorschau nicht verfügbar"
 }

@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "Non chiedermi più una recensione?",
   "review_ask_stop_button": "Non chiedermelo più",
   "review_ask_stop_done": "Fatto, non ti chiederemo più una recensione.",
-  "review_ask_link_invalid": "Questo link non è valido."
+  "review_ask_link_invalid": "Questo link non è valido.",
+  "play": "Riproduci",
+  "stop": "Interrompi",
+  "tiktok_music_library_only": "Qui puoi aggiungere solo brani di tendenza dalla libreria musicale commerciale di TikTok. Gli altri suoni di TikTok non sono disponibili.",
+  "tiktok_music_preview_unavailable": "Anteprima non disponibile",
+  "instagram_audio_preview_unavailable": "Anteprima non disponibile"
 }
