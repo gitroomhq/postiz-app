@@ -17,6 +17,10 @@ export class CreateOAuthAppDto {
 
   @IsString()
   @IsDefined()
-  @IsUrl({ require_tld: false })
+  @IsUrl({
+    require_tld: false,
+    require_protocol: true,
+    protocols: ['http', 'https'],
+  })
   redirectUrl: string;
 }

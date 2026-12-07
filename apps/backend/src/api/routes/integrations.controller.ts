@@ -302,6 +302,12 @@ export class IntegrationsController {
       await ioRedis.set(`organization:${state}`, org.id, 'EX', 3600);
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
       await ioRedis.set(
+        `provider:${state}`,
+        integrationProvider.identifier,
+        'EX',
+        3600
+      );
+      await ioRedis.set(
         `external:${state}`,
         JSON.stringify(getExternalUrl),
         'EX',

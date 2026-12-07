@@ -4,7 +4,10 @@ import { FC, useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Logo } from '@gitroom/frontend/components/new-layout/logo';
-import { OAuthSelfHosted } from '@gitroom/frontend/components/oauth/self.hosted.component';
+import {
+  consentRedirect,
+  OAuthSelfHosted,
+} from '@gitroom/frontend/components/oauth/self.hosted.component';
 import useSWR from 'swr';
 
 const useCurrentUser = (logged: boolean) => {
@@ -115,8 +118,9 @@ export const OAuthAuthorize: FC<{ logged: boolean }> = ({ logged }) => {
           })
         ).json();
 
-        if (result.redirect) {
-          window.location.href = result.redirect;
+        const redirect = result.redirect && consentRedirect(result.redirect);
+        if (redirect) {
+          window.location.href = redirect;
         } else {
           setError(result.message || 'Failed to process authorization');
         }

@@ -59,6 +59,16 @@ const isVerifiedHost = (host: string, verifiedDomains: string[]) =>
     (domain) => host === domain || host.endsWith('.' + domain)
   );
 
+// A static app's redirectUrl is a web address; anything else (javascript:,
+// data:) would run in our origin when the consent screen navigates to it
+const isWebUrl = (url: string) => {
+  try {
+    return ['http:', 'https:'].includes(new URL(url).protocol);
+  } catch {
+    return false;
+  }
+};
+
 type EmailClaimsApp = Pick<OAuthApp, 'clientId' | 'dynamic' | 'redirectUris'>;
 
 // Schemes a browser would execute instead of navigating away from the
@@ -366,6 +376,12 @@ export class OAuthService {
       if (!options?.redirectUri || !registered.includes(options.redirectUri)) {
         throw new HttpException('Invalid redirect_uri', HttpStatus.BAD_REQUEST);
       }
+    }
+
+    // Static apps redirect to their stored redirectUrl; one saved before it
+    // had to be http(s) can hold any scheme, so it is checked on every use
+    if (!app.dynamic && !isWebUrl(app.redirectUrl)) {
+      throw new HttpException('Invalid redirect_uri', HttpStatus.BAD_REQUEST);
     }
 
     const isPublicClient = this.isPublicClient(app);

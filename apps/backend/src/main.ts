@@ -67,6 +67,17 @@ async function start() {
     })
   );
 
+  // CopilotKit only looks for "application/json" anywhere in the content
+  // type, so text/plain;application/json would reach the agent from any site
+  // as a simple request: the visitor's cookie, no CORS preflight. A real JSON
+  // content type makes the browser ask CORS first
+  app.use('/copilot/{*splat}', (req: any, res: any, next: any) => {
+    if (req.method === 'POST' && !req.is('application/json')) {
+      return res.status(415).json({ message: 'Expected application/json' });
+    }
+    next();
+  });
+
   app.use(['/copilot/{*splat}', '/posts'], (req: any, res: any, next: any) => {
     json({ limit: '50mb' })(req, res, next);
   });
