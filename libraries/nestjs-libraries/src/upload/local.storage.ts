@@ -138,6 +138,13 @@ export class LocalStorage implements IUploadProvider {
     }
   }
 
+  isStoredUrl(url: string) {
+    return (
+      !!process.env.FRONTEND_URL &&
+      url.startsWith(process.env.FRONTEND_URL + '/uploads/')
+    );
+  }
+
   // Accepts either the public URL or the filesystem path. Callers can pass a
   // stored media name or path, so only a file inside the upload directory is
   // ever deleted: resolve() collapses any `..` segments before the comparison

@@ -72,6 +72,26 @@ export class OrganizationService {
     return !!superAdmin && !privilegedOther;
   }
 
+  // Admins see the API key, except in an organization of a platform super
+  // admin: once no other admin is left that key becomes the super-admin API
+  // (every organization), and an admin who copied it would keep it after
+  // leaving
+  async canSeeApiKey(
+    orgId: string,
+    isSuperAdmin: boolean,
+    role: 'USER' | 'ADMIN' | 'SUPERADMIN'
+  ) {
+    if (role !== 'SUPERADMIN' && role !== 'ADMIN') {
+      return false;
+    }
+
+    if (isSuperAdmin || role === 'SUPERADMIN') {
+      return true;
+    }
+
+    return !(await this._organizationRepository.getSuperAdminUser(orgId));
+  }
+
   getUserOrg(id: string) {
     return this._organizationRepository.getUserOrg(id);
   }

@@ -124,6 +124,8 @@ model User {
   reviewClickedAt       DateTime?
   reviewOptOutAt        DateTime?
   reviewBannerClosedAt  DateTime?
+  // sign-in tokens issued before it are refused (password reset, activation)
+  sessionsValidAfter    DateTime?
   oauthAuthorizations   OAuthAuthorization[]
 
   @@unique([email, providerName])

@@ -1,4 +1,4 @@
-import { sign, verify } from 'jsonwebtoken';
+import { sign, SignOptions, verify } from 'jsonwebtoken';
 import { hashSync, compareSync } from 'bcrypt';
 import crypto from 'crypto';
 // @ts-ignore
@@ -39,11 +39,21 @@ export class AuthService {
   static comparePassword(password: string, hash: string) {
     return compareSync(password, hash);
   }
-  static signJWT(value: object) {
-    return sign(value, process.env.JWT_SECRET!);
+  static signJWT(value: object, options?: SignOptions) {
+    return sign(value, process.env.JWT_SECRET!, options);
   }
   static verifyJWT(token: string) {
     return verify(token, process.env.JWT_SECRET!);
+  }
+  // A token signed before the date (a user's sessionsValidAfter) is no
+  // longer accepted. iat is in seconds
+  static issuedBefore(payload: unknown, date?: Date | null) {
+    if (!date) {
+      return false;
+    }
+
+    const iat = (payload as { iat?: unknown } | null)?.iat;
+    return typeof iat !== 'number' || iat < Math.floor(date.getTime() / 1000);
   }
 
   static fixedEncryption(value: string) {

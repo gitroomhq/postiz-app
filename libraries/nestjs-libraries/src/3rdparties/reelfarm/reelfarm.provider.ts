@@ -2,6 +2,7 @@ import {
   ThirdParty,
   ThirdPartyAbstract,
 } from '@gitroom/nestjs-libraries/3rdparties/thirdparty.interface';
+import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 
 const BASE_URL = 'https://reel.farm/api/v1';
 
@@ -34,6 +35,7 @@ export class ReelFarmProvider extends ThirdPartyAbstract {
     };
   }
 
+  @DashboardFunction()
   async listMedia(
     apiKey: string,
     data?: { page?: number }

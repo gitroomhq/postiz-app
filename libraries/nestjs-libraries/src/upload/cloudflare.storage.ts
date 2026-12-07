@@ -224,6 +224,11 @@ class CloudflareStorage implements IUploadProvider {
     return `${this._uploadUrl}/${fileName}`;
   }
 
+  isStoredUrl(url: string) {
+    const base = (this._uploadUrl || '').replace(/\/+$/, '');
+    return !!base && url.startsWith(base + '/');
+  }
+
   async readFile(fileName: string) {
     const { Body } = await this._client.send(
       new GetObjectCommand({ Bucket: this._bucketName, Key: fileName })

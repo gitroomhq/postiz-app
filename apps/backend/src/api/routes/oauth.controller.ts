@@ -65,7 +65,9 @@ export class OAuthController {
       app: {
         name: app.name,
         description: app.description,
-        picture: app.picture,
+        // the consent screen shows the picture, the rest of the media row
+        // (its organization) stays here
+        picture: app.picture ? { path: app.picture.path } : null,
         clientId: app.clientId,
         redirectUrl: app.redirectUrl,
       },
