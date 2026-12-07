@@ -5,6 +5,11 @@ import { useSettings } from '@gitroom/frontend/components/launches/helpers/use.v
 import { useCustomProviderFunction } from '@gitroom/frontend/components/launches/helpers/use.custom.provider.function';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
+import {
+  PlayIcon,
+  PlusIcon,
+  StopIcon,
+} from '@gitroom/frontend/components/ui/icons';
 
 interface MusicResult {
   id: string;
@@ -53,6 +58,10 @@ export const TikTokMusicSelector: FC<{
   const [results, setResults] = useState<MusicResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [playingId, setPlayingId] = useState<string>('');
+  const [selectedPreview, setSelectedPreview] = useState<
+    '' | 'loading' | 'unavailable'
+  >('');
+  const unmounted = useRef(false);
   const player = useRef<HTMLAudioElement | undefined>(undefined);
 
   useEffect(() => {
@@ -68,7 +77,13 @@ export const TikTokMusicSelector: FC<{
     setPlayingId('');
   }, []);
 
-  useEffect(() => stopPreview, []);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      stopPreview();
+    };
+  }, []);
 
   const emit = useCallback(
     (newValue: SelectedMusic | undefined) => {
@@ -151,9 +166,43 @@ export const TikTokMusicSelector: FC<{
     [playingId, stopPreview]
   );
 
+  const playSelected = useCallback(async () => {
+    if (!value?.id) {
+      return;
+    }
+    if (playingId === value.id) {
+      stopPreview();
+      return;
+    }
+    setSelectedPreview('loading');
+    let list = results;
+    if (!list.length) {
+      try {
+        const loaded = await customFunc.get('musicSearch');
+        list = Array.isArray(loaded) ? loaded : [];
+      } catch (err) {
+        list = [];
+      }
+    }
+    if (unmounted.current) {
+      return;
+    }
+    if (list.length) {
+      setResults(list);
+    }
+    const track = list.find((f) => f.id === value.id);
+    if (!track?.previewUrl) {
+      setSelectedPreview('unavailable');
+      return;
+    }
+    setSelectedPreview('');
+    togglePreview(track);
+  }, [value, playingId, results, stopPreview, togglePreview]);
+
   const selectMusic = useCallback(
     (track: MusicResult) => {
       stopPreview();
+      setSelectedPreview('');
       setOpen(false);
       emit({
         id: track.id,
@@ -168,8 +217,10 @@ export const TikTokMusicSelector: FC<{
   );
 
   const removeMusic = useCallback(() => {
+    stopPreview();
+    setSelectedPreview('');
     emit(undefined);
-  }, [emit]);
+  }, [emit, stopPreview]);
 
   const changeVolume = useCallback(
     (key: 'audio_volume' | 'video_volume', volume: number) => {
@@ -186,7 +237,31 @@ export const TikTokMusicSelector: FC<{
 
   return (
     <div className="flex flex-col gap-[6px]">
-      <div className="text-[14px]">{label}</div>
+      <div className="flex items-center gap-[6px] text-[14px]">
+        {label}
+        <svg
+          data-tooltip-id="tooltip"
+          data-tooltip-class-name="!max-w-[400px] break-words"
+          data-tooltip-content={t(
+            'tiktok_music_library_only',
+            "Only trending tracks from TikTok's commercial music library can be attached here. Other TikTok sounds are not available."
+          )}
+          className="cursor-help text-[#A3A3A3]"
+          xmlns="http://www.w3.org/2000/svg"
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <circle cx="12" cy="12" r="10" />
+          <path d="M12 16v-4" />
+          <path d="M12 8h.01" />
+        </svg>
+      </div>
       {value?.id ? (
         <div className="flex flex-col gap-[12px] bg-newBgColorInner border-newTableBorder border rounded-[8px] p-[12px]">
           <div className="flex items-center gap-[12px]">
@@ -201,6 +276,25 @@ export const TikTokMusicSelector: FC<{
               {!!value.artist && (
                 <div className="text-[12px] opacity-70">{value.artist}</div>
               )}
+            </div>
+            <div
+              className={clsx(
+                'h-[30px] px-[12px] flex items-center cursor-pointer border-newTableBorder border rounded-[8px] text-[12px] opacity-70 hover:opacity-100',
+                playingId === value.id && 'opacity-100',
+                selectedPreview && 'pointer-events-none'
+              )}
+              title={
+                playingId === value.id ? t('stop', 'Stop') : t('play', 'Play')
+              }
+              onClick={playSelected}
+            >
+              {selectedPreview === 'loading'
+                ? t('loading', 'Loading...')
+                : selectedPreview === 'unavailable'
+                ? t('tiktok_music_preview_unavailable', 'Preview unavailable')
+                : playingId === value.id
+                ? <StopIcon size={14} />
+                : <PlayIcon size={14} />}
             </div>
             <div
               className="cursor-pointer text-[14px] opacity-70 hover:opacity-100"
@@ -290,8 +384,7 @@ export const TikTokMusicSelector: FC<{
               filteredResults.map((track) => (
                 <div
                   key={track.id}
-                  className="flex items-center gap-[12px] p-[8px] hover:bg-newTableBorder cursor-pointer"
-                  onClick={() => selectMusic(track)}
+                  className="flex items-center gap-[12px] p-[8px]"
                 >
                   {!!track.image && (
                     <img
@@ -310,19 +403,30 @@ export const TikTokMusicSelector: FC<{
                   {!!track.previewUrl && (
                     <div
                       className={clsx(
-                        'px-[12px] text-[12px] opacity-70 hover:opacity-100',
+                        'h-[30px] px-[12px] flex items-center cursor-pointer border-newTableBorder border rounded-[8px] text-[12px] opacity-70 hover:opacity-100',
                         playingId === track.id && 'opacity-100'
                       )}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePreview(track);
-                      }}
+                      title={
+                        playingId === track.id
+                          ? t('stop', 'Stop')
+                          : t('play', 'Play')
+                      }
+                      onClick={() => togglePreview(track)}
                     >
-                      {playingId === track.id
-                        ? t('stop', 'Stop')
-                        : t('play', 'Play')}
+                        {playingId === track.id ? (
+                          <StopIcon size={14} />
+                        ) : (
+                          <PlayIcon size={14} />
+                        )}
                     </div>
                   )}
+                  <div
+                    className="h-[30px] px-[12px] flex items-center cursor-pointer border-newTableBorder border rounded-[8px] text-[12px] opacity-70 hover:opacity-100"
+                    title={t('add', 'Add')}
+                    onClick={() => selectMusic(track)}
+                  >
+                      <PlusIcon size={14} />
+                  </div>
                 </div>
               ))
             )}

@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "レビューの依頼を停止しますか？",
   "review_ask_stop_button": "今後は表示しない",
   "review_ask_stop_done": "完了しました。今後レビューをお願いすることはありません。",
-  "review_ask_link_invalid": "このリンクは無効です。"
+  "review_ask_link_invalid": "このリンクは無効です。",
+  "play": "再生",
+  "stop": "停止",
+  "tiktok_music_library_only": "ここで追加できるのは、TikTokの商用楽曲ライブラリでトレンドになっている楽曲のみです。その他のTikTokの音源は利用できません。",
+  "tiktok_music_preview_unavailable": "プレビューできません",
+  "instagram_audio_preview_unavailable": "プレビューできません"
 }

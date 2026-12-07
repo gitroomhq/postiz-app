@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "להפסיק לבקש ממני ביקורת?",
   "review_ask_stop_button": "אל תבקשו ממני שוב",
   "review_ask_stop_done": "בוצע, לא נבקש ממך ביקורת שוב.",
-  "review_ask_link_invalid": "הקישור הזה אינו תקין."
+  "review_ask_link_invalid": "הקישור הזה אינו תקין.",
+  "play": "נגן",
+  "stop": "עצור",
+  "tiktok_music_library_only": "כאן אפשר לצרף רק רצועות פופולריות מספריית המוזיקה המסחרית של TikTok. צלילים אחרים מ-TikTok אינם זמינים.",
+  "tiktok_music_preview_unavailable": "תצוגה מקדימה אינה זמינה",
+  "instagram_audio_preview_unavailable": "תצוגה מקדימה אינה זמינה"
 }

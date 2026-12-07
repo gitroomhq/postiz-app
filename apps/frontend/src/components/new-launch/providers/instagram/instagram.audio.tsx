@@ -6,6 +6,11 @@ import { useCustomProviderFunction } from '@gitroom/frontend/components/launches
 import { Select } from '@gitroom/react/form/select';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import clsx from 'clsx';
+import {
+  PlayIcon,
+  PlusIcon,
+  StopIcon,
+} from '@gitroom/frontend/components/ui/icons';
 
 interface AudioResult {
   id: string;
@@ -57,6 +62,10 @@ export const InstagramAudioSelector: FC<{
   const [results, setResults] = useState<AudioResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [playingId, setPlayingId] = useState<string>('');
+  const [selectedPreview, setSelectedPreview] = useState<
+    '' | 'loading' | 'unavailable'
+  >('');
+  const unmounted = useRef(false);
   const player = useRef<HTMLAudioElement | undefined>(undefined);
 
   useEffect(() => {
@@ -72,7 +81,13 @@ export const InstagramAudioSelector: FC<{
     setPlayingId('');
   }, []);
 
-  useEffect(() => stopPreview, []);
+  useEffect(() => {
+    unmounted.current = false;
+    return () => {
+      unmounted.current = true;
+      stopPreview();
+    };
+  }, []);
 
   const emit = useCallback(
     (newValue: SelectedAudio | undefined) => {
@@ -130,16 +145,64 @@ export const InstagramAudioSelector: FC<{
       }
       const newPlayer = new Audio(audio.previewUrl);
       newPlayer.onended = () => setPlayingId('');
-      newPlayer.play();
+      newPlayer.play().catch(() => {
+        if (player.current === newPlayer) {
+          player.current = undefined;
+          setPlayingId('');
+        }
+      });
       player.current = newPlayer;
       setPlayingId(audio.id);
     },
     [playingId, stopPreview]
   );
 
+  const playSelected = useCallback(async () => {
+    if (!value?.id) {
+      return;
+    }
+    if (playingId === value.id) {
+      stopPreview();
+      return;
+    }
+    setSelectedPreview('loading');
+    let audio: AudioResult | undefined = results.find((f) => f.id === value.id);
+    // audioSearch cannot look up by id, and a title with brackets finds nothing.
+    const queries = [
+      [(value.title || '').replace(/\(.*?\)/g, ' '), value.artist || '']
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+      '',
+    ];
+    for (const type of ['music', 'original_sound']) {
+      for (const q of queries) {
+        if (audio) {
+          break;
+        }
+        try {
+          const list = await customFunc.get('audioSearch', { q, type });
+          audio = (Array.isArray(list) ? list : []).find(
+            (f: AudioResult) => f.id === value.id
+          );
+        } catch (err) {}
+      }
+    }
+    if (unmounted.current) {
+      return;
+    }
+    if (!audio?.previewUrl) {
+      setSelectedPreview('unavailable');
+      return;
+    }
+    setSelectedPreview('');
+    togglePreview(audio);
+  }, [value, playingId, results, stopPreview, togglePreview]);
+
   const selectAudio = useCallback(
     (audio: AudioResult) => {
       stopPreview();
+      setSelectedPreview('');
       setOpen(false);
       emit({
         id: audio.id,
@@ -154,8 +217,10 @@ export const InstagramAudioSelector: FC<{
   );
 
   const removeAudio = useCallback(() => {
+    stopPreview();
+    setSelectedPreview('');
     emit(undefined);
-  }, [emit]);
+  }, [emit, stopPreview]);
 
   const changeVolume = useCallback(
     (key: 'audio_volume' | 'video_volume', volume: number) => {
@@ -231,6 +296,25 @@ export const InstagramAudioSelector: FC<{
               {!!value.artist && (
                 <div className="text-[12px] opacity-70">{value.artist}</div>
               )}
+            </div>
+            <div
+              className={clsx(
+                'h-[30px] px-[12px] flex items-center cursor-pointer border-newTableBorder border rounded-[8px] text-[12px] opacity-70 hover:opacity-100',
+                playingId === value.id && 'opacity-100',
+                selectedPreview && 'pointer-events-none'
+              )}
+              title={
+                playingId === value.id ? t('stop', 'Stop') : t('play', 'Play')
+              }
+              onClick={playSelected}
+            >
+              {selectedPreview === 'loading'
+                ? t('loading', 'Loading...')
+                : selectedPreview === 'unavailable'
+                ? t('instagram_audio_preview_unavailable', 'Preview unavailable')
+                : playingId === value.id
+                ? <StopIcon size={14} />
+                : <PlayIcon size={14} />}
             </div>
             <div
               className="cursor-pointer text-[14px] opacity-70 hover:opacity-100"
@@ -333,8 +417,7 @@ export const InstagramAudioSelector: FC<{
               results.map((audio) => (
                 <div
                   key={audio.id}
-                  className="flex items-center gap-[12px] p-[8px] hover:bg-newTableBorder cursor-pointer"
-                  onClick={() => selectAudio(audio)}
+                  className="flex items-center gap-[12px] p-[8px]"
                 >
                   {!!audio.image && (
                     <img
@@ -353,19 +436,30 @@ export const InstagramAudioSelector: FC<{
                   {!!audio.previewUrl && (
                     <div
                       className={clsx(
-                        'px-[12px] text-[12px] opacity-70 hover:opacity-100',
+                        'h-[30px] px-[12px] flex items-center cursor-pointer border-newTableBorder border rounded-[8px] text-[12px] opacity-70 hover:opacity-100',
                         playingId === audio.id && 'opacity-100'
                       )}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        togglePreview(audio);
-                      }}
+                      title={
+                        playingId === audio.id
+                          ? t('stop', 'Stop')
+                          : t('play', 'Play')
+                      }
+                      onClick={() => togglePreview(audio)}
                     >
-                      {playingId === audio.id
-                        ? t('stop', 'Stop')
-                        : t('play', 'Play')}
+                        {playingId === audio.id ? (
+                          <StopIcon size={14} />
+                        ) : (
+                          <PlayIcon size={14} />
+                        )}
                     </div>
                   )}
+                  <div
+                    className="h-[30px] px-[12px] flex items-center cursor-pointer border-newTableBorder border rounded-[8px] text-[12px] opacity-70 hover:opacity-100"
+                    title={t('add', 'Add')}
+                    onClick={() => selectAudio(audio)}
+                  >
+                      <PlusIcon size={14} />
+                  </div>
                 </div>
               ))
             )}

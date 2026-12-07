@@ -1134,5 +1134,10 @@
   "review_ask_stop_title": "Ngừng đề nghị tôi đánh giá?",
   "review_ask_stop_button": "Đừng hỏi lại tôi",
   "review_ask_stop_done": "Xong, chúng tôi sẽ không đề nghị bạn đánh giá nữa.",
-  "review_ask_link_invalid": "Liên kết này không hợp lệ."
+  "review_ask_link_invalid": "Liên kết này không hợp lệ.",
+  "play": "Phát",
+  "stop": "Dừng",
+  "tiktok_music_library_only": "Bạn chỉ có thể đính kèm các bản nhạc đang thịnh hành trong thư viện nhạc thương mại của TikTok tại đây. Các âm thanh khác trên TikTok không khả dụng.",
+  "tiktok_music_preview_unavailable": "Không thể nghe thử",
+  "instagram_audio_preview_unavailable": "Không thể nghe thử"
 }
