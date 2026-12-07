@@ -6,6 +6,10 @@ name: Release from tag
 # with its deploy key, once production runs the commit; the tag itself starts Build
 # and Build Containers. A release made by hand creates its tag too: that release
 # exists already and is left alone.
+#
+# A security release: Sync Upstream annotates the tag with the trailer
+# "Postiz-Release: security". The release then gets a security title and a warning
+# above the notes telling self-hosters to upgrade now.
 
 on:
   push:
@@ -35,4 +39,25 @@ jobs:
             echo "$TAG has a release already"
             exit 0
           fi
-          gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+
+          # an annotated tag may mark a security release; a failed lookup fails the job,
+          # so a security release never goes out as a plain one
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '"\(.object.type) \(.object.sha)"')
+          read -r type sha <<< "$ref"
+          message=""
+          if [ "$type" = tag ]; then
+            message=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$sha" --jq .message)
+          fi
+
+          if grep -qx 'Postiz-Release: security' <<< "$message"; then
+            echo "$TAG is a security release"
+            notes=$(printf '%s\n' \
+              '> [!CAUTION]' \
+              '> **Security update: upgrade now.** This release fixes security vulnerabilities.' \
+              "> If you run Postiz yourself, update to \`ghcr.io/gitroomhq/postiz-app:$TAG\` (or \`latest\`) as soon as possible." \
+              '')
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag \
+              --title "$TAG: security update, upgrade now" --notes "$notes" --generate-notes
+          else
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes
+          fi
