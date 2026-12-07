@@ -55,8 +55,9 @@ export class NotificationService {
       try {
         await this._temporalService.client
           .getRawClient()
-          ?.workflow.signalWithStart('digestEmailWorkflow', {
-            workflowId: 'digest_email_workflow_' + orgId,
+          ?.workflow.signalWithStart('digestEmailWorkflowV2', {
+            // a new id, a signal to the old id reaches the running digestEmailWorkflow
+            workflowId: 'digest_email_workflow_v2_' + orgId,
             signal: 'email',
             signalArgs: [
               [

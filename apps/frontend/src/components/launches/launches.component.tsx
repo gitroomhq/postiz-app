@@ -35,6 +35,7 @@ import useCookie from 'react-use-cookie';
 import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
 import { ChannelsAfterPayment } from '@gitroom/frontend/components/layout/check.payment';
 import { HubspotInstalled } from '@gitroom/frontend/components/launches/hubspot.installed';
+import { ReviewAskBanner } from '@gitroom/frontend/components/launches/review.ask.banner';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
@@ -812,6 +813,7 @@ export const LaunchesComponent = () => {
               </div>
             )}
           </div>
+          <ReviewAskBanner />
           <Filters />
           <div className="flex-1 flex">
             <Calendar />

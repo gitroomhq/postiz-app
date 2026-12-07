@@ -750,7 +750,8 @@ export class IntegrationService {
   async createConnectLink(
     org: string,
     integration: string,
-    redirectUrl?: string
+    redirectUrl?: string,
+    allowMultiple?: boolean
   ) {
     if (
       !this._integrationManager
@@ -779,6 +780,7 @@ export class IntegrationService {
         org,
         integration,
         redirectUrl,
+        allowMultiple: !!allowMultiple,
         redirectTo: redirectUrl
           ? this.connectLinkRedirectHost(redirectUrl)
           : undefined,
@@ -817,6 +819,7 @@ export class IntegrationService {
       org: string;
       integration: string;
       redirectUrl?: string;
+      allowMultiple?: boolean;
       redirectTo?: string;
     } | null;
     if (!link) {
@@ -848,7 +851,8 @@ export class IntegrationService {
   // dashboard, the platform sends them back to /integrations/social/:provider.
   // The link stays valid until it expires, so they can come back and try again
   async startConnectLink(token: string) {
-    const { org, integration, redirectUrl } = await this.loadConnectLink(token);
+    const { org, integration, redirectUrl, allowMultiple } =
+      await this.loadConnectLink(token);
     const provider = this._integrationManager.getSocialIntegration(integration);
 
     try {
@@ -859,6 +863,9 @@ export class IntegrationService {
       await ioRedis.set(`provider:${state}`, provider.identifier, 'EX', 3600);
       if (redirectUrl) {
         await ioRedis.set(`redirect:${state}`, redirectUrl, 'EX', 3600);
+      }
+      if (!allowMultiple) {
+        await ioRedis.set(`singlePage:${state}`, '1', 'EX', 3600);
       }
 
       return { url };

@@ -301,6 +301,59 @@ export class UsersRepository {
     });
   }
 
+  getReviewAsk(userId: string) {
+    return this._user.model.user.findUnique({
+      where: {
+        id: userId,
+        deletedAt: null,
+      },
+      select: {
+        createdAt: true,
+        reviewAskCount: true,
+        reviewAskedAt: true,
+        reviewClickedAt: true,
+        reviewOptOutAt: true,
+        reviewBannerClosedAt: true,
+      },
+    });
+  }
+
+  // Only one of the digests sent at the same time to a user of many
+  // organizations claims the ask
+  async claimReviewAsk(
+    userId: string,
+    lastAskedAt: Date | null,
+    reviewAskCount: number
+  ) {
+    const { count } = await this._user.model.user.updateMany({
+      where: {
+        id: userId,
+        reviewAskedAt: lastAskedAt,
+      },
+      data: {
+        reviewAskedAt: new Date(),
+        reviewAskCount,
+      },
+    });
+
+    return count > 0;
+  }
+
+  async setReviewAsk(
+    userId: string,
+    field: 'reviewClickedAt' | 'reviewOptOutAt' | 'reviewBannerClosedAt'
+  ) {
+    await this._user.model.user.updateMany({
+      where: {
+        id: userId,
+        [field]: null,
+      },
+      data: {
+        [field]: new Date(),
+      },
+    });
+  }
+
   async updateTimezone(userId: string, body: TimezoneDto) {
     await this._user.model.user.update({
       where: {

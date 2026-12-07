@@ -667,6 +667,23 @@ export class OrganizationRepository {
     });
   }
 
+  updateTeamMemberRole(orgId: string, userId: string, role: 'USER' | 'ADMIN') {
+    return this._userOrg.model.userOrganization.update({
+      where: {
+        userId_organizationId: {
+          userId,
+          organizationId: orgId,
+        },
+      },
+      data: {
+        role,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   async deleteTeamMember(orgId: string, userId: string) {
     return this._userOrg.model.userOrganization.delete({
       where: {

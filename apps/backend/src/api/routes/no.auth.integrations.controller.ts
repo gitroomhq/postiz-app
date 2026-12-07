@@ -403,12 +403,17 @@ export class NoAuthIntegrationsController {
       await ioRedis.del(`redirect:${body.state}`);
     }
 
+    // A connect link without allowMultiple keeps the picker to one page
+    const multiAdd =
+      integrationProvider.multiAdd &&
+      !(await ioRedis.get(`singlePage:${body.state}`));
+
     // Several pages can be picked: the picker marks the pages that are
     // already channels (a page id is the channel's internal id) and caps the
     // others at the free slots plus the one this login holds, without the
     // workspace's plan details reaching a connect link
     let maxNew: number | undefined;
-    if (integrationProvider.multiAdd && pages.length) {
+    if (multiAdd && pages.length) {
       const connected = new Set(
         (await this._integrationService.getIntegrationsList(org.id))
           .filter((p) => !p.refreshNeeded)
@@ -445,7 +450,7 @@ export class NoAuthIntegrationsController {
       ...safeIntegration,
       onboarding: onboarding === 'true',
       pages,
-      ...(integrationProvider.multiAdd ? { multiAdd: true, maxNew } : {}),
+      ...(multiAdd ? { multiAdd: true, maxNew } : {}),
       ...(returnURL ? { returnURL } : {}),
       ...(extensionToken ? { extensionToken } : {}),
     };
@@ -468,6 +473,9 @@ export class NoAuthIntegrationsController {
     const org = await this._organizationService.getOrgById(organization);
 
     if (Array.isArray(body.pages)) {
+      if (await ioRedis.get(`singlePage:${body.state}`)) {
+        throw new HttpException('Invalid request', 400);
+      }
       return this._integrationService.saveProviderPages(
         org.id,
         id,
