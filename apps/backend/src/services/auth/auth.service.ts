@@ -309,6 +309,7 @@ export class AuthService {
     const resetValues = AuthChecker.signJWT(
       {
         id: user.id,
+        type: 'forgot',
         expires: dayjs().add(20, 'minutes').format('YYYY-MM-DD HH:mm:ss'),
       },
       // it carries the user id, so it is only good for as long as the link
@@ -323,7 +324,7 @@ export class AuthService {
   }
 
   async forgotReturn(body: ForgotReturnPasswordDto) {
-    let user: { id: string; expires: string };
+    let user: { id: string; type: string; expires: string };
     try {
       user = AuthChecker.verifyJWT(body.token) as typeof user;
     } catch {
@@ -331,7 +332,12 @@ export class AuthService {
       return false;
     }
 
-    if (typeof user.id !== 'string' || dayjs(user.expires).isBefore(dayjs())) {
+    // a session or an activation link is signed with the same secret
+    if (
+      user.type !== 'forgot' ||
+      typeof user.id !== 'string' ||
+      dayjs(user.expires).isBefore(dayjs())
+    ) {
       return false;
     }
 
