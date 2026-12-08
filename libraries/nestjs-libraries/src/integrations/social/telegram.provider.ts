@@ -105,6 +105,26 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
         (p?.channel_post?.text === `/connect ${query.word}` &&
           p?.channel_post?.chat?.id)
     );
+    if (!match && res.length) {
+      console.log(
+        `Telegram connect: no match for ${query.word} in ${
+          res.length
+        } updates: ${JSON.stringify(
+          res.map((p) => {
+            const post = p?.message || p?.channel_post;
+            return {
+              update: p?.update_id,
+              type: p?.message ? 'message' : 'channel_post',
+              chat: post?.chat?.id,
+              username: post?.chat?.username,
+              ...(post?.text?.startsWith('/connect')
+                ? { text: post.text }
+                : {}),
+            };
+          })
+        )}`
+      );
+    }
     // get correct chatId based on the channel type
     const chatId = match?.message?.chat?.id || match?.channel_post?.chat?.id;
 
