@@ -202,6 +202,16 @@ checksums:
     to_your_telegram_group_channel_and_click_here: 7e24ad4b10c176d1b4b2571c02dd1c17
     connect_telegram: 9bd23c05b468f59d2674a9b378d3fb15
     please_add_the_following_command_in_your_chat: 91cf09291659b1293786f0cf5ac50408
+    telegram_channel_tab: 89535a22807168b618310afdf02be9a3
+    telegram_group_tab: f21779a23c82c0eebd40d6ac403f360e
+    telegram_option_qr: e264d6359578336c55e9a9b4fa649737
+    telegram_option_link: 4f81fa437ddf59447a606f8f9c50b70a
+    telegram_option_search_channel: d94172610913f51e5f30cee56b3687b4
+    telegram_option_search_group: 628953175417c810681242b43342a734
+    telegram_search_risk: 4d5f7bf0d21dcf9b61a7676c524556ee
+    telegram_open_in_telegram: eaa9211c761f9e0f29ae9ca1e5900493
+    telegram_bot_added: eda7b336d6e826b03a4285eeeddc8b9b
+    telegram_still_waiting: ca0695985747effa7faa55081db56df7
     copy: 627c00d2c850b9b45f7341a6ac01b6bb
     settings: 8df6777277469c1fd88cc18dde2f1cc3
     integrations: 0ccce343287704cd90150c32e2fcad36
