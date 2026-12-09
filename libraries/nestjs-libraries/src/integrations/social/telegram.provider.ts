@@ -16,6 +16,7 @@ import mime from 'mime';
 import TelegramBot from 'node-telegram-bot-api';
 import { Integration } from '@prisma/client';
 import striptags from 'striptags';
+import { toDataURL } from 'qrcode';
 
 const telegramBot = new TelegramBot(process.env.TELEGRAM_TOKEN!);
 // Added to support local storage posting
@@ -88,6 +89,17 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
       expiresIn: dayjs().add(200, 'year').unix() - dayjs().unix(),
       picture: photo || '',
       username: chat.username!,
+    };
+  }
+
+  async getBotLinks() {
+    const { username } = await telegramBot.getMe();
+    const channel = `https://t.me/${username}?startchannel&admin=post_messages+delete_messages`;
+    const group = `https://t.me/${username}?startgroup&admin=delete_messages`;
+    return {
+      username,
+      channel: { url: channel, qrCode: await toDataURL(channel) },
+      group: { url: group, qrCode: await toDataURL(group) },
     };
   }
 
