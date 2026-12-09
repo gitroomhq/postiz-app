@@ -945,7 +945,6 @@
   "connect_link_expired": "This link is no longer valid",
   "connect_link_expired_description": "Connection links work for one hour. Ask whoever sent it to you for a new one.",
   "label_made_with_ai": "Made with AI",
-  "facebook_made_with_ai": "Made with AI (only for text and photo posts)",
   "youtube_made_with_ai": "Made with AI (realistic altered or synthetic content)",
   "back_to_postiz": "Back to Postiz",
   "not_selectable_page_not_granted_to_postiz": "Not selectable: page not granted to Postiz",

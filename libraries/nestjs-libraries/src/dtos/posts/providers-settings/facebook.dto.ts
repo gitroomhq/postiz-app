@@ -132,7 +132,7 @@ export class FacebookDto {
   @IsBoolean()
   @JSONSchema({
     description:
-      'Labels the post as AI generated. Text, link and photo posts only - Facebook has no AI label for the video posts and stories published here, so it is discarded for those.',
+      'Labels the post or story as AI generated.',
   })
   made_with_ai?: boolean;
 }

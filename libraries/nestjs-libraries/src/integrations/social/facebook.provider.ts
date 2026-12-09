@@ -57,12 +57,14 @@ const clickNames = {
 // Editing the AI self-disclosure of a Page post only exists from v27.0
 const META_AI_DISCLOSURE_API_VERSION = 'v27.0';
 const AI_DISCLOSURE_TIMEOUT = 30_000;
+// Below the 8 minutes the blocking post() of the old workflows waits
+const AI_VIDEO_WAIT = 7 * 60 * 1000;
 
 @Rules(
   [
     "Facebook posts can be text only, or include photos or a video. If it's a story, it must have at least one attachment (photo or video), and each media is published as a separate story. Video posts (not stories) can carry an optional title.",
     'If the content of the post (text or pictures) was made with AI, ask the user if they want to mark it as AI, and set made_with_ai to true only when they say yes.',
-    'made_with_ai applies to text, link and photo posts only - Facebook has no AI label for the video posts and stories published here, so it is discarded for those. Never tell the user that a video post or a story will be marked as AI.',
+    'made_with_ai applies to every post type and to stories.',
   ].join(' ')
 )
 export class FacebookProvider extends SocialAbstract implements SocialProvider {
@@ -686,6 +688,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
             items,
             publishedCount: 0,
             lastPostId: '',
+            madeWithAi: this.assetBoolean(firstPost?.settings?.made_with_ai),
           },
         },
       ];
@@ -697,15 +700,22 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
   override async checkPostStatus(
     accessToken: string,
     pendingData: {
-      postType: 'story';
+      postType: 'story' | 'video';
       items: { kind: 'video' | 'photo'; mediaId: string }[];
       publishedCount: number;
       lastPostId: string;
+      madeWithAi?: boolean;
+      videoId?: string;
+      started?: number;
       attempting?: number | null;
       confirmed?: boolean;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
+    if (pendingData.postType === 'video') {
+      return this.checkAiVideoStatus(accessToken, pendingData);
+    }
+
     // A confirmed publish attempt died without reporting its result: Facebook
     // has no API to ask whether a story was published, so never publish that
     // item again - stop with an explicit warning instead.
@@ -745,15 +755,32 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
   override async finalizePost(
     accessToken: string,
     pendingData: {
-      postType: 'story';
+      postType: 'story' | 'video';
       items: { kind: 'video' | 'photo'; mediaId: string }[];
       publishedCount: number;
       lastPostId: string;
+      madeWithAi?: boolean;
+      videoId?: string;
+      started?: number;
       attempting?: number | null;
       confirmed?: boolean;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
+    if (pendingData.postType === 'video') {
+      await this.markVideoAsAiGenerated(
+        integration.internalId,
+        pendingData.videoId,
+        accessToken
+      );
+
+      return {
+        status: 'completed',
+        postId: pendingData.videoId,
+        releaseURL: 'https://www.facebook.com/reel/' + pendingData.videoId,
+      };
+    }
+
     // Publish exactly one story per call, with an arm -> confirm -> publish
     // handshake: the publish only runs after checkPostStatus witnessed the
     // intent, so a run that dies mid-publish is detectable and the item is
@@ -774,8 +801,12 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     const { post_id: storyPostId } = await (
       await this.fetch(
         item.kind === 'video'
-          ? `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}/video_stories?upload_phase=finish&video_id=${item.mediaId}&access_token=${accessToken}`
-          : `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}/photo_stories?photo_id=${item.mediaId}&access_token=${accessToken}`,
+          ? `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}/video_stories?upload_phase=finish&video_id=${item.mediaId}${
+              pendingData.madeWithAi ? '&is_ai_generated=true' : ''
+            }&access_token=${accessToken}`
+          : `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${integration.internalId}/photo_stories?photo_id=${item.mediaId}${
+              pendingData.madeWithAi ? '&is_ai_generated=true' : ''
+            }&access_token=${accessToken}`,
         {
           method: 'POST',
         },
@@ -906,6 +937,87 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  // The video is live (or about to be) at this point, so this never fails or
+  // leaves the post unconfirmed: without a verdict in time it completes
+  // without the label.
+  private async checkAiVideoStatus(
+    accessToken: string,
+    pendingData: { videoId?: string; started?: number }
+  ): Promise<PendingCheckResponse> {
+    const completed = {
+      status: 'completed' as const,
+      postId: pendingData.videoId,
+      releaseURL: 'https://www.facebook.com/reel/' + pendingData.videoId,
+    };
+
+    try {
+      const { status } = await (
+        await this.fetch(
+          `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${pendingData.videoId}?fields=status&access_token=${accessToken}`,
+          {
+            signal: AbortSignal.timeout(AI_DISCLOSURE_TIMEOUT),
+          },
+          '',
+          0,
+          true
+        )
+      ).json();
+
+      if (status?.video_status === 'ready') {
+        return { status: 'ready', pendingData };
+      }
+
+      if (status?.video_status === 'error') {
+        return completed;
+      }
+    } catch (err) {
+      // a failed check is tried again on the next one
+    }
+
+    if (Date.now() - pendingData.started > AI_VIDEO_WAIT) {
+      console.warn('Facebook did not add the AI generated label to the post', {
+        postId: pendingData.videoId,
+        message: 'The video was not ready in time',
+      });
+      return completed;
+    }
+
+    return { status: 'pending', pendingData };
+  }
+
+  // Facebook only shows the label on a video when the edit goes to its Page
+  // post, an edit of the video id is accepted and does nothing. The edit is
+  // refused until the video finished processing.
+  private async markVideoAsAiGenerated(
+    id: string,
+    videoId: string,
+    accessToken: string
+  ) {
+    try {
+      const { post_id } = await (
+        await this.fetch(
+          `https://graph.facebook.com/${META_AI_DISCLOSURE_API_VERSION}/${videoId}?fields=post_id&access_token=${accessToken}`,
+          {
+            signal: AbortSignal.timeout(AI_DISCLOSURE_TIMEOUT),
+          },
+          'read video post id'
+        )
+      ).json();
+
+      if (!post_id) {
+        throw new Error('Facebook returned no post id for the video');
+      }
+
+      await this.markAsAiGenerated(`${id}_${post_id}`, accessToken);
+    } catch (err) {
+      console.warn('Facebook did not add the AI generated label to the post', {
+        postId: videoId,
+        facebook: (err as any)?.details?.[0]?.json,
+        message: (err as any)?.message,
+      });
+    }
+  }
+
   private async postNonStory(
     id: string,
     accessToken: string,
@@ -943,6 +1055,22 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
 
       finalUrl = 'https://www.facebook.com/reel/' + videoId;
       finalId = videoId;
+
+      if (this.assetBoolean(firstPost?.settings?.made_with_ai)) {
+        return [
+          {
+            id: firstPost.id,
+            postId: '',
+            releaseURL: '',
+            status: 'pending',
+            pendingData: {
+              postType: 'video',
+              videoId,
+              started: Date.now(),
+            },
+          },
+        ];
+      }
     } else {
       const uploadPhotos = !firstPost?.media?.length
         ? []
