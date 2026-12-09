@@ -119,6 +119,7 @@ model User {
   sendSuccessEmails     Boolean              @default(true)
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
+  sendInfoEmails        Boolean              @default(true)
   reviewAskCount        Int                  @default(0)
   reviewAskedAt         DateTime?
   reviewClickedAt       DateTime?

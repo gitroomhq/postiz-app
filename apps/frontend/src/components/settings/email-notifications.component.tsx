@@ -11,6 +11,7 @@ interface EmailNotifications {
   sendSuccessEmails: boolean;
   sendFailureEmails: boolean;
   sendStreakEmails: boolean;
+  sendInfoEmails: boolean;
 }
 
 export const useEmailNotifications = () => {
@@ -40,6 +41,7 @@ const EmailNotificationsComponent = () => {
     sendSuccessEmails: true,
     sendFailureEmails: true,
     sendStreakEmails: true,
+    sendInfoEmails: true,
   });
 
   // Keep a ref to always have the latest state
@@ -92,6 +94,13 @@ const EmailNotificationsComponent = () => {
   const handleStreakEmailsChange = useCallback(
     (value: 'on' | 'off') => {
       updateSetting('sendStreakEmails', value === 'on');
+    },
+    [updateSetting]
+  );
+
+  const handleInfoEmailsChange = useCallback(
+    (value: 'on' | 'off') => {
+      updateSetting('sendInfoEmails', value === 'on');
     },
     [updateSetting]
   );
@@ -162,6 +171,24 @@ const EmailNotificationsComponent = () => {
         <Slider
           value={localSettings.sendStreakEmails ? 'on' : 'off'}
           onChange={handleStreakEmailsChange}
+          fill={true}
+        />
+      </div>
+      <div className="flex items-center justify-between">
+        <div className="flex flex-col">
+          <div className="text-[14px]">
+            {t('info_emails', 'Channel Status Emails')}
+          </div>
+          <div className="text-[12px] text-customColor18">
+            {t(
+              'info_emails_description',
+              'Receive email notifications when a channel needs to be reconnected or is disabled, including for each post that could not be published because of it'
+            )}
+          </div>
+        </div>
+        <Slider
+          value={localSettings.sendInfoEmails ? 'on' : 'off'}
+          onChange={handleInfoEmailsChange}
           fill={true}
         />
       </div>
