@@ -1,5 +1,6 @@
 import striptags from 'striptags';
 import { parseFragment, serialize } from 'parse5';
+import { urlRegex } from '@gitroom/helpers/utils/strip.links';
 
 const bold = {
   a: '𝗮',
@@ -341,22 +342,32 @@ export const convertMention = (
   );
 };
 
+// tags, anchors, mentions and links keep their characters, a bold or
+// underlined link would stop being a link (𝗵𝘁𝘁𝗽𝘀://... is just text)
+const convertText = (text: string, map: Record<string, string>) =>
+  text
+    .split(
+      new RegExp(
+        `(<a\\b[^>]*>[\\s\\S]*?<\\/a>|<span\\b[^>]*data-mention-id[^>]*>[\\s\\S]*?<\\/span>|<[^>]*>|${urlRegex().source})`,
+        'giu'
+      )
+    )
+    .map((part, index) =>
+      index % 2
+        ? part
+        : part
+            .split('')
+            .map((char) => map[char] || char)
+            .join('')
+    )
+    .join('');
+
 export const convertToAscii = (value: string): string => {
   return value
     .replace(/<strong>([\s\S]+?)<\/strong>/gi, (match, p1) => {
-      const replacer = p1.split('').map((char: string) => {
-        // @ts-ignore
-        return bold?.[char] || char;
-      });
-
-      return match.replace(p1, replacer.join(''));
+      return `<strong>${convertText(p1, bold)}</strong>`;
     })
     .replace(/<u>([\s\S]+?)<\/u>/gi, (match, p1) => {
-      const replacer = p1.split('').map((char: string) => {
-        // @ts-ignore
-        return underlineMap?.[char] || char;
-      });
-
-      return match.replace(p1, replacer.join(''));
+      return `<u>${convertText(p1, underlineMap)}</u>`;
     });
 };
