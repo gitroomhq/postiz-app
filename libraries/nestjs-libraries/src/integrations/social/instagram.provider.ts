@@ -177,7 +177,7 @@ export class InstagramProvider
       return {
         type: 'refresh-token' as const,
         value:
-          'You session has been invalidated, this can usually happen from frequent posting, please re-authenticate, and wait 1-2 days before posting again',
+          'Your Instagram session has been invalidated, this can happen after a password change or a security check by Instagram, please reconnect your channel',
       };
     }
 
