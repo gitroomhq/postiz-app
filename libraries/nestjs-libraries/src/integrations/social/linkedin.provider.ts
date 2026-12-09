@@ -811,8 +811,10 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
         body: JSON.stringify({
           actor,
           object: parentPostId,
+          // a comment is plain text, the escaping of fixText is only for the
+          // little text of a post and would be published as is (\_ in links)
           message: {
-            text: this.fixText(post.message),
+            text: post.message,
           },
         }),
       }

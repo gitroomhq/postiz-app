@@ -754,8 +754,10 @@ export class LinkedinPageProvider
           body: JSON.stringify({
             actor: `urn:li:organization:${integration.internalId}`,
             object: id,
+            // a comment is plain text, the escaping of fixText is only for the
+            // little text of a post and would be published as is (\_ in links)
             message: {
-              text: this.fixText(fields.post),
+              text: fields.post,
             },
           }),
         }

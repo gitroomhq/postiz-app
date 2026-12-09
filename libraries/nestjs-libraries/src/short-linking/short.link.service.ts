@@ -7,6 +7,7 @@ import { Kutt } from './providers/kutt';
 import { LinkDrip } from './providers/linkdrip';
 import { uniq } from 'lodash';
 import striptags from 'striptags';
+import { schemeUrl } from '@gitroom/helpers/utils/strip.links';
 
 const getProvider = (): ShortLinking => {
   if (process.env.DUB_TOKEN) {
@@ -35,6 +36,11 @@ const imageSources = (text: string) =>
     [...text.matchAll(/<img\b[^>]*\ssrc="([^"]*)"/gi)].map((match) => match[1])
   );
 
+// a link with non-Latin letters (he.wikipedia.org/wiki/שלום) goes to the
+// provider percent-encoded, the way a browser sends it
+const toAsciiUrl = (url: string) =>
+  url.replace(/[^\x00-\x7F]+/g, (letters) => encodeURIComponent(letters));
+
 @Injectable()
 export class ShortLinkService {
   static provider = getProvider();
@@ -45,8 +51,7 @@ export class ShortLinkService {
     }
 
     const mergeMessages = messages.join(' ');
-    const urlRegex =
-      /(https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&//=]*))/gm;
+    const urlRegex = new RegExp(`(${schemeUrl.source})`, 'gmu');
     const urls = mergeMessages.match(urlRegex);
     if (!urls) {
       // No URLs found, return the original text
@@ -73,8 +78,7 @@ export class ShortLinkService {
         .replace(/&num;/g, '#');
     });
 
-    const urlRegex =
-      /(https?:\/\/(?:www\.)?[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b(?:[-a-zA-Z0-9()@:%_\+.~#?&//=]*))/gm;
+    const urlRegex = new RegExp(`(${schemeUrl.source})`, 'gmu');
     return Promise.all(
       messages.map(async (text) => {
         const urls = uniq(text.match(urlRegex));
@@ -98,7 +102,7 @@ export class ShortLinkService {
                 replacementMap[url] =
                   (await ShortLinkService.provider.convertLinkToShortLink(
                     id,
-                    url
+                    toAsciiUrl(url)
                   )) || url;
               } catch (e) {
                 console.error('Short link failed:', e);
