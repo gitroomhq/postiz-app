@@ -101,7 +101,7 @@ export const PicksSocialsComponent: FC<{
         !!exising.siblings?.some((sibling) => sibling.integration === f.id)
       );
     }
-    return !f.inBetweenSteps && !f.disabled;
+    return !f.inBetweenSteps && !f.disabled && !f.refreshNeeded;
   });
 
   const toggleIntegration = (integration: Integrations) => () => {
