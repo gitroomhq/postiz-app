@@ -207,7 +207,7 @@ export interface SocialProvider
   // that cannot be repeated.
   refreshRepeat?: boolean;
   convertToJPEG?: boolean;
-  stripLinks?: () => boolean;
+  stripLinks?: (settings?: any) => boolean;
   refreshCron?: boolean;
   // The token is never refreshed before an analytics / missing call: it
   // cannot be refreshed and does not expire on its stored expiration date,

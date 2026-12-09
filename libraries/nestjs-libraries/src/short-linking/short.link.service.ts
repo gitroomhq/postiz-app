@@ -28,6 +28,13 @@ const getProvider = (): ShortLinking => {
   return new Empty();
 };
 
+// the pictures inside an HTML post body have to stay on the media library, a
+// short link instead of their source breaks them
+const imageSources = (text: string) =>
+  new Set(
+    [...text.matchAll(/<img\b[^>]*\ssrc="([^"]*)"/gi)].map((match) => match[1])
+  );
+
 @Injectable()
 export class ShortLinkService {
   static provider = getProvider();
@@ -46,8 +53,11 @@ export class ShortLinkService {
       return false;
     }
 
+    const sources = imageSources(mergeMessages);
     return urls.some(
-      (url) => url.indexOf(ShortLinkService.provider.shortLinkDomain) === -1
+      (url) =>
+        !sources.has(url) &&
+        url.indexOf(ShortLinkService.provider.shortLinkDomain) === -1
     );
   }
 
@@ -74,11 +84,15 @@ export class ShortLinkService {
         }
 
         const replacementMap: Record<string, string> = {};
+        const sources = imageSources(text);
 
         // Process each URL asynchronously
         await Promise.all(
           urls.map(async (url) => {
-            if (url.indexOf(ShortLinkService.provider.shortLinkDomain) === -1) {
+            if (
+              !sources.has(url) &&
+              url.indexOf(ShortLinkService.provider.shortLinkDomain) === -1
+            ) {
               // a failed provider call keeps the original URL instead of "undefined"
               try {
                 replacementMap[url] =
