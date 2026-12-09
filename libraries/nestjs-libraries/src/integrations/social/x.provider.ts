@@ -77,7 +77,6 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   name = 'X';
   isBetweenSteps = false;
   scopes = [] as string[];
-  stripLinks = () => !!process.env.STRIP_LINKS_FROM_X_POSTS;
   // X rate limits are per user (300 posts / 3 hours), not per app, so the cap
   // only needs to keep bursts polite. With the pending flow the slot is held
   // for actual API work only (processing waits live in workflow timers), so a
@@ -109,6 +108,15 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   // Article bodies hold pictures, tweets only take attachments.
   inlineImages(settings?: any) {
     return settings?.post_type === 'article';
+  }
+
+  // Articles keep their links and the sources of their pictures, links are
+  // only stripped from tweets.
+  stripLinks(settings?: any) {
+    return (
+      !!process.env.STRIP_LINKS_FROM_X_POSTS &&
+      settings?.post_type !== 'article'
+    );
   }
 
   // With `editor = 'html'` the activity hands the provider HTML (needed for

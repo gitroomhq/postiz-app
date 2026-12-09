@@ -54,6 +54,7 @@ export const withProvider = function <T extends object>(params: {
   dto?: any;
   maximumCharacters?: number | ((settings: any) => number);
   inlineImages?: boolean | ((values: any) => boolean);
+  stripLinks?: boolean | ((values: any) => boolean);
 }) {
   const {
     postComment,
@@ -81,6 +82,7 @@ export const withProvider = function <T extends object>(params: {
       setPostComment,
       setEditor,
       setInlineImages,
+      setStripLinks,
       dummy,
       setChars,
       setComments,
@@ -104,6 +106,7 @@ export const withProvider = function <T extends object>(params: {
         setPostComment: state.setPostComment,
         setEditor: state.setEditor,
         setInlineImages: state.setInlineImages,
+        setStripLinks: state.setStripLinks,
         setChars: state.setChars,
         selectedIntegration: state.selectedIntegrations.find(
           (p) => p.integration.id === props.id
@@ -196,10 +199,13 @@ export const withProvider = function <T extends object>(params: {
       reValidateMode: 'onChange',
     });
 
-    // the post settings can turn inline images on, like an X article
+    // the post settings can turn inline images on, like an X article, and keep
+    // the links a channel strips from its other posts
     const values = useWatch({
       control: form.control,
-      disabled: typeof params.inlineImages !== 'function',
+      disabled:
+        typeof params.inlineImages !== 'function' &&
+        typeof params.stripLinks !== 'function',
     });
     const inlineImages =
       typeof params.inlineImages === 'function'
@@ -210,6 +216,17 @@ export const withProvider = function <T extends object>(params: {
         setInlineImages(inlineImages);
       }
     }, [current, inlineImages]);
+
+    // every channel tells if its links will be removed, the global editor
+    // warns about all of them
+    const stripLinks =
+      !!selectedIntegration?.integration?.stripLinks &&
+      (typeof params.stripLinks === 'function'
+        ? params.stripLinks(values)
+        : params.stripLinks ?? true);
+    useEffect(() => {
+      setStripLinks(props.id, stripLinks);
+    }, [stripLinks]);
 
     useImperativeHandle(
       ref,
