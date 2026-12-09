@@ -943,7 +943,6 @@
   "connect_link_expired": "Bu bağlantı artık geçerli değil",
   "connect_link_expired_description": "Bağlantı linkleri bir saat geçerlidir. Size gönderen kişiden yenisini isteyin.",
   "label_made_with_ai": "Yapay zeka ile oluşturuldu",
-  "facebook_made_with_ai": "Yapay zeka ile oluşturuldu (yalnızca metin ve fotoğraf gönderileri için)",
   "youtube_made_with_ai": "Yapay zeka ile oluşturuldu (gerçekçi, değiştirilmiş veya sentetik içerik)",
   "back_to_postiz": "Postiz’e dön",
   "not_selectable_page_not_granted_to_postiz": "Seçilemiyor: Postiz’e bu Sayfaya erişim izni verilmedi",
