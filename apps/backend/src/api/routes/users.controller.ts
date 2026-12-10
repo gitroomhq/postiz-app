@@ -58,11 +58,16 @@ export class UsersController {
       throw new HttpException('Chatbase SSO is not configured', 400);
     }
 
+    // @ts-ignore
+    const role = organization?.users?.[0]?.role;
+    const canSeeBilling =
+      !!user.isSuperAdmin || role === 'ADMIN' || role === 'SUPERADMIN';
+
     const token = sign(
       {
         user_id: organization.id,
         email: user.email,
-        ...(organization.paymentId
+        ...(canSeeBilling && organization.paymentId
           ? {
               stripe_accounts: [
                 {
