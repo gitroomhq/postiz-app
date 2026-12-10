@@ -72,15 +72,18 @@ export class NoAuthIntegrationsController {
     const getCodeVerifier = integrationProvider.customFields
       ? 'none'
       : storedVerifier;
+    const organization = await ioRedis.get(`organization:${body.state}`);
     if (!storedVerifier || (stateProvider && stateProvider !== integration)) {
       // The state expires after an hour and is deleted once used (page reload)
+      console.log(
+        `Connect link expired or already used for ${integration} in organization ${organization}`
+      );
       throw new HttpException(
         'This connection link expired or was already used, please connect the channel again',
         400
       );
     }
 
-    const organization = await ioRedis.get(`organization:${body.state}`);
     if (!organization) {
       throw new Error('Organization not found');
     }
@@ -206,6 +209,11 @@ export class NoAuthIntegrationsController {
     });
 
     if (error) {
+      console.log(
+        `Connect rejected for ${integration} in organization ${org.id}${
+          refresh ? `, reconnect of channel ${refresh}` : ''
+        }: ${error}`
+      );
       throw new NotEnoughScopes(error);
     }
 
@@ -267,12 +275,20 @@ export class NoAuthIntegrationsController {
       // profile and moved in place. Throws for anything else. Runs after every
       // check that can reject the connect, so a rejection can never leave a
       // half-migrated channel behind.
-      await this._integrationService.migrateIntegration(
-        org.id,
-        refresh,
-        integration,
-        { id: String(id), username }
-      );
+      try {
+        await this._integrationService.migrateIntegration(
+          org.id,
+          refresh,
+          integration,
+          { id: String(id), username }
+        );
+      } catch (err) {
+        console.log(
+          `Reconnect rejected for ${integration} channel ${refresh} in organization ${org.id}, connected account ${id}:`,
+          err
+        );
+        throw err;
+      }
     } else if (!refresh) {
       // A fresh connect of a migration target for an account the org already
       // has on the source provider adopts that channel instead of creating a
