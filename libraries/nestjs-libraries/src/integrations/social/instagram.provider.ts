@@ -776,6 +776,25 @@ export class InstagramProvider
     }
   }
 
+  // After a media_publish rejected with 2207032: whether Instagram reports
+  // the container as published anyway.
+  private async igPublishedFailedMediaCreate(
+    containerId: string,
+    checkToken: string,
+    type: string
+  ): Promise<boolean> {
+    let status = '';
+    try {
+      status = await this.igContainerStatus(containerId, checkToken, type);
+    } catch (e) {
+      status = 'probe failed';
+    }
+    console.log(
+      `Instagram answered media_publish with 2207032 for container ${containerId}: status ${status}`
+    );
+    return status === 'PUBLISHED';
+  }
+
   // The post is live, the permalink is only cosmetic: never fail (and risk
   // re-publishing) a live post over it.
   private async igPermalink(
@@ -897,14 +916,32 @@ export class InstagramProvider
               )}`
             : ``;
 
-        const { id: photoId } = await (
-          await this.fetch(
-            `https://${type}/${META_GRAPH_API_VERSION}/${id}/media?${mediaType}${altText}${isCarousel}${itemCollaborators}${itemAiGenerated}${trialParams}${audioConfiguration}&access_token=${accessToken}${caption}`,
-            {
-              method: 'POST',
+        // Instagram fails container creation with 2207032 now and then and asks
+        // to create it again; nothing is published yet, so a new one is safe
+        // (not a 'retry' in handleErrors: that would also resend media_publish)
+        let photoId = '';
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            ({ id: photoId } = await (
+              await this.fetch(
+                `https://${type}/${META_GRAPH_API_VERSION}/${id}/media?${mediaType}${altText}${isCarousel}${itemCollaborators}${itemAiGenerated}${trialParams}${audioConfiguration}&access_token=${accessToken}${caption}`,
+                {
+                  method: 'POST',
+                }
+              )
+            ).json());
+            break;
+          } catch (err) {
+            if (
+              attempt === 2 ||
+              !(err instanceof BadBody) ||
+              !err.message.includes('Failed to create media')
+            ) {
+              throw err;
             }
-          )
-        ).json();
+            await timer(5000);
+          }
+        }
 
         return photoId;
       }) || []
@@ -1041,15 +1078,32 @@ export class InstagramProvider
           continue;
         }
 
-        const { id: mediaId } = await (
-          await this.fetch(
-            `https://${pendingData.type}/${META_GRAPH_API_VERSION}/${igId}/media_publish?creation_id=${mediaCreationId}&access_token=${accessToken}&field=id`,
-            {
-              method: 'POST',
-            }
-          )
-        ).json();
-        lastMediaId = mediaId;
+        let mediaId = '';
+        try {
+          ({ id: mediaId } = await (
+            await this.fetch(
+              `https://${pendingData.type}/${META_GRAPH_API_VERSION}/${igId}/media_publish?creation_id=${mediaCreationId}&access_token=${accessToken}&field=id`,
+              {
+                method: 'POST',
+              }
+            )
+          ).json());
+        } catch (err) {
+          // 2207032 on media_publish: ask Instagram whether the story went
+          // live anyway before failing it
+          if (
+            !(err instanceof BadBody) ||
+            !err.message.includes('Failed to create media') ||
+            !(await this.igPublishedFailedMediaCreate(
+              mediaCreationId,
+              checkToken,
+              pendingData.type
+            ))
+          ) {
+            throw err;
+          }
+        }
+        lastMediaId = mediaId || lastMediaId;
       }
 
       return {
@@ -1116,6 +1170,24 @@ export class InstagramProvider
       // Instagram sometimes answers media_publish with 2207051 ("action is
       // blocked") and still publishes the container: ask Instagram before
       // failing a post that may already be live.
+      if (
+        err instanceof BadBody &&
+        err.message.includes('Failed to create media') &&
+        (await this.igPublishedFailedMediaCreate(
+          creationId!,
+          checkToken,
+          pendingData.type
+        ))
+      ) {
+        // same for 2207032; this can be a single story, which the newest
+        // media lookup may not return, so no media id here
+        return {
+          status: 'completed',
+          postId: creationId!,
+          releaseURL: `https://www.instagram.com/${integration.profile}`,
+        };
+      }
+
       if (!(err instanceof BadBody) || !err.message.includes('blocked')) {
         throw err;
       }
