@@ -215,7 +215,18 @@ export class OAuthRepository {
           select: {
             paymentId: true,
           }
-        }
+        },
+        user: {
+          select: {
+            isSuperAdmin: true,
+            organizations: {
+              select: {
+                organizationId: true,
+                role: true,
+              },
+            },
+          },
+        },
       },
       data: {
         accessToken: encryptedToken,
