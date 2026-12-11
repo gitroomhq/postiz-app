@@ -1281,7 +1281,7 @@ export const CalendarItem: FC<{
       {state === 'ERROR' && (
         <div
           className={clsx(
-            'absolute -top-[6px] -start-[6px] z-20 w-[18px] h-[18px] rounded-full bg-red-500 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer',
+            'absolute -top-[6px] -start-[6px] z-[16] w-[18px] h-[18px] rounded-full bg-red-500 flex items-center justify-center text-white text-[11px] font-bold cursor-pointer',
             display === 'month' && 'mobile:hidden'
           )}
           data-tooltip-id="tooltip"
@@ -1294,7 +1294,7 @@ export const CalendarItem: FC<{
       {state === 'PUBLISHED' && (
         <div
           className={clsx(
-            'absolute -top-[6px] -start-[6px] z-20 w-[18px] h-[18px] rounded-full bg-green-500 flex items-center justify-center text-white text-[11px] font-bold',
+            'absolute -top-[6px] -start-[6px] z-[16] w-[18px] h-[18px] rounded-full bg-green-500 flex items-center justify-center text-white text-[11px] font-bold',
             display === 'month' && 'mobile:hidden'
           )}
         >
