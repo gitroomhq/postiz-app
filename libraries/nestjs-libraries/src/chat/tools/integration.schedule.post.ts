@@ -8,6 +8,7 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { Integration } from '@prisma/client';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import { POSTS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import {
   ValidUrlExtension,
   ValidUrlPath,
@@ -76,6 +77,12 @@ export class IntegrationSchedulePostTool implements AgentToolInterface {
           destructiveHint: true,
           idempotentHint: false,
           openWorldHint: true,
+        },
+        // apps that support MCP Apps show the created posts in a widget
+        _meta: {
+          ui: {
+            resourceUri: POSTS_WIDGET_URI,
+          },
         },
       },
       description: `
@@ -166,6 +173,8 @@ If validation fails, the result contains output.errors describing what to fix; t
                 .describe(
                   'Public preview page of the created post, share it with the user'
                 ),
+              integrationName: z.string().optional(),
+              platform: z.string().optional(),
             })
           )
           .or(z.object({ errors: z.string() })),
@@ -288,6 +297,9 @@ If validation fails, the result contains output.errors describing what to fix; t
             ...output.map((p) => ({
               ...p,
               previewUrl: `${process.env.FRONTEND_URL}/p/${p.postId}?share=true`,
+              // the channel, as postsListTool names it
+              integrationName: integration.name,
+              platform: integration.providerIdentifier,
             }))
           );
         }

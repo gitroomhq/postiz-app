@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import { ANALYTICS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/analytics.widget';
 
 @Injectable()
 export class IntegrationAnalyticsTool implements AgentToolInterface {
@@ -21,6 +22,12 @@ export class IntegrationAnalyticsTool implements AgentToolInterface {
           destructiveHint: true,
           idempotentHint: true,
           openWorldHint: true,
+        },
+        // apps that support MCP Apps show the metrics as tiles and a chart
+        _meta: {
+          ui: {
+            resourceUri: ANALYTICS_WIDGET_URI,
+          },
         },
       },
       description: `
