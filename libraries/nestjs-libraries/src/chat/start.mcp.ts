@@ -146,15 +146,19 @@ export const startMcp = async (app: INestApplication) => {
       description: 'Posts listed or just created, by day, with a link to their preview',
       html: postsWidgetHtml(process.env.FRONTEND_URL!),
       meta: {
-        // the platform icons come from the app, the pictures of the posts from
-        // wherever the storage serves files
+        // the platform icons come from the app, the pictures of the posts and
+        // of the channels from wherever the storage serves files; a channel
+        // picture on Cloudflare Images is kept there (IntegrationService)
         csp: {
-          resourceDomains:
-            storageOrigin && storageOrigin !== frontendOrigin
-              ? [frontendOrigin, storageOrigin]
-              : [frontendOrigin],
+          resourceDomains: [
+            frontendOrigin,
+            ...(storageOrigin && storageOrigin !== frontendOrigin ? [storageOrigin] : []),
+            'https://imagedelivery.net',
+          ],
         },
-        prefersBorder: true,
+        // no frame: the widget is transparent and its tiles take the host's
+        // colors, so it sits in the conversation like the host's own cards
+        prefersBorder: false,
         // created posts open big; postsListTool shares the widget, so a list
         // opens big too, also the lookup before an edit or post analytics
         preferredDisplayMode: 'fullscreen',

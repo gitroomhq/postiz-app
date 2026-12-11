@@ -56,7 +56,8 @@ export const analyticsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
   button.card { cursor: pointer; }
   button.card:hover { background: var(--hover); }
   .who { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
-  .who img { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+  /* platform icons are never rounded: a brand mark keeps its shape (MARKS) */
+  .who img { width: 20px; height: 20px; flex-shrink: 0; object-fit: contain; }
   .channel { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .when { flex-shrink: 0; color: var(--muted); }
   .open { margin-left: auto; flex-shrink: 0; color: var(--muted); }
@@ -80,6 +81,10 @@ export const analyticsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
   var SVG = 'http://www.w3.org/2000/svg';
   var FRONTEND = ${JSON.stringify(frontendUrl).replace(/</g, '\\u003c')};
   var NL = String.fromCharCode(10);
+  // Platforms that only allow their official mark, like PlatformIcon in the
+  // app: its own file and shape, never rounded or covered, never under its
+  // minimum height (YouTube API Services Developer Policies III.F.2)
+  var MARKS = { youtube: { src: '/icons/platforms/youtube.svg', ratio: 396.533 / 277.776, minHeight: 20 } };
   var nextId = 1;
   var pending = {};
   var days = null;
@@ -226,7 +231,7 @@ export const analyticsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
     else if (countedOn()) head.appendChild(el('span', '', 'As of ' + day(countedOn())));
   }
 
-  // which post the analytics are for, like a row of the posts widget
+  // which post the analytics are for: its channel, time and text
   function renderPost() {
     postBox.textContent = '';
     if (!post) return;
@@ -237,7 +242,12 @@ export const analyticsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
       var icon = el('img');
       icon.alt = '';
       icon.addEventListener('error', function () { if (icon.parentNode) icon.parentNode.removeChild(icon); });
-      icon.src = FRONTEND + '/icons/platforms/' + post.platform + '.png';
+      var mark = Object.prototype.hasOwnProperty.call(MARKS, post.platform) ? MARKS[post.platform] : null;
+      icon.src = FRONTEND + (mark ? mark.src : '/icons/platforms/' + post.platform + '.png');
+      if (mark) {
+        icon.style.height = mark.minHeight + 'px';
+        icon.style.width = (mark.minHeight * mark.ratio).toFixed(1) + 'px';
+      }
       who.appendChild(icon);
     }
     who.appendChild(el('span', 'channel', post.integrationName || post.platform || ''));

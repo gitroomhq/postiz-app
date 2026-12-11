@@ -175,6 +175,11 @@ If validation fails, the result contains output.errors describing what to fix; t
                 ),
               integrationName: z.string().optional(),
               platform: z.string().optional(),
+              integrationPicture: z
+                .string()
+                .nullable()
+                .optional()
+                .describe("The channel's profile picture URL, null when it has none"),
             })
           )
           .or(z.object({ errors: z.string() })),
@@ -300,6 +305,7 @@ If validation fails, the result contains output.errors describing what to fix; t
               // the channel, as postsListTool names it
               integrationName: integration.name,
               platform: integration.providerIdentifier,
+              integrationPicture: integration.picture || null,
             }))
           );
         }
