@@ -5,6 +5,10 @@ import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import { ANALYTICS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/analytics.widget';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+
+dayjs.extend(utc);
 
 @Injectable()
 export class PostAnalyticsTool implements AgentToolInterface {
@@ -113,6 +117,18 @@ If the post is published but Postiz does not know its id on the platform, the re
                 ),
               })
             ),
+            post: z
+              .object({
+                publishDate: z.string().describe('UTC time'),
+                content: z.string(),
+                platform: z.string(),
+                integrationName: z.string(),
+                previewUrl: z
+                  .string()
+                  .describe('A link the user can open to see the post'),
+              })
+              .optional()
+              .describe('The post the analytics are for'),
           })
           .or(z.object({ errors: z.string() })),
       }),
@@ -122,11 +138,14 @@ If the post is published but Postiz does not know its id on the platform, the re
           (context?.requestContext as any)?.get('organization') as string
         ).id;
 
-        const analytics = await this._postsService.checkPostAnalytics(
-          organizationId,
-          inputData.id,
-          inputData.days || 7
-        );
+        const [analytics, post] = await Promise.all([
+          this._postsService.checkPostAnalytics(
+            organizationId,
+            inputData.id,
+            inputData.days || 7
+          ),
+          this._postsService.getPostById(inputData.id, organizationId),
+        ]);
 
         if (!Array.isArray(analytics)) {
           return {
@@ -172,6 +191,21 @@ If the post is published but Postiz does not know its id on the platform, the re
                 date: String(d.date),
               })),
             })),
+            // the fields postsListTool gives, for the analytics widget to show
+            // which post it is
+            ...(post
+              ? {
+                  post: {
+                    publishDate: dayjs(post.publishDate)
+                      .utc()
+                      .format('YYYY-MM-DDTHH:mm:ss'),
+                    content: post.content || '',
+                    platform: post.integration?.providerIdentifier || '',
+                    integrationName: post.integration?.name || '',
+                    previewUrl: `${process.env.FRONTEND_URL}/p/${post.id}?share=true`,
+                  },
+                }
+              : {}),
           },
         };
       },

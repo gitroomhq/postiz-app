@@ -130,14 +130,16 @@ export const startMcp = async (app: INestApplication) => {
         preferredDisplayMode: 'fullscreen',
       },
     },
-    // draws the tool result only, so it reaches no domain
     [ANALYTICS_WIDGET_URI]: {
       name: 'Analytics',
       description: 'The analytics of a channel or of a post, as tiles and a chart',
-      html: analyticsWidgetHtml,
-      // no preferredDisplayMode: under the question it answers, a side panel
-      // takes the numbers away from it (the hosts still offer to expand it)
-      meta: { prefersBorder: true },
+      html: analyticsWidgetHtml(process.env.FRONTEND_URL!),
+      meta: {
+        // the platform icon of a post comes from the app
+        csp: { resourceDomains: [frontendOrigin] },
+        prefersBorder: true,
+        preferredDisplayMode: 'fullscreen',
+      },
     },
     [POSTS_WIDGET_URI]: {
       name: 'Posts',
@@ -153,9 +155,9 @@ export const startMcp = async (app: INestApplication) => {
               : [frontendOrigin],
         },
         prefersBorder: true,
-        // no preferredDisplayMode: a list in the conversation, as it would take
-        // the screen after every post, and postsListTool is also how a post is
-        // found to edit or delete it
+        // created posts open big; postsListTool shares the widget, so a list
+        // opens big too, also the lookup before an edit or post analytics
+        preferredDisplayMode: 'fullscreen',
       },
     },
     ...(UploadFactory.clippingEnabled()

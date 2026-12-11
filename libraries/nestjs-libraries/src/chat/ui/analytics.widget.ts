@@ -5,8 +5,9 @@ export const ANALYTICS_WIDGET_URI = 'ui://postiz/analytics';
 // result of integrationAnalyticsTool / postAnalyticsTool the way the analytics
 // page of the app does (a tile per metric, the chart of the picked tile, the
 // splits), so it never calls the backend. The tile rules mirror
-// analytics.metric.tsx
-export const analyticsWidgetHtml = `<!DOCTYPE html>
+// analytics.metric.tsx. For a post it also shows which post it is (the platform
+// icon comes from the app) and its totals as bars, as a post has no history
+export const analyticsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8" />
@@ -15,7 +16,10 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
   :root { color-scheme: light dark; --bg: #ffffff; --fg: #0e0e0e; --muted: #777b7f; --border: #eaecee; --tile: #f5f7f9; --hover: #eceef1; --accent: #612bd3; --up: #32d583; --down: #f97066; --bad: #cf222e; }
   @media (prefers-color-scheme: dark) { :root { --bg: #1a1919; --fg: #ffffff; --muted: #999999; --border: #2b2b2b; --tile: #1e1d1d; --hover: #252424; --bad: #f85149; } }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 24px; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  /* the padding is on #app, not on body: ChatGPT sizes the frame to the body's
+     content, so a body padding is cut off at the top and the bottom */
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  #app { padding: 24px; }
   #head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
   #head b { font-weight: 600; }
   #head span { color: var(--muted); font-size: 12px; }
@@ -30,6 +34,7 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
   .value { font-size: 24px; line-height: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .context { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 18px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
   .context span { overflow: hidden; text-overflow: ellipsis; }
+  .context:empty { display: none; }
   .context .change { flex-shrink: 0; padding: 0 6px; border-radius: 6px; font-weight: 600; }
   .change.up { color: var(--up); background: rgba(50, 213, 131, 0.1); }
   .change.down { color: var(--down); background: rgba(249, 112, 102, 0.1); }
@@ -47,22 +52,39 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
   #empty { color: var(--muted); }
   #empty:empty, #error:empty { display: none; }
   #error { color: var(--bad); }
+  .card { display: block; width: 100%; margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; text-align: start; font: inherit; color: inherit; background: var(--tile); }
+  button.card { cursor: pointer; }
+  button.card:hover { background: var(--hover); }
+  .who { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
+  .who img { width: 16px; height: 16px; border-radius: 4px; flex-shrink: 0; }
+  .channel { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .when { flex-shrink: 0; color: var(--muted); }
+  .open { margin-left: auto; flex-shrink: 0; color: var(--muted); }
+  .text { margin-top: 6px; white-space: pre-line; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .text:empty { display: none; }
 </style>
 </head>
 <body>
+<div id="app">
   <div id="head"></div>
+  <div id="post"></div>
   <div id="tiles"></div>
   <div id="chart" class="panel" hidden></div>
+  <div id="totals"></div>
   <div id="splits"></div>
   <div id="empty"></div>
   <div id="error"></div>
+</div>
 <script>
 (function () {
   var SVG = 'http://www.w3.org/2000/svg';
+  var FRONTEND = ${JSON.stringify(frontendUrl).replace(/</g, '\\u003c')};
+  var NL = String.fromCharCode(10);
   var nextId = 1;
   var pending = {};
   var days = null;
   var metrics = [];
+  var post = null;
   var picked = -1;
 
   function send(message) { window.parent.postMessage(Object.assign({ jsonrpc: '2.0' }, message), '*'); }
@@ -78,8 +100,10 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
   function resize() { notify('ui/notifications/size-changed', { height: Math.ceil(document.body.getBoundingClientRect().height) }); }
 
   var head = document.getElementById('head');
+  var postBox = document.getElementById('post');
   var tiles = document.getElementById('tiles');
   var chart = document.getElementById('chart');
+  var totals = document.getElementById('totals');
   var splits = document.getElementById('splits');
   var empty = document.getElementById('empty');
   var error = document.getElementById('error');
@@ -95,6 +119,26 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     var node = document.createElementNS(SVG, tag);
     Object.keys(attributes).forEach(function (key) { node.setAttribute(key, attributes[key]); });
     return node;
+  }
+
+  function web(url) { return typeof url === 'string' && /^https?:[/][/]/i.test(url) ? url : null; }
+
+  // The tools send UTC times without the zone. Safari only parses the full ISO
+  // form, so it is completed to one
+  function utc(value) {
+    if (typeof value !== 'string' || !value) return null;
+    var iso = value.trim().replace(' ', 'T');
+    if (/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(iso)) iso += 'T00:00:00';
+    var date = new Date(/[zZ]$|[+-][0-9]{2}:?[0-9]{2}$/.test(iso) ? iso : iso + 'Z');
+    return isNaN(date.getTime()) ? null : date;
+  }
+
+  // The post text is HTML: parsed into an inert document (nothing in it runs or
+  // loads) and shown as text, a line per paragraph
+  function text(html) {
+    var marked = String(html || '').replace(/<[/](p|li|h1|h2|h3)>|<br[^>]*>/gi, function (tag) { return tag + NL; });
+    var parsed = new DOMParser().parseFromString(marked, 'text/html');
+    return (parsed.body.textContent || '').trim();
   }
 
   function num(value) { var n = Number(value); return isFinite(n) ? n : 0; }
@@ -128,6 +172,15 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     return parsed.toLocaleDateString(undefined, options);
   }
 
+  // The day the platform counted the totals, when every metric is a single
+  // total (a post's lifetime counts) of the same day: said once, in the head,
+  // unless the head says "Last N days"
+  function countedOn() {
+    if (days && metrics.some(function (metric) { return isSeries(metric) || metric.previous; })) return '';
+    var dates = metrics.map(function (metric) { return (metric.data || []).length === 1 ? String(metric.data[0].date) : ''; });
+    return dates.length && dates[0] && dates.every(function (date) { return date === dates[0]; }) ? dates[0] : '';
+  }
+
   // The line under a tile's value: the change against the previous period when
   // the platform gave one, otherwise what the value means
   function context(metric, value) {
@@ -157,19 +210,52 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
       return box;
     }
     // a single total (a post's lifetime count): there is no history to chart,
-    // the line says when the platform counted it
+    // the line says when the platform counted it, unless the head already does
     var points = metric.data || [];
-    if (points.length === 1) box.appendChild(el('span', '', 'As of ' + day(points[0].date)));
+    if (points.length === 1 && !countedOn()) box.appendChild(el('span', '', 'As of ' + day(points[0].date)));
     return box;
   }
 
   function renderHead() {
     head.textContent = '';
     if (!metrics.length) return;
-    head.appendChild(el('b', '', 'Analytics'));
+    head.appendChild(el('b', '', post ? 'Post analytics' : 'Analytics'));
     // lifetime totals (most posts) don't cover the period that was asked for
     var periodic = metrics.some(function (metric) { return isSeries(metric) || metric.previous; });
     if (days && periodic) head.appendChild(el('span', '', 'Last ' + days + ' days'));
+    else if (countedOn()) head.appendChild(el('span', '', 'As of ' + day(countedOn())));
+  }
+
+  // which post the analytics are for, like a row of the posts widget
+  function renderPost() {
+    postBox.textContent = '';
+    if (!post) return;
+    var preview = web(post.previewUrl);
+    var card = el(preview ? 'button' : 'div', 'card');
+    var who = el('div', 'who');
+    if (post.platform && /^[a-z0-9-]+$/.test(post.platform)) {
+      var icon = el('img');
+      icon.alt = '';
+      icon.addEventListener('error', function () { if (icon.parentNode) icon.parentNode.removeChild(icon); });
+      icon.src = FRONTEND + '/icons/platforms/' + post.platform + '.png';
+      who.appendChild(icon);
+    }
+    who.appendChild(el('span', 'channel', post.integrationName || post.platform || ''));
+    var date = utc(post.publishDate);
+    if (date) {
+      var options = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+      if (date.getFullYear() !== new Date().getFullYear()) options.year = 'numeric';
+      who.appendChild(el('span', 'when', date.toLocaleString(undefined, options)));
+    }
+    if (preview) {
+      who.appendChild(el('span', 'open', 'Preview ↗'));
+      card.type = 'button';
+      card.title = 'Open the preview of the post';
+      card.addEventListener('click', function () { request('ui/open-link', { url: preview }).catch(function () {}); });
+    }
+    card.appendChild(who);
+    card.appendChild(el('div', 'text', text(post.content)));
+    postBox.appendChild(card);
   }
 
   function renderTiles() {
@@ -276,6 +362,33 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     chart.appendChild(tip);
   }
 
+  // A post's lifetime totals have no history to chart: the counts side by side
+  // instead, as bars against the biggest one. Rates, averages and running
+  // counts (followers) are left out, they are not on the same scale
+  function renderTotals() {
+    totals.textContent = '';
+    if (!post || metrics.some(isSeries)) return;
+    var counts = metrics
+      .filter(function (metric) { return !metric.ratio && !metric.average && metric.aggregation !== 'average' && metric.aggregation !== 'latest'; })
+      .map(function (metric) { return { metric: metric, value: total(metric) }; })
+      .sort(function (a, b) { return b.value - a.value; });
+    if (counts.length < 2 || counts[0].value <= 0) return;
+    var panel = el('div', 'panel');
+    panel.appendChild(el('div', 'title', 'Totals'));
+    counts.forEach(function (item) {
+      var bar = el('div', 'bar');
+      var fill = el('i');
+      fill.style.width = (item.value > 0 ? Math.max(1, Math.round((item.value / counts[0].value) * 100)) : 0) + '%';
+      bar.appendChild(fill);
+      var count = el('span', '', format(item.value, item.metric, true));
+      count.title = format(item.value, item.metric, false);
+      bar.appendChild(el('span', '', item.metric.label));
+      bar.appendChild(count);
+      panel.appendChild(bar);
+    });
+    totals.appendChild(panel);
+  }
+
   function renderSplits() {
     splits.textContent = '';
     metrics.forEach(function (metric) {
@@ -304,8 +417,10 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
 
   function render() {
     renderHead();
+    renderPost();
     renderTiles();
     renderChart();
+    renderTotals();
     renderSplits();
     resize();
   }
@@ -315,6 +430,7 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     var failed = result && result.isError ? 'The analytics could not be loaded.' : output.errors ? String(output.errors) : '';
     // a later result replaces an earlier one, an error included
     metrics = !failed && Array.isArray(output.analytics) ? output.analytics : [];
+    post = !failed && output.post && typeof output.post === 'object' ? output.post : null;
     picked = -1;
     for (var index = 0; index < metrics.length; index++) {
       if (isSeries(metrics[index])) { picked = index; break; }

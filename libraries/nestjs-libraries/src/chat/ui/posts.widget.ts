@@ -14,7 +14,10 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
   :root { color-scheme: light dark; --bg: #ffffff; --fg: #0e0e0e; --muted: #777b7f; --border: #eaecee; --hover: #f4f6f8; --accent: #612bd3; --up: #32d583; --down: #f97066; --bad: #cf222e; }
   @media (prefers-color-scheme: dark) { :root { --bg: #1a1919; --fg: #ffffff; --muted: #999999; --border: #2b2b2b; --hover: #201f1f; --bad: #f85149; } }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 24px; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  /* the padding is on #app, not on body: ChatGPT sizes the frame to the body's
+     content, so a body padding is cut off at the top and the bottom */
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  #app { padding: 24px; }
   #head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
   #head b { font-weight: 600; }
   #head span { color: var(--muted); font-size: 12px; }
@@ -48,10 +51,12 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
 </style>
 </head>
 <body>
+<div id="app">
   <div id="head"></div>
   <div id="posts"></div>
   <div id="empty"></div>
   <div id="error"></div>
+</div>
 <script>
 (function () {
   var FRONTEND = ${JSON.stringify(frontendUrl).replace(/</g, '\\u003c')};
