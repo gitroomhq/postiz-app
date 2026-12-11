@@ -68,6 +68,20 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
     return 10000;
   }
 
+  override handleErrors(body: string, status: number): undefined {
+    // Reddit can answer with a large HTML page: keep only its visible text.
+    console.error(
+      `Reddit request failed (${status}):`,
+      String(body)
+        .replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 2000)
+    );
+    return undefined;
+  }
+
   override async checkValidity(
     posts: Array<ValidityMedia[]>,
     settings: any
