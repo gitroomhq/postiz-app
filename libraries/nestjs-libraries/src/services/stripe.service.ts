@@ -884,11 +884,16 @@ export class StripeService extends PaymentProviderAbstract {
     const customer = await this.getCustomerByOrganizationId(organizationId);
     const [sub] = await this.getLiveSubscriptions(customer);
     const trialing = sub?.status === 'trialing';
+    const latestInvoice = sub?.latest_invoice as Stripe.Invoice | null;
     return {
       renewsAt:
         (trialing ? sub.trial_end : sub?.items.data[0]?.current_period_end) ||
         null,
       trialing,
+      unpaid:
+        sub?.status === 'past_due' ||
+        latestInvoice?.status === 'open' ||
+        latestInvoice?.status === 'uncollectible',
     };
   }
 

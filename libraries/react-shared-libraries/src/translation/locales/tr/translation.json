@@ -1148,5 +1148,6 @@
   "stop": "Durdur",
   "tiktok_music_library_only": "Buraya yalnızca TikTok’un ticari müzik kitaplığındaki popüler parçalar eklenebilir. Diğer TikTok sesleri kullanılamaz.",
   "tiktok_music_preview_unavailable": "Önizleme kullanılamıyor",
-  "instagram_audio_preview_unavailable": "Önizleme kullanılamıyor"
+  "instagram_audio_preview_unavailable": "Önizleme kullanılamıyor",
+  "billing_cancel_unpaid_confirmation": "Son ödemeniz gerçekleşmediği için iptal işlemi hemen yürürlüğe girecek. İptali onayladığınız anda Postiz’e erişiminizi kaybedeceksiniz. Emin misiniz?"
 }

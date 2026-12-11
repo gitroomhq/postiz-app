@@ -1148,5 +1148,6 @@
   "stop": "বন্ধ করুন",
   "tiktok_music_library_only": "এখানে শুধু TikTok-এর বাণিজ্যিক সংগীত লাইব্রেরির ট্রেন্ডিং ট্র্যাকগুলো যোগ করা যাবে। TikTok-এর অন্যান্য সাউন্ড এখানে পাওয়া যায় না।",
   "tiktok_music_preview_unavailable": "প্রিভিউ উপলভ্য নয়",
-  "instagram_audio_preview_unavailable": "প্রিভিউ উপলভ্য নয়"
+  "instagram_audio_preview_unavailable": "প্রিভিউ উপলভ্য নয়",
+  "billing_cancel_unpaid_confirmation": "আপনার সর্বশেষ পেমেন্ট সফল হয়নি, তাই বাতিলের সিদ্ধান্ত অবিলম্বে কার্যকর হবে। আপনি নিশ্চিত করা মাত্রই Postiz-এ আপনার প্রবেশাধিকার হারাবেন। আপনি কি নিশ্চিত?"
 }
