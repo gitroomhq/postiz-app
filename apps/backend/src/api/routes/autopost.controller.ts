@@ -71,7 +71,6 @@ export class AutopostController {
     @Param('id') id: string,
     @Body('active') active: boolean
   ) {
-    // Pausing stays possible on a plan without Auto Post
     if (active) {
       const ability = await this._permissionsService.check(
         org.id,
