@@ -1148,5 +1148,6 @@
   "stop": "Arrêter",
   "tiktok_music_library_only": "Seuls les titres tendance de la bibliothèque musicale commerciale de TikTok peuvent être ajoutés ici. Les autres sons de TikTok ne sont pas disponibles.",
   "tiktok_music_preview_unavailable": "Aperçu indisponible",
-  "instagram_audio_preview_unavailable": "Aperçu indisponible"
+  "instagram_audio_preview_unavailable": "Aperçu indisponible",
+  "billing_cancel_unpaid_confirmation": "Votre dernier paiement a échoué. La résiliation prendra donc effet immédiatement : vous perdrez l’accès à Postiz dès que vous la confirmerez. Souhaitez-vous vraiment résilier votre abonnement ?"
 }

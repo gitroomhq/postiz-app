@@ -1148,5 +1148,6 @@
   "stop": "Stoppen",
   "tiktok_music_library_only": "Hier können nur angesagte Titel aus der kommerziellen Musikbibliothek von TikTok hinzugefügt werden. Andere TikTok-Sounds sind nicht verfügbar.",
   "tiktok_music_preview_unavailable": "Vorschau nicht verfügbar",
-  "instagram_audio_preview_unavailable": "Vorschau nicht verfügbar"
+  "instagram_audio_preview_unavailable": "Vorschau nicht verfügbar",
+  "billing_cancel_unpaid_confirmation": "Deine letzte Zahlung ist fehlgeschlagen. Deshalb wird die Kündigung sofort wirksam: Sobald du sie bestätigst, verlierst du den Zugriff auf Postiz. Bist du sicher?"
 }

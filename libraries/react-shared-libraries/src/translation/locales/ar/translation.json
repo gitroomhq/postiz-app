@@ -1148,5 +1148,6 @@
   "stop": "إيقاف",
   "tiktok_music_library_only": "لا يمكن إرفاق سوى المقاطع الموسيقية الرائجة من مكتبة الموسيقى التجارية على تيك توك هنا. الأصوات الأخرى على تيك توك غير متاحة.",
   "tiktok_music_preview_unavailable": "المعاينة غير متاحة",
-  "instagram_audio_preview_unavailable": "المعاينة غير متاحة"
+  "instagram_audio_preview_unavailable": "المعاينة غير متاحة",
+  "billing_cancel_unpaid_confirmation": "لم تنجح عملية الدفع الأخيرة، لذا سيسري الإلغاء فورًا. ستفقد إمكانية الوصول إلى Postiz بمجرد تأكيد الإلغاء. هل أنت متأكد؟"
 }

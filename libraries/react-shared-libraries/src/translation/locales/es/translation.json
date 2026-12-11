@@ -1148,5 +1148,6 @@
   "stop": "Detener",
   "tiktok_music_library_only": "Aquí solo se pueden adjuntar canciones en tendencia de la biblioteca de música comercial de TikTok. Los demás sonidos de TikTok no están disponibles.",
   "tiktok_music_preview_unavailable": "Vista previa no disponible",
-  "instagram_audio_preview_unavailable": "Vista previa no disponible"
+  "instagram_audio_preview_unavailable": "Vista previa no disponible",
+  "billing_cancel_unpaid_confirmation": "No se pudo procesar tu último pago, por lo que la cancelación será inmediata. Perderás el acceso a Postiz en cuanto la confirmes. ¿Seguro que quieres cancelar?"
 }

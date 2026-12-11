@@ -1148,5 +1148,6 @@
   "stop": "Dừng",
   "tiktok_music_library_only": "Bạn chỉ có thể đính kèm các bản nhạc đang thịnh hành trong thư viện nhạc thương mại của TikTok tại đây. Các âm thanh khác trên TikTok không khả dụng.",
   "tiktok_music_preview_unavailable": "Không thể nghe thử",
-  "instagram_audio_preview_unavailable": "Không thể nghe thử"
+  "instagram_audio_preview_unavailable": "Không thể nghe thử",
+  "billing_cancel_unpaid_confirmation": "Khoản thanh toán gần nhất của bạn không thành công, nên việc hủy sẽ có hiệu lực ngay lập tức: bạn sẽ mất quyền truy cập vào Postiz ngay khi xác nhận. Bạn có chắc chắn muốn hủy không?"
 }

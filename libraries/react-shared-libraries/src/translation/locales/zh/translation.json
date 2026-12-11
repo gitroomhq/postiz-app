@@ -1148,5 +1148,6 @@
   "stop": "停止",
   "tiktok_music_library_only": "此处仅可添加 TikTok 商用音乐库中的热门曲目，无法使用 TikTok 上的其他音频。",
   "tiktok_music_preview_unavailable": "无法试听",
-  "instagram_audio_preview_unavailable": "无法试听"
+  "instagram_audio_preview_unavailable": "无法试听",
+  "billing_cancel_unpaid_confirmation": "您的上一笔付款未成功，因此取消订阅将立即生效。确认后，您将立即无法访问 Postiz。您确定要取消订阅吗？"
 }

@@ -108,7 +108,11 @@ const useCredits = (type: (typeof creditTypes)[number]) => {
 
 const useRenewal = () => {
   const fetch = useFetch();
-  return useSWR<{ renewsAt: number | null; trialing: boolean }>(
+  return useSWR<{
+    renewsAt: number | null;
+    trialing: boolean;
+    unpaid: boolean;
+  }>(
     '/billing/renewal',
     async () => {
       const response = await fetch('/billing/renewal');
@@ -490,6 +494,7 @@ export const MainBillingComponent: FC<{
     setSubscription(sub);
   }, [sub]);
   const loadCredits = useLoadCredits();
+  const { data: renewal } = useRenewal();
   // credits follow the plan stored by the Stripe webhook: wait for it, then
   // show the new plan's totals and credits together
   const showConfirmedPlan = useCallback(
@@ -585,7 +590,14 @@ export const MainBillingComponent: FC<{
           if (
             subscription?.cancelAt ||
             (await deleteDialog(
-              `Are you sure you want to cancel your subscription?
+              `${
+                renewal?.unpaid
+                  ? t(
+                      'billing_cancel_unpaid_confirmation',
+                      'Your last payment did not go through, so cancelling takes effect immediately: you will lose access to Postiz as soon as you confirm, are you sure?'
+                    )
+                  : 'Are you sure you want to cancel your subscription?'
+              }
               ${messages.join(', ')}`,
               'Yes, cancel',
               'Cancel Subscription',
@@ -635,6 +647,10 @@ export const MainBillingComponent: FC<{
                 throw new Error(`status ${response.status}`);
               }
               const { cancel_at } = await response.json();
+              if (!subscription?.cancelAt && renewal?.unpaid) {
+                window.location.reload();
+                return;
+              }
               setSubscription((subs) => ({
                 ...subs!,
                 cancelAt: cancel_at,
@@ -747,7 +763,7 @@ export const MainBillingComponent: FC<{
         }
         setLoading(false);
       },
-    [monthlyOrYearly, subscription, user, utm, paymentAction]
+    [monthlyOrYearly, subscription, user, utm, paymentAction, renewal]
   );
   if (user?.isLifetime) {
     router.replace('/');

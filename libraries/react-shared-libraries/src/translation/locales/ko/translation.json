@@ -1148,5 +1148,6 @@
   "stop": "정지",
   "tiktok_music_library_only": "여기에는 TikTok 상업용 음악 라이브러리의 인기곡만 첨부할 수 있습니다. 다른 TikTok 사운드는 사용할 수 없습니다.",
   "tiktok_music_preview_unavailable": "미리 듣기 불가",
-  "instagram_audio_preview_unavailable": "미리 듣기 불가"
+  "instagram_audio_preview_unavailable": "미리 듣기 불가",
+  "billing_cancel_unpaid_confirmation": "최근 결제가 처리되지 않아 구독을 취소하면 즉시 적용됩니다. 취소를 확인하는 즉시 Postiz를 이용할 수 없게 됩니다. 정말 취소하시겠습니까?"
 }

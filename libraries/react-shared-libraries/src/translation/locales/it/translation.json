@@ -1148,5 +1148,6 @@
   "stop": "Interrompi",
   "tiktok_music_library_only": "Qui puoi aggiungere solo brani di tendenza dalla libreria musicale commerciale di TikTok. Gli altri suoni di TikTok non sono disponibili.",
   "tiktok_music_preview_unavailable": "Anteprima non disponibile",
-  "instagram_audio_preview_unavailable": "Anteprima non disponibile"
+  "instagram_audio_preview_unavailable": "Anteprima non disponibile",
+  "billing_cancel_unpaid_confirmation": "Il tuo ultimo pagamento non è andato a buon fine, quindi l’annullamento avrà effetto immediato: perderai l’accesso a Postiz non appena confermerai. Vuoi procedere?"
 }
