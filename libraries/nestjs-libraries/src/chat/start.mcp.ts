@@ -135,7 +135,9 @@ export const startMcp = async (app: INestApplication) => {
       name: 'Analytics',
       description: 'The analytics of a channel or of a post, as tiles and a chart',
       html: analyticsWidgetHtml,
-      meta: { prefersBorder: true, preferredDisplayMode: 'fullscreen' },
+      // no preferredDisplayMode: under the question it answers, a side panel
+      // takes the numbers away from it (the hosts still offer to expand it)
+      meta: { prefersBorder: true },
     },
     [POSTS_WIDGET_URI]: {
       name: 'Posts',

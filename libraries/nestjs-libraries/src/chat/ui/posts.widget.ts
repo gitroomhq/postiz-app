@@ -14,14 +14,14 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
   :root { color-scheme: light dark; --bg: #ffffff; --fg: #0e0e0e; --muted: #777b7f; --border: #eaecee; --hover: #f4f6f8; --accent: #612bd3; --up: #32d583; --down: #f97066; --bad: #cf222e; }
   @media (prefers-color-scheme: dark) { :root { --bg: #1a1919; --fg: #ffffff; --muted: #999999; --border: #2b2b2b; --hover: #201f1f; --bad: #f85149; } }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   #head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 4px; }
   #head b { font-weight: 600; }
   #head span { color: var(--muted); font-size: 12px; }
   #head:empty { display: none; }
-  .day { margin: 12px 0 4px; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
-  .post { display: flex; gap: 12px; width: 100%; margin: 0; padding: 10px; border: 1px solid var(--border); border-radius: 8px; text-align: start; font: inherit; color: inherit; background: var(--bg); }
-  .post + .post { margin-top: 6px; }
+  .day { margin: 16px 0 6px; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  .post { display: flex; gap: 12px; width: 100%; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 8px; text-align: start; font: inherit; color: inherit; background: var(--bg); }
+  .post + .post { margin-top: 8px; }
   button.post { cursor: pointer; }
   button.post:hover { background: var(--hover); }
   .time { flex-shrink: 0; width: 64px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }

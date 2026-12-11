@@ -15,14 +15,14 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
   :root { color-scheme: light dark; --bg: #ffffff; --fg: #0e0e0e; --muted: #777b7f; --border: #eaecee; --tile: #f5f7f9; --hover: #eceef1; --accent: #612bd3; --up: #32d583; --down: #f97066; --bad: #cf222e; }
   @media (prefers-color-scheme: dark) { :root { --bg: #1a1919; --fg: #ffffff; --muted: #999999; --border: #2b2b2b; --tile: #1e1d1d; --hover: #252424; --bad: #f85149; } }
   * { box-sizing: border-box; }
-  body { margin: 0; padding: 16px; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+  body { margin: 0; padding: 24px; background: var(--bg); color: var(--fg); font: 14px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
   #head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; }
   #head b { font-weight: 600; }
   #head span { color: var(--muted); font-size: 12px; }
   #head:empty { display: none; }
-  #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  #tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
   #tiles:empty { display: none; }
-  .tile { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 14px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; text-align: start; font: inherit; color: inherit; background: var(--tile); }
+  .tile { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; padding: 16px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; text-align: start; font: inherit; color: inherit; background: var(--tile); }
   button.tile { cursor: pointer; }
   button.tile:hover, .tile.on { background: var(--hover); }
   .tile.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); }
@@ -33,7 +33,7 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
   .context .change { flex-shrink: 0; padding: 0 6px; border-radius: 6px; font-weight: 600; }
   .change.up { color: var(--up); background: rgba(50, 213, 131, 0.1); }
   .change.down { color: var(--down); background: rgba(249, 112, 102, 0.1); }
-  .panel { position: relative; margin-top: 12px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+  .panel { position: relative; margin-top: 16px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; }
   .panel .title { font-weight: 600; font-size: 13px; margin-bottom: 8px; }
   #chart svg { display: block; width: 100%; height: 220px; overflow: visible; touch-action: pan-y; }
   #chart text { fill: var(--muted); font-size: 11px; }
@@ -152,7 +152,14 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     var parts = ((metric.breakdowns || [])[0] || {}).values || [];
     var sum = parts.reduce(function (all, p) { return all + num(p.total); }, 0);
     var biggest = parts.slice().sort(function (a, b) { return num(b.total) - num(a.total); })[0];
-    if (biggest && sum) box.appendChild(el('span', '', biggest.label + ' ' + Math.round((num(biggest.total) / sum) * 100) + '%'));
+    if (biggest && sum) {
+      box.appendChild(el('span', '', biggest.label + ' ' + Math.round((num(biggest.total) / sum) * 100) + '%'));
+      return box;
+    }
+    // a single total (a post's lifetime count): there is no history to chart,
+    // the line says when the platform counted it
+    var points = metric.data || [];
+    if (points.length === 1) box.appendChild(el('span', '', 'As of ' + day(points[0].date)));
     return box;
   }
 
@@ -160,7 +167,9 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     head.textContent = '';
     if (!metrics.length) return;
     head.appendChild(el('b', '', 'Analytics'));
-    if (days) head.appendChild(el('span', '', 'Last ' + days + ' days'));
+    // lifetime totals (most posts) don't cover the period that was asked for
+    var periodic = metrics.some(function (metric) { return isSeries(metric) || metric.previous; });
+    if (days && periodic) head.appendChild(el('span', '', 'Last ' + days + ' days'));
   }
 
   function renderTiles() {
@@ -193,7 +202,7 @@ export const analyticsWidgetHtml = `<!DOCTYPE html>
     chart.hidden = !metric;
     if (!metric) return;
     var values = metric.data.map(function (p) { return num(p.total); });
-    var width = Math.max(chart.clientWidth - 24, 200);
+    var width = Math.max(chart.clientWidth - 32, 200);
     var height = 220;
     var left = 44;
     var right = 8;
