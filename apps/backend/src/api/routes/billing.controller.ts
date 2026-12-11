@@ -195,6 +195,7 @@ export class BillingController {
   }
 
   @Get('/')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   getCurrentBilling(@GetOrgFromRequest() org: Organization) {
     return this._paymentService.getSubscription(org.id);
   }

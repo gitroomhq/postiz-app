@@ -563,14 +563,21 @@ export class OAuthService {
     const {
       organizationId,
       organization: { paymentId },
+      user,
     } = await this._oauthRepository.exchangeCodeForToken(
       auth.id,
       encryptedToken
     );
 
+    const role = user.organizations.find(
+      (p) => p.organizationId === organizationId
+    )?.role;
+    const canSeeBilling =
+      user.isSuperAdmin || role === 'ADMIN' || role === 'SUPERADMIN';
+
     return {
       id: organizationId,
-      cus: paymentId,
+      ...(canSeeBilling ? { cus: paymentId } : {}),
       access_token: token,
       token_type: 'bearer',
       scope: this.grantedScope(app),
