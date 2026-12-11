@@ -9,6 +9,8 @@ import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/provi
 import { Integration } from '@prisma/client';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 import { POSTS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import {
   ValidUrlExtension,
   ValidUrlPath,
@@ -58,6 +60,8 @@ export const toMedia = (
         thumbnail: a.thumbnail,
         thumbnailTimestamp: a.thumbnailTimestamp,
       };
+
+dayjs.extend(utc);
 
 @Injectable()
 export class IntegrationSchedulePostTool implements AgentToolInterface {
@@ -180,6 +184,15 @@ If validation fails, the result contains output.errors describing what to fix; t
                 .nullable()
                 .optional()
                 .describe("The channel's profile picture URL, null when it has none"),
+              // what was created, for the posts widget: hosts don't all send
+              // the tool input to the widget
+              publishDate: z.string().optional().describe('UTC time'),
+              type: z.enum(['draft', 'schedule', 'now']).optional(),
+              content: z.string().optional().describe('The content of the post'),
+              attachments: z
+                .array(attachment)
+                .optional()
+                .describe('The media of the post'),
             })
           )
           .or(z.object({ errors: z.string() })),
@@ -306,6 +319,10 @@ If validation fails, the result contains output.errors describing what to fix; t
               integrationName: integration.name,
               platform: integration.providerIdentifier,
               integrationPicture: integration.picture || null,
+              publishDate: dayjs.utc(post.date).format('YYYY-MM-DDTHH:mm:ss'),
+              type: post.type,
+              content: post.postsAndComments[0]?.content || '',
+              attachments: post.postsAndComments[0]?.attachments || [],
             }))
           );
         }

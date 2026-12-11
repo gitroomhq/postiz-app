@@ -3,8 +3,8 @@ export const POSTS_WIDGET_URI = 'ui://postiz/posts';
 // MCP Apps (SEP-1865) widget, same shape as the upload widget: a single
 // self-contained HTML document in the host's sandboxed iframe. It shows the
 // posts of postsListTool, or the ones schedulePostTool just created, by day,
-// and opens a post's preview page on a click. It never calls the backend: a
-// created post's text and pictures come from the tool input the host sends.
+// and opens a post's preview page on a click. It never calls the backend:
+// everything comes in the tool result (the input only names the listed window).
 // A post sent to several channels is one row (each channel is its own post),
 // the colors, the time zone and the display mode come from the host context
 export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
@@ -145,8 +145,6 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
   var parsed = {};
   var formatters = {};
   var clocks = {};
-  var inputTimer = 0;
-  var gaveUp = false;
   function web(url) { return typeof url === 'string' && /^https?:[/][/]/i.test(url) ? url : null; }
 
   function send(message) { window.parent.postMessage(Object.assign({ jsonrpc: '2.0' }, message), '*'); }
@@ -315,23 +313,16 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
     };
   }
 
-  // schedulePostTool answers a post per channel entry of the request, in the
-  // order of the request: each one takes the first entry of its channel left
+  // the schedule tool answers each post it created, with its date, type,
+  // text and media (hosts don't all send the tool input)
   function fromCreated(created) {
-    var asked = (input && Array.isArray(input.socialPost) ? input.socialPost : []).slice();
     return created.map(function (post) {
-      var at = -1;
-      for (var index = 0; index < asked.length; index++) {
-        if (asked[index] && asked[index].integrationId === post.integration) { at = index; break; }
-      }
-      var entry = at === -1 ? null : asked.splice(at, 1)[0];
-      var first = (entry && entry.postsAndComments && entry.postsAndComments[0]) || {};
       return {
         id: post.postId,
-        date: entry ? utc(entry.date) : null,
-        state: entry ? own(TYPES, entry.type) : null,
-        text: text(first.content),
-        picture: picture(first.attachments),
+        date: utc(post.publishDate),
+        state: own(TYPES, post.type) || null,
+        text: text(post.content),
+        picture: picture(post.attachments),
         platform: post.platform,
         channel: post.integrationName,
         channelId: post.integration,
@@ -357,7 +348,7 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
     var byKey = {};
     var groups = [];
     unique.forEach(function (item) {
-      // without a date (a created post before its input) nothing says two are one
+      // without a date nothing says two are one
       var key = item.date ? Math.floor(item.date.getTime() / 60000) + '|' + item.text.replace(SPACES, ' ') : 'id|' + (item.id || unique.indexOf(item));
       var group = own(byKey, key);
       if (!group) {
@@ -640,12 +631,6 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
     if (!result) return;
     var output = (result.structuredContent || {}).output;
     var broken = result.isError || !output || (!Array.isArray(output) && !Array.isArray(output.posts));
-    // created posts take their date and text from the tool input: the loading
-    // rows stay until it comes, or 2 seconds when the host doesn't send it
-    if (!broken && Array.isArray(output) && !input && !gaveUp) {
-      if (!inputTimer) inputTimer = setTimeout(function () { gaveUp = true; render(); }, 2000);
-      return;
-    }
     // the button that had the focus gets it back once the rows are rebuilt
     var focused = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-focus');
     head.textContent = '';
@@ -726,7 +711,7 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
       else waiting.resolve(data.result);
       return;
     }
-    // the input can come after the result, either one renders what is known
+    // the input (the listed window) can come after the result
     if (data.method === 'ui/notifications/tool-input') {
       input = (data.params && data.params.arguments) || {};
       built = null;
