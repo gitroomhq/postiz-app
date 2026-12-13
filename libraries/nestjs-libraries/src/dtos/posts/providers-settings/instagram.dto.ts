@@ -80,4 +80,12 @@ export class InstagramDto {
       'Labels the post as AI generated (Instagram shows the "AI info" label). Works for posts, reels, carousels and stories.',
   })
   made_with_ai?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
+  @JSONSchema({
+    description:
+      'Adds the "Paid partnership" label to the post. Only for Instagram channels connected with Facebook Business (provider "instagram"); ignored for Instagram Standalone. Requires branded content tools to be enabled on the Instagram account.',
+  })
+  paid_partnership?: boolean;
 }
