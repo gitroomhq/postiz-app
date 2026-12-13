@@ -68,7 +68,10 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
     return 10000;
   }
 
-  override handleErrors(body: string, status: number): undefined {
+  override handleErrors(
+    body: string,
+    status: number
+  ): { type: 'retry'; value: string } | undefined {
     // Reddit can answer with a large HTML page: keep only its visible text.
     console.error(
       `Reddit request failed (${status}):`,
@@ -79,6 +82,14 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
         .trim()
         .slice(0, 2000)
     );
+
+    if (body.indexOf('blocked by network security') > -1) {
+      return {
+        type: 'retry' as const,
+        value: 'Reddit blocked the request, please try again',
+      };
+    }
+
     return undefined;
   }
 
@@ -202,10 +213,6 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
 
   private async uploadFileToReddit(accessToken: string, path: string) {
     const mimeType = lookup(path);
-    const formData = new FormData();
-    formData.append('filepath', path.split('/').pop());
-    formData.append('mimetype', mimeType || 'application/octet-stream');
-
     const {
       args: { action, fields },
     } = await (
@@ -215,8 +222,12 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: formData,
+          body: new URLSearchParams({
+            filepath: path.split('/').pop()!,
+            mimetype: mimeType || 'application/octet-stream',
+          }),
         },
         'reddit',
         0,
