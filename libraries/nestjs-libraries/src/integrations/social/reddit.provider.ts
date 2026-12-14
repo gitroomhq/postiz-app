@@ -81,7 +81,8 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
 
   override handleErrors(
     body: string,
-    status: number
+    status: number,
+    url?: string
   ): { type: 'retry'; value: string } | undefined {
     // Reddit can answer with a large HTML page: keep only its visible text.
     console.error(
@@ -91,7 +92,8 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
         .replace(/<[^>]+>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim()
-        .slice(0, 2000)
+        .slice(0, 2000),
+      url ? `(${url})` : ''
     );
 
     if (body.indexOf('blocked by network security') > -1) {
@@ -114,6 +116,15 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
       )
     ) {
       return 'When posting a media post, you must attached exactly one media file.';
+    }
+
+    if (
+      posts?.[0]?.length &&
+      settings?.subreddit?.some(
+        (p: any) => p?.value?.type === 'self' || p?.value?.type === 'link'
+      )
+    ) {
+      return 'To attach media, set the post type of every subreddit to Media.';
     }
 
     if (
