@@ -592,6 +592,8 @@
   "billing_downgrade": "Rétrograder",
   "billing_switch_to_yearly": "Passer à l'annuel",
   "billing_switch_to_monthly": "Passer au mensuel",
+  "billing_team_members_lose_access": "Les membres de votre équipe perdront l’accès à votre organisation jusqu’à ce que vous repassiez à une formule qui inclut les membres de l’équipe.",
+  "billing_yearly_to_monthly_credit": "Le solde inutilisé de votre abonnement annuel est converti en crédit sur votre compte. Ce crédit sert à régler vos factures mensuelles jusqu’à épuisement. Le montant n’est pas remboursé sur votre carte. Si vous souhaitez demander un remboursement, contactez l’assistance avant de changer de formule.",
   "billing_purchase": "Acheter",
   "billing_downgrade_on": "Rétrogradation le {{date}}",
   "billing_payment_method": "Moyen de paiement",

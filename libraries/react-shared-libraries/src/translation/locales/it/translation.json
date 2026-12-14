@@ -592,6 +592,8 @@
   "billing_downgrade": "Effettua il downgrade",
   "billing_switch_to_yearly": "Passa all'annuale",
   "billing_switch_to_monthly": "Passa al mensile",
+  "billing_team_members_lose_access": "I membri del tuo team perderanno l’accesso alla tua organizzazione finché non passerai a un piano che includa di nuovo i membri del team.",
+  "billing_yearly_to_monthly_credit": "Il saldo residuo del tuo piano annuale verrà convertito in credito sul tuo account e utilizzato per pagare gli addebiti mensili fino a esaurimento. Non verrà rimborsato sulla tua carta. Se vuoi richiedere un rimborso, contatta l’assistenza prima di cambiare piano.",
   "billing_purchase": "Acquista",
   "billing_downgrade_on": "Downgrade il {{date}}",
   "billing_payment_method": "Metodo di pagamento",

@@ -592,6 +592,8 @@
   "billing_downgrade": "Downgrade",
   "billing_switch_to_yearly": "Switch to yearly",
   "billing_switch_to_monthly": "Switch to monthly",
+  "billing_team_members_lose_access": "Your team members will lose access to your organization until you move to a plan that includes team members again.",
+  "billing_yearly_to_monthly_credit": "Your unused yearly balance becomes account credit and pays for your monthly billing until it runs out. It isn't refunded to your card. To ask for a refund, contact support before switching.",
   "billing_purchase": "Purchase",
   "billing_downgrade_on": "Downgrade on {{date}}",
   "billing_payment_method": "Payment method",

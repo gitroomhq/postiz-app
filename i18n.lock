@@ -596,6 +596,8 @@ checksums:
     billing_downgrade: 91f6c79623592b9dc186159b3b665b65
     billing_switch_to_yearly: 4c70dcc918ed45af62c8374117aa1a16
     billing_switch_to_monthly: dc4ca8b36aa6d3b6fef9a65c9ade75cf
+    billing_team_members_lose_access: e8e0bc10aea9b993063ba0808612ac3a
+    billing_yearly_to_monthly_credit: ab8f17f299faa01a2a387c1a6243782b
     billing_purchase: 8047e4f1fa2c312dde88dc0f7003eb4b
     billing_downgrade_on: 23e133b7c3a3098b7a27d3b304708e32
     billing_payment_method: 84bb851608b200dc843c7801218ca039

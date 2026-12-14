@@ -592,6 +592,8 @@
   "billing_downgrade": "ダウングレード",
   "billing_switch_to_yearly": "年額に切り替え",
   "billing_switch_to_monthly": "月額に切り替え",
+  "billing_team_members_lose_access": "チームメンバーが利用できるプランに再度切り替えるまで、チームメンバーはお客様の組織にアクセスできなくなります。",
+  "billing_yearly_to_monthly_credit": "年額プランの未使用分はアカウントのクレジットに変換され、残高がなくなるまで月々のお支払いに充当されます。カードへの返金は行われません。返金をご希望の場合は、プランを切り替える前にサポートにお問い合わせください。",
   "billing_purchase": "購入",
   "billing_downgrade_on": "{{date}}にダウングレード",
   "billing_payment_method": "支払い方法",
