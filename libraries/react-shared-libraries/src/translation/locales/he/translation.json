@@ -1150,5 +1150,12 @@
   "tiktok_music_library_only": "כאן אפשר לצרף רק רצועות פופולריות מספריית המוזיקה המסחרית של TikTok. צלילים אחרים מ-TikTok אינם זמינים.",
   "tiktok_music_preview_unavailable": "תצוגה מקדימה אינה זמינה",
   "instagram_audio_preview_unavailable": "תצוגה מקדימה אינה זמינה",
-  "billing_cancel_unpaid_confirmation": "התשלום האחרון שלך לא עבר, ולכן הביטול ייכנס לתוקף מיד. הגישה שלך ל-Postiz תיחסם עם אישור הביטול. האם לבטל?"
+  "billing_cancel_unpaid_confirmation": "התשלום האחרון שלך לא עבר, ולכן הביטול ייכנס לתוקף מיד. הגישה שלך ל-Postiz תיחסם עם אישור הביטול. האם לבטל?",
+  "impersonating": "פעולה בשם:",
+  "impersonated_user": "המשתמש שבשמו פועלים",
+  "email": "דוא״ל",
+  "organization": "ארגון",
+  "role": "תפקיד",
+  "plan": "מסלול",
+  "auth_method": "שיטת אימות"
 }

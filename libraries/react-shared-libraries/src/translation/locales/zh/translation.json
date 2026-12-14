@@ -1150,5 +1150,12 @@
   "tiktok_music_library_only": "此处仅可添加 TikTok 商用音乐库中的热门曲目，无法使用 TikTok 上的其他音频。",
   "tiktok_music_preview_unavailable": "无法试听",
   "instagram_audio_preview_unavailable": "无法试听",
-  "billing_cancel_unpaid_confirmation": "您的上一笔付款未成功，因此取消订阅将立即生效。确认后，您将立即无法访问 Postiz。您确定要取消订阅吗？"
+  "billing_cancel_unpaid_confirmation": "您的上一笔付款未成功，因此取消订阅将立即生效。确认后，您将立即无法访问 Postiz。您确定要取消订阅吗？",
+  "impersonating": "正在以此用户身份操作：",
+  "impersonated_user": "被模拟的用户",
+  "email": "电子邮箱",
+  "organization": "组织",
+  "role": "角色",
+  "plan": "套餐",
+  "auth_method": "身份验证方式"
 }

@@ -586,6 +586,51 @@ const ManageBilling = () => {
   );
 };
 
+const ImpersonatedUser = () => {
+  const { openModal } = useModals();
+  const user = useUser();
+  const t = useT();
+
+  const handleClick = useCallback(() => {
+    openModal({
+      title: t('impersonated_user', 'Impersonated User'),
+      children: () => (
+        <div className="flex flex-col gap-[8px]">
+          {[
+            [t('user_id', 'User ID'), user?.id],
+            [t('name', 'Name'), user?.name],
+            [t('email', 'Email'), user?.email],
+            [t('organization', 'Organization'), user?.orgName],
+            [t('role', 'Role'), user?.role],
+            [t('plan', 'Plan'), user?.tier?.current],
+            [
+              t('auth_method', 'Auth Method'),
+              user?.providerName === 'LOCAL' ? 'PASSWORD' : user?.providerName,
+            ],
+          ].map(([label, value]) => (
+            <div key={label} className="flex gap-[8px]">
+              <div className="w-[120px] shrink-0">{label}</div>
+              <div className="break-all">{value || '-'}</div>
+            </div>
+          ))}
+        </div>
+      ),
+    });
+  }, [user]);
+
+  return (
+    <div className="whitespace-nowrap">
+      {t('impersonating', 'Impersonating:')}{' '}
+      <span
+        className="underline cursor-pointer max-w-[250px] inline-block truncate align-bottom"
+        onClick={handleClick}
+      >
+        {user?.email || user?.id}
+      </span>
+    </div>
+  );
+};
+
 export const Subscription = () => {
   const fetch = useFetch();
   const t = useT();
@@ -1562,6 +1607,10 @@ export const Impersonate = () => {
         orgName: curr?.organization?.name,
         role: curr?.role,
         tier: curr?.organization?.subscription?.subscriptionTier || 'FREE',
+        providerName:
+          curr?.user?.providerName === 'LOCAL'
+            ? 'PASSWORD'
+            : curr?.user?.providerName,
       }),
       []
     );
@@ -1577,9 +1626,7 @@ export const Impersonate = () => {
           <div className="relative z-[1]">
             {user?.impersonate ? (
               <div className="text-center flex justify-center items-center gap-[10px] mobile:flex-wrap">
-                <div className="whitespace-nowrap">
-                  {t('currently_impersonating', 'Currently Impersonating')}
-                </div>
+                <ImpersonatedUser />
                 <div>
                   <div
                     className="px-[10px] rounded-[4px] bg-red-500 text-white cursor-pointer"
@@ -1630,7 +1677,7 @@ export const Impersonate = () => {
                   >
                     {t('user_1', 'user:')}
                     {user?.id?.split('-')?.at(-1)} - {user?.name} - {user?.email}{' '}
-                    - {user?.orgName} ({user?.role} / {user?.tier})
+                    - {user?.orgName} ({user?.role} / {user?.tier} / {user?.providerName})
                   </div>
                 ))}
               </div>
