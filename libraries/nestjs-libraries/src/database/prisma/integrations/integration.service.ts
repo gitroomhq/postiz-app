@@ -337,14 +337,19 @@ export class IntegrationService {
       oldInternalId
     );
 
+    if (!existing) {
+      throw new NotEnoughScopes(
+        'Please refresh the channel that needs to be refreshed'
+      );
+    }
+
     if (
-      !existing ||
       this._integrationManager.getMigrationTarget(
         existing.providerIdentifier
       ) !== newProvider
     ) {
       throw new NotEnoughScopes(
-        'Please refresh the channel that needs to be refreshed'
+        `Please connect the same account (@${existing.profile}) that needs to be refreshed`
       );
     }
 
