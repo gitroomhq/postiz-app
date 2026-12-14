@@ -244,6 +244,25 @@ export class IntegrationService {
     );
   }
 
+  // A channel that works but would gain features from a reconnect
+  reconnectSuggested(
+    integration: Pick<
+      Integration,
+      | 'scopes'
+      | 'providerIdentifier'
+      | 'disabled'
+      | 'refreshNeeded'
+      | 'inBetweenSteps'
+    >
+  ) {
+    return (
+      !integration.disabled &&
+      !integration.refreshNeeded &&
+      !integration.inBetweenSteps &&
+      !!this.missingFeatures(integration).length
+    );
+  }
+
   // The features a reconnect would add to a channel
   missingFeatures(integration: Pick<Integration, 'scopes' | 'providerIdentifier'>) {
     const granted = this.getGrantedScopes(integration);
