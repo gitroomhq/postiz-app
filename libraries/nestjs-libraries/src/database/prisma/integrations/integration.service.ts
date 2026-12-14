@@ -220,7 +220,8 @@ export class IntegrationService {
 
   // The permissions a channel has: the ones it was connected with, or for
   // channels connected before they were saved, the required ones (a connect
-  // without them fails)
+  // without them fails) except those a reconnect feature needs: these were
+  // added after it was connected
   getGrantedScopes(integration: Pick<Integration, 'scopes' | 'providerIdentifier'>) {
     try {
       const scopes = JSON.parse(integration.scopes || 'null');
@@ -231,11 +232,37 @@ export class IntegrationService {
       /** saved before **/
     }
 
+    const provider = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+    return (provider?.scopes || []).filter(
+      (scope) =>
+        !(provider?.features || []).some(
+          (feature) =>
+            feature.pages?.length && feature.scopes.includes(scope)
+        )
+    );
+  }
+
+  // The features a reconnect would add to a channel
+  missingFeatures(integration: Pick<Integration, 'scopes' | 'providerIdentifier'>) {
+    const granted = this.getGrantedScopes(integration);
     return (
       this._integrationManager.getSocialIntegration(
         integration.providerIdentifier
-      )?.scopes || []
-    );
+      )?.features || []
+    )
+      .filter(
+        (feature) =>
+          feature.pages?.length &&
+          !feature.scopes.every((s) => granted.includes(s))
+      )
+      .map(({ key, title, description, pages }) => ({
+        key,
+        title,
+        description,
+        pages,
+      }));
   }
 
   updateIntegrationGroup(org: string, id: string, group: string) {

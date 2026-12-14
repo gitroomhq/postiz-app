@@ -1150,5 +1150,9 @@
   "tiktok_music_library_only": "Seuls les titres tendance de la bibliothèque musicale commerciale de TikTok peuvent être ajoutés ici. Les autres sons de TikTok ne sont pas disponibles.",
   "tiktok_music_preview_unavailable": "Aperçu indisponible",
   "instagram_audio_preview_unavailable": "Aperçu indisponible",
-  "billing_cancel_unpaid_confirmation": "Votre dernier paiement a échoué. La résiliation prendra donc effet immédiatement : vous perdrez l’accès à Postiz dès que vous la confirmerez. Souhaitez-vous vraiment résilier votre abonnement ?"
+  "billing_cancel_unpaid_confirmation": "Votre dernier paiement a échoué. La résiliation prendra donc effet immédiatement : vous perdrez l’accès à Postiz dès que vous la confirmerez. Souhaitez-vous vraiment résilier votre abonnement ?",
+  "reconnect_suggested": "Reconnexion conseillée. Cliquez pour savoir pourquoi.",
+  "reconnect_suggested_title": "Reconnecter {{name}}",
+  "reconnect_suggested_description": "Ce canal continue de fonctionner normalement. En le reconnectant, vous bénéficierez des nouveautés publiées depuis sa connexion :",
+  "reconnect_for_updates": "Reconnectez-vous pour bénéficier des dernières mises à jour"
 }

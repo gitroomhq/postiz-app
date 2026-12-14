@@ -1150,5 +1150,9 @@
   "tiktok_music_library_only": "ここで追加できるのは、TikTokの商用楽曲ライブラリでトレンドになっている楽曲のみです。その他のTikTokの音源は利用できません。",
   "tiktok_music_preview_unavailable": "プレビューできません",
   "instagram_audio_preview_unavailable": "プレビューできません",
-  "billing_cancel_unpaid_confirmation": "前回のお支払いが完了しなかったため、解約は即時に適用されます。解約を確定すると、すぐにPostizをご利用いただけなくなります。本当に解約しますか？"
+  "billing_cancel_unpaid_confirmation": "前回のお支払いが完了しなかったため、解約は即時に適用されます。解約を確定すると、すぐにPostizをご利用いただけなくなります。本当に解約しますか？",
+  "reconnect_suggested": "再接続をおすすめします。理由を確認するにはクリックしてください。",
+  "reconnect_suggested_title": "{{name}}を再接続",
+  "reconnect_suggested_description": "このチャンネルはそのまま引き続きご利用いただけます。再接続すると、接続後にリリースされた以下の機能が追加されます：",
+  "reconnect_for_updates": "最新のアップデートを適用するために再接続"
 }

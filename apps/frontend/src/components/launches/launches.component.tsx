@@ -30,6 +30,10 @@ import { GeneratorComponent } from './generator/generator';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { NewPost } from '@gitroom/frontend/components/launches/new.post';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  suggestedFeatures,
+  useReconnectSuggested,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import useCookie from 'react-use-cookie';
 import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
@@ -348,6 +352,7 @@ export const MenuComponent: FC<
   } = props;
   const user = useUser();
   const t = useT();
+  const reconnectSuggested = useReconnectSuggested('calendar');
   const [collected, drag, dragPreview] = useDrag(() => ({
     type: 'menu',
     item: {
@@ -401,6 +406,19 @@ export const MenuComponent: FC<
               !
             </div>
             <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
+          </div>
+        )}
+        {!!suggestedFeatures('calendar', integration as any).length && (
+          <div
+            className="bg-amber-600 text-white font-bold w-[15px] h-[15px] rounded-full -start-[7px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center cursor-pointer"
+            data-tooltip-id="tooltip"
+            data-tooltip-content={t(
+              'reconnect_suggested',
+              'Reconnect suggested, click to see why.'
+            )}
+            onClick={reconnectSuggested(integration as any)}
+          >
+            ↻
           </div>
         )}
         <ImageWithFallback

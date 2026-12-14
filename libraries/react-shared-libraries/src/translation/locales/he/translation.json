@@ -1150,5 +1150,9 @@
   "tiktok_music_library_only": "כאן אפשר לצרף רק רצועות פופולריות מספריית המוזיקה המסחרית של TikTok. צלילים אחרים מ-TikTok אינם זמינים.",
   "tiktok_music_preview_unavailable": "תצוגה מקדימה אינה זמינה",
   "instagram_audio_preview_unavailable": "תצוגה מקדימה אינה זמינה",
-  "billing_cancel_unpaid_confirmation": "התשלום האחרון שלך לא עבר, ולכן הביטול ייכנס לתוקף מיד. הגישה שלך ל-Postiz תיחסם עם אישור הביטול. האם לבטל?"
+  "billing_cancel_unpaid_confirmation": "התשלום האחרון שלך לא עבר, ולכן הביטול ייכנס לתוקף מיד. הגישה שלך ל-Postiz תיחסם עם אישור הביטול. האם לבטל?",
+  "reconnect_suggested": "מומלץ להתחבר מחדש. לחצו כדי לראות למה.",
+  "reconnect_suggested_title": "חיבור מחדש של {{name}}",
+  "reconnect_suggested_description": "הערוץ הזה ממשיך לפעול כרגיל. חיבורו מחדש יוסיף את מה שיצא מאז שחובר:",
+  "reconnect_for_updates": "התחברו מחדש כדי לקבל את העדכונים האחרונים"
 }

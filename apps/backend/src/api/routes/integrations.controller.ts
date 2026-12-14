@@ -170,6 +170,8 @@ export class IntegrationsController {
             additionalSettings: p.additionalSettings || '[]',
             // the automation actions this channel's permissions allow
             automations: this._automationService.channelActions(p),
+            // what a reconnect would add to this channel
+            missingFeatures: this._integrationService.missingFeatures(p),
           };
         })
       ),
