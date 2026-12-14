@@ -837,6 +837,10 @@ export class InstagramProvider
         : ``;
     const isTrialReel = this.assetBoolean(firstPost.settings.is_trial_reel);
     const madeWithAi = this.assetBoolean(firstPost.settings.made_with_ai);
+    // is_paid_partnership is only available with Facebook Login
+    const paidPartnership =
+      type === 'graph.facebook.com' &&
+      this.assetBoolean(firstPost.settings.paid_partnership);
     const medias = await Promise.all(
       firstPost?.media?.map(async (m) => {
         const caption =
@@ -893,6 +897,9 @@ export class InstagramProvider
         const itemAiGenerated =
           madeWithAi && !isCarousel ? `&is_ai_generated=true` : ``;
 
+        const itemPaidPartnership =
+          paidPartnership && !isCarousel ? `&is_paid_partnership=true` : ``;
+
         // audio_configuration is only supported for Reels (single video, not a story)
         // and only with Facebook Login (not Instagram Login / graph.instagram.com)
         const audioConfiguration =
@@ -924,7 +931,7 @@ export class InstagramProvider
           try {
             ({ id: photoId } = await (
               await this.fetch(
-                `https://${type}/${META_GRAPH_API_VERSION}/${id}/media?${mediaType}${altText}${isCarousel}${itemCollaborators}${itemAiGenerated}${trialParams}${audioConfiguration}&access_token=${accessToken}${caption}`,
+                `https://${type}/${META_GRAPH_API_VERSION}/${id}/media?${mediaType}${altText}${isCarousel}${itemCollaborators}${itemAiGenerated}${itemPaidPartnership}${trialParams}${audioConfiguration}&access_token=${accessToken}${caption}`,
                 {
                   method: 'POST',
                 }
@@ -974,6 +981,7 @@ export class InstagramProvider
               }
             : {}),
           ...(madeWithAi ? { madeWithAi } : {}),
+          ...(paidPartnership ? { paidPartnership } : {}),
         },
       },
     ];
@@ -989,6 +997,7 @@ export class InstagramProvider
       carouselId?: string;
       collaborators?: string[];
       madeWithAi?: boolean;
+      paidPartnership?: boolean;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
@@ -1057,6 +1066,7 @@ export class InstagramProvider
       carouselId?: string;
       collaborators?: string[];
       madeWithAi?: boolean;
+      paidPartnership?: boolean;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
@@ -1138,6 +1148,8 @@ export class InstagramProvider
               : ``
           }${
             pendingData.madeWithAi ? `&is_ai_generated=true` : ``
+          }${
+            pendingData.paidPartnership ? `&is_paid_partnership=true` : ``
           }&access_token=${accessToken}`,
           {
             method: 'POST',
