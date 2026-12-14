@@ -788,7 +788,12 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     try {
       return await func();
     } catch (err: any) {
-      if (totalRetries <= 2 && (err?.code === 429 || err?.rateLimitError)) {
+      if (
+        totalRetries <= 2 &&
+        (err?.code === 429 ||
+          err?.rateLimitError ||
+          [500, 502, 503, 504].includes(err?.code))
+      ) {
         await timer(5000 * (totalRetries + 1));
         return this.uploadWithRateLimitRetry(func, totalRetries + 1);
       }
