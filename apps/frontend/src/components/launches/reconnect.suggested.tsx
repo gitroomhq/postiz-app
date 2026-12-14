@@ -8,29 +8,32 @@ import { Button } from '@gitroom/react/form/button';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 
+export type ReconnectPage = 'calendar' | 'analytics' | 'automations';
+
+export type ReconnectFeature = {
+  key: string;
+  title: string;
+  description: string;
+  pages: ReconnectPage[];
+};
+
 export interface ReconnectChannel {
   id: string;
   name: string;
-  picture?: string;
+  picture?: string | null;
   identifier: string;
-  internalId: string;
+  internalId?: string;
   isCustomFields?: boolean;
   isChromeExtension?: boolean;
   disabled?: boolean;
   refreshNeeded?: boolean;
   inBetweenSteps?: boolean;
-  missingFeatures?: {
-    key: string;
-    title: string;
-    description: string;
-    pages: ReconnectPage[];
-  }[];
+  missingFeatures?: ReconnectFeature[];
 }
 
-export type ReconnectPage = 'calendar' | 'analytics' | 'automations';
-
-// what a reconnect would add to a channel that works, for one page: nothing
-// is suggested to a channel that has to be reconnected or enabled first
+// what a reconnect would add to a channel that works, for one page (the
+// calendar's channel list suggests every feature): nothing is suggested to a
+// channel that has to be reconnected or enabled first
 export const suggestedFeatures = (
   page: ReconnectPage,
   channel?: ReconnectChannel
@@ -40,8 +43,8 @@ export const suggestedFeatures = (
   channel.refreshNeeded ||
   channel.inBetweenSteps
     ? []
-    : (channel.missingFeatures || []).filter((feature) =>
-        feature.pages.includes(page)
+    : (channel.missingFeatures || []).filter(
+        (feature) => page === 'calendar' || feature.pages.includes(page)
       );
 
 export const useReconnect = () => {
@@ -53,6 +56,9 @@ export const useReconnect = () => {
       // credentials and extension channels reconnect from the calendar
       if (channel.isCustomFields || channel.isChromeExtension) {
         router.push('/launches');
+        return;
+      }
+      if (!channel.internalId) {
         return;
       }
       const { url } = await (

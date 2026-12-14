@@ -253,12 +253,19 @@ export class IntegrationService {
       | 'disabled'
       | 'refreshNeeded'
       | 'inBetweenSteps'
+      | 'internalId'
+      | 'rootInternalId'
     >
   ) {
     return (
       !integration.disabled &&
       !integration.refreshNeeded &&
-      !integration.inBetweenSteps &&
+      !this.needsPageSelection(
+        integration,
+        this._integrationManager.getSocialIntegration(
+          integration.providerIdentifier
+        )
+      ) &&
       !!this.missingFeatures(integration).length
     );
   }

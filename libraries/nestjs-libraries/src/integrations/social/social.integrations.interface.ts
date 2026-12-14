@@ -147,8 +147,9 @@ export type ProviderFeature = {
   title: string;
   description: string;
   scopes: string[];
-  // the pages that suggest a reconnect to a channel missing this feature;
-  // none for a feature every channel was connected with
+  // the pages that suggest a reconnect to a channel missing this feature (the
+  // calendar suggests every feature); none for a feature every channel was
+  // connected with
   pages?: ProviderFeaturePage[];
 };
 

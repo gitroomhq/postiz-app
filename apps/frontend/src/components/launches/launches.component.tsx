@@ -31,6 +31,7 @@ import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { NewPost } from '@gitroom/frontend/components/launches/new.post';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import {
+  ReconnectFeature,
   suggestedFeatures,
   useReconnectSuggested,
 } from '@gitroom/frontend/components/launches/reconnect.suggested';
@@ -338,6 +339,7 @@ export const MenuComponent: FC<
       changeProfilePicture: boolean;
       changeNickName: boolean;
       refreshNeeded?: boolean;
+      missingFeatures?: ReconnectFeature[];
     };
   }
 > = (props) => {
@@ -408,7 +410,7 @@ export const MenuComponent: FC<
             <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
           </div>
         )}
-        {!!suggestedFeatures('calendar', integration as any).length && (
+        {!!suggestedFeatures('calendar', integration).length && (
           <div
             className="bg-amber-600 text-white font-bold w-[15px] h-[15px] rounded-full -start-[7px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center cursor-pointer"
             data-tooltip-id="tooltip"
@@ -416,7 +418,7 @@ export const MenuComponent: FC<
               'reconnect_suggested',
               'Reconnect suggested, click to see why.'
             )}
-            onClick={reconnectSuggested(integration as any)}
+            onClick={reconnectSuggested(integration)}
           >
             ↻
           </div>

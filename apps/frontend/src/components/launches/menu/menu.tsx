@@ -367,11 +367,9 @@ export const Menu: FC<{
     setShow(false);
   }, [integrations, t]);
   const suggestReconnect = useCallback(() => {
-    reconnectSuggested(
-      integrations.find((integration) => integration.id === id) as any
-    )();
+    reconnectSuggested(findIntegration)();
     setShow(false);
-  }, [integrations]);
+  }, [findIntegration, reconnectSuggested]);
   const renameChannel = useCallback(() => {
     const findIntegration = integrations.find(
       (integration) => integration.id === id
@@ -501,7 +499,7 @@ export const Menu: FC<{
             </div>
             <div className="text-[14px]">{t('copy_id', 'Copy Channel ID')}</div>
           </div>
-          {!!suggestedFeatures('calendar', findIntegration as any).length && (
+          {!!suggestedFeatures('calendar', findIntegration).length && (
             <div
               className="flex gap-[12px] items-center py-[8px] px-[10px]"
               onClick={suggestReconnect}
