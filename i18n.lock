@@ -1155,3 +1155,10 @@ checksums:
     tiktok_music_preview_unavailable: 5a96edd920b6cde71032b178decdc71b
     instagram_audio_preview_unavailable: 5a96edd920b6cde71032b178decdc71b
     billing_cancel_unpaid_confirmation: afc5520e1d1336c4da720f773351f6a5
+    impersonating: 94c9381c5146e350ba4d4a172f42d27f
+    impersonated_user: b9195c3b427628c2400b8b84564e79cc
+    email: e7f34943a0c2fb849db1839ff6ef5cb5
+    organization: 3dc8489af7e74121f65ce6d9677bc94d
+    role: 53743bbb6ca938f5b893552e839d067f
+    plan: c6a08c771f97d86b02cf10d8f5f2d788
+    auth_method: 892a8e3fd87c44bf68197efe53f84555

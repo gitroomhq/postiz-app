@@ -1150,5 +1150,12 @@
   "tiktok_music_library_only": "ここで追加できるのは、TikTokの商用楽曲ライブラリでトレンドになっている楽曲のみです。その他のTikTokの音源は利用できません。",
   "tiktok_music_preview_unavailable": "プレビューできません",
   "instagram_audio_preview_unavailable": "プレビューできません",
-  "billing_cancel_unpaid_confirmation": "前回のお支払いが完了しなかったため、解約は即時に適用されます。解約を確定すると、すぐにPostizをご利用いただけなくなります。本当に解約しますか？"
+  "billing_cancel_unpaid_confirmation": "前回のお支払いが完了しなかったため、解約は即時に適用されます。解約を確定すると、すぐにPostizをご利用いただけなくなります。本当に解約しますか？",
+  "impersonating": "代理操作中：",
+  "impersonated_user": "代理操作の対象ユーザー",
+  "email": "メールアドレス",
+  "organization": "組織",
+  "role": "ロール",
+  "plan": "プラン",
+  "auth_method": "認証方法"
 }
