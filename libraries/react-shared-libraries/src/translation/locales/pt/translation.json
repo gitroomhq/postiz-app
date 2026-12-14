@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "Recomendamos reconectar o canal. Clique para saber por quê.",
   "reconnect_suggested_title": "Reconectar {{name}}",
   "reconnect_suggested_description": "Este canal continua funcionando como está. Ao reconectá-lo, você terá acesso às novidades lançadas desde a conexão inicial:",
-  "reconnect_for_updates": "Reconecte o canal para receber as atualizações mais recentes"
+  "reconnect_for_updates": "Reconecte o canal para receber as atualizações mais recentes",
+  "impersonating": "Assumindo a identidade de:",
+  "impersonated_user": "Usuário cuja identidade foi assumida",
+  "email": "E-mail",
+  "organization": "Organização",
+  "role": "Função",
+  "plan": "Plano",
+  "auth_method": "Método de autenticação"
 }

@@ -1156,5 +1156,12 @@
   "reconnect_suggested": "Reconnect suggested, click to see why.",
   "reconnect_suggested_title": "Reconnect {{name}}",
   "reconnect_suggested_description": "This channel keeps working as it is. Reconnecting it adds what was released after it was connected:",
-  "reconnect_for_updates": "Reconnect for the latest updates"
+  "reconnect_for_updates": "Reconnect for the latest updates",
+  "impersonating": "Impersonating:",
+  "impersonated_user": "Impersonated User",
+  "email": "Email",
+  "organization": "Organization",
+  "role": "Role",
+  "plan": "Plan",
+  "auth_method": "Auth Method"
 }

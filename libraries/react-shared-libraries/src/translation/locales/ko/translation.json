@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "다시 연결하는 것이 좋습니다. 이유를 보려면 클릭하세요.",
   "reconnect_suggested_title": "{{name}} 다시 연결",
   "reconnect_suggested_description": "이 채널은 지금처럼 계속 작동합니다. 다시 연결하면 처음 연결한 후에 출시된 다음 기능이 추가됩니다:",
-  "reconnect_for_updates": "최신 업데이트를 받으려면 다시 연결하세요"
+  "reconnect_for_updates": "최신 업데이트를 받으려면 다시 연결하세요",
+  "impersonating": "대리 접속 중:",
+  "impersonated_user": "대리 접속 대상 사용자",
+  "email": "이메일",
+  "organization": "조직",
+  "role": "역할",
+  "plan": "요금제",
+  "auth_method": "인증 방식"
 }

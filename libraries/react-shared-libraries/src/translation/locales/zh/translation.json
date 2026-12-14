@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "建议重新连接，点击查看原因。",
   "reconnect_suggested_title": "重新连接 {{name}}",
   "reconnect_suggested_description": "此频道仍可照常使用。重新连接后，即可获得自上次连接以来发布的更新：",
-  "reconnect_for_updates": "重新连接以获取最新更新"
+  "reconnect_for_updates": "重新连接以获取最新更新",
+  "impersonating": "正在以此用户身份操作：",
+  "impersonated_user": "被模拟的用户",
+  "email": "电子邮箱",
+  "organization": "组织",
+  "role": "角色",
+  "plan": "套餐",
+  "auth_method": "身份验证方式"
 }

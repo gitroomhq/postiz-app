@@ -100,6 +100,7 @@ export class UsersController {
     return {
       ...user,
       orgId: organization.id,
+      orgName: organization.name,
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore

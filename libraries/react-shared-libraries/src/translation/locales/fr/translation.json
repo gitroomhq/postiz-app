@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "Reconnexion conseillée. Cliquez pour savoir pourquoi.",
   "reconnect_suggested_title": "Reconnecter {{name}}",
   "reconnect_suggested_description": "Ce canal continue de fonctionner normalement. En le reconnectant, vous bénéficierez des nouveautés publiées depuis sa connexion :",
-  "reconnect_for_updates": "Reconnectez-vous pour bénéficier des dernières mises à jour"
+  "reconnect_for_updates": "Reconnectez-vous pour bénéficier des dernières mises à jour",
+  "impersonating": "Vous agissez en tant que :",
+  "impersonated_user": "Utilisateur dont l’identité est empruntée",
+  "email": "Adresse e-mail",
+  "organization": "Organisation",
+  "role": "Rôle",
+  "plan": "Formule d’abonnement",
+  "auth_method": "Méthode d’authentification"
 }

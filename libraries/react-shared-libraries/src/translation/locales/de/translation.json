@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "Erneute Verbindung empfohlen. Klicke hier, um zu erfahren, warum.",
   "reconnect_suggested_title": "{{name}} erneut verbinden",
   "reconnect_suggested_description": "Dieser Kanal funktioniert wie bisher weiter. Wenn du ihn erneut verbindest, erhältst du die Neuerungen, die seit der letzten Verbindung veröffentlicht wurden:",
-  "reconnect_for_updates": "Erneut verbinden, um die neuesten Updates zu erhalten"
+  "reconnect_for_updates": "Erneut verbinden, um die neuesten Updates zu erhalten",
+  "impersonating": "Angemeldet als:",
+  "impersonated_user": "Übernommenes Benutzerkonto",
+  "email": "E-Mail",
+  "organization": "Organisation",
+  "role": "Rolle",
+  "plan": "Tarif",
+  "auth_method": "Authentifizierungsmethode"
 }

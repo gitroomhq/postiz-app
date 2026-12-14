@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "Bạn nên kết nối lại. Nhấp để xem lý do.",
   "reconnect_suggested_title": "Kết nối lại {{name}}",
   "reconnect_suggested_description": "Kênh này vẫn hoạt động như hiện tại. Khi kết nối lại, kênh sẽ có thêm những tính năng được phát hành kể từ lần kết nối trước:",
-  "reconnect_for_updates": "Kết nối lại để nhận các bản cập nhật mới nhất"
+  "reconnect_for_updates": "Kết nối lại để nhận các bản cập nhật mới nhất",
+  "impersonating": "Đang đăng nhập dưới danh nghĩa:",
+  "impersonated_user": "Người dùng được đăng nhập thay",
+  "email": "Email",
+  "organization": "Tổ chức",
+  "role": "Vai trò",
+  "plan": "Gói dịch vụ",
+  "auth_method": "Phương thức xác thực"
 }

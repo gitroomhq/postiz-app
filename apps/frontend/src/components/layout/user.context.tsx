@@ -10,6 +10,7 @@ export const UserContext = createContext<
   | undefined
   | (User & {
       orgId: string;
+      orgName: string;
       tier: PricingInnerInterface;
       publicApi: string;
       role: 'USER' | 'ADMIN' | 'SUPERADMIN';

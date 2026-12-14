@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "Yeniden bağlamanız önerilir. Nedenini görmek için tıklayın.",
   "reconnect_suggested_title": "{{name}} kanalını yeniden bağlayın",
   "reconnect_suggested_description": "Bu kanal olduğu gibi çalışmaya devam eder. Yeniden bağladığınızda, kanal bağlandıktan sonra yayımlanan yenilikler eklenir:",
-  "reconnect_for_updates": "En son güncellemeleri almak için yeniden bağlayın"
+  "reconnect_for_updates": "En son güncellemeleri almak için yeniden bağlayın",
+  "impersonating": "Şu kullanıcı adına işlem yapılıyor:",
+  "impersonated_user": "Adına işlem yapılan kullanıcı",
+  "email": "E-posta",
+  "organization": "Kuruluş",
+  "role": "Rol",
+  "plan": "Plan",
+  "auth_method": "Kimlik doğrulama yöntemi"
 }

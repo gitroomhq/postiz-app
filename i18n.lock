@@ -1159,3 +1159,10 @@ checksums:
     reconnect_suggested_title: e78f45f7aa3c65645b6788c1e2c3ff4c
     reconnect_suggested_description: d4666f4265414eccb9763a87d4191124
     reconnect_for_updates: 85d387a6729bd40c1c9233289228e65f
+    impersonating: 94c9381c5146e350ba4d4a172f42d27f
+    impersonated_user: b9195c3b427628c2400b8b84564e79cc
+    email: e7f34943a0c2fb849db1839ff6ef5cb5
+    organization: 3dc8489af7e74121f65ce6d9677bc94d
+    role: 53743bbb6ca938f5b893552e839d067f
+    plan: c6a08c771f97d86b02cf10d8f5f2d788
+    auth_method: 892a8e3fd87c44bf68197efe53f84555

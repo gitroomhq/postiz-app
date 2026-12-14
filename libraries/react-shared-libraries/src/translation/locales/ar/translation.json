@@ -1154,5 +1154,12 @@
   "reconnect_suggested": "نوصي بإعادة الاتصال. انقر لمعرفة السبب.",
   "reconnect_suggested_title": "أعِد توصيل {{name}}",
   "reconnect_suggested_description": "ستواصل هذه القناة العمل كما هي. عند إعادة توصيلها، ستُضاف إليها التحديثات التي صدرت بعد توصيلها:",
-  "reconnect_for_updates": "أعِد الاتصال للحصول على آخر التحديثات"
+  "reconnect_for_updates": "أعِد الاتصال للحصول على آخر التحديثات",
+  "impersonating": "انتحال الهوية:",
+  "impersonated_user": "المستخدم الذي تُنتحل هويته",
+  "email": "البريد الإلكتروني",
+  "organization": "المؤسسة",
+  "role": "الدور",
+  "plan": "الخطة",
+  "auth_method": "طريقة المصادقة"
 }
