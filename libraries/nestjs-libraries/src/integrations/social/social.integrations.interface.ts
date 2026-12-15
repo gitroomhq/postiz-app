@@ -140,6 +140,19 @@ export interface ISocialMediaIntegration {
   ): Promise<PostResponse[]>; // Schedules a new post
 }
 
+export type ProviderFeaturePage = 'calendar' | 'analytics' | 'automations';
+
+export type ProviderFeature = {
+  key: string;
+  title: string;
+  description: string;
+  scopes: string[];
+  // the pages that suggest a reconnect to a channel missing this feature (the
+  // calendar suggests every feature); none for a feature every channel was
+  // connected with
+  pages?: ProviderFeaturePage[];
+};
+
 export type PostResponse = {
   id: string; // The db internal id of the post
   postId: string; // The ID of the scheduled post returned by the platform
@@ -262,6 +275,9 @@ export interface SocialProvider
   // Asked for at connect only when automations are on (see requestedScopes),
   // never required: a connect without them still works
   optionalScopes?: string[];
+  // What a channel connected without a feature's scopes misses: it keeps
+  // working and is offered a reconnect (see IntegrationService.missingFeatures)
+  features?: ProviderFeature[];
   externalUrl?: (
     url: string
   ) => Promise<{ client_id: string; client_secret: string }>;

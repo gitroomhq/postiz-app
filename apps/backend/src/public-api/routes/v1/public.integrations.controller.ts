@@ -335,6 +335,8 @@ export class PublicIntegrationsController {
         picture: integration.picture,
         disabled: integration.disabled,
         profile: integration.profile,
+        reconnectSuggested:
+          this._integrationService.reconnectSuggested(integration),
         customer: integration.customer
           ? {
               id: integration.customer.id,

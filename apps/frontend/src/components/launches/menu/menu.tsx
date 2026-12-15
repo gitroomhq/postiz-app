@@ -27,6 +27,10 @@ import { CustomVariables } from '@gitroom/frontend/components/launches/add.provi
 import { useRouter } from 'next/navigation';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  suggestedFeatures,
+  useReconnectSuggested,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
@@ -100,6 +104,7 @@ export const Menu: FC<{
   const { integrations, reloadCalendarView } = useCalendar();
   const toast = useToaster();
   const modal = useModals();
+  const reconnectSuggested = useReconnectSuggested('calendar');
   const [show, setShow] = useState<false | { x: number; y: number }>(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const ref = useClickOutside<HTMLDivElement>(() => {
@@ -361,6 +366,10 @@ export const Menu: FC<{
     });
     setShow(false);
   }, [integrations, t]);
+  const suggestReconnect = useCallback(() => {
+    reconnectSuggested(findIntegration)();
+    setShow(false);
+  }, [findIntegration, reconnectSuggested]);
   const renameChannel = useCallback(() => {
     const findIntegration = integrations.find(
       (integration) => integration.id === id
@@ -490,6 +499,19 @@ export const Menu: FC<{
             </div>
             <div className="text-[14px]">{t('copy_id', 'Copy Channel ID')}</div>
           </div>
+          {!!suggestedFeatures('calendar', findIntegration).length && (
+            <div
+              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              onClick={suggestReconnect}
+            >
+              <div className="w-[18px] h-[18px] rounded-full bg-amber-600 text-white font-bold text-[11px] flex justify-center items-center">
+                ↻
+              </div>
+              <div className="text-[14px]">
+                {t('reconnect_for_updates', 'Reconnect for the latest updates')}
+              </div>
+            </div>
+          )}
           {canDisable &&
             findIntegration?.refreshNeeded &&
             !findIntegration.customFields && (

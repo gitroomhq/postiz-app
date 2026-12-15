@@ -13,7 +13,6 @@ import useCookie from 'react-use-cookie';
 import { useRouter } from 'next/navigation';
 import { useClickOutside } from '@mantine/hooks';
 import SafeImage from '@gitroom/react/helpers/safe.image';
-import ImageWithFallback from '@gitroom/react/helpers/image.with.fallback';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { Button } from '@gitroom/react/form/button';
 import { Slider } from '@gitroom/react/form/slider';
@@ -24,6 +23,10 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
 import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
+import {
+  ReconnectBanner,
+  ReconnectChannels,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 import { useUser } from '@gitroom/frontend/components/layout/user.context';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import {
@@ -402,101 +405,6 @@ const EmptyState: FC<{ start: (draft?: AutomationDraft) => void }> = (
   );
 };
 
-// the channels of the platform that can't run every action yet, with a
-// button that reconnects them right away
-const ReconnectBanner: FC<{
-  channels: {
-    id: string;
-    name: string;
-    picture?: string;
-    identifier: string;
-    internalId: string;
-    isCustomFields?: boolean;
-    isChromeExtension?: boolean;
-  }[];
-}> = (props) => {
-  const { channels } = props;
-  const t = useT();
-  const fetch = useFetch();
-  const router = useRouter();
-
-  const reconnect = useCallback(
-    (channel: (typeof channels)[number]) => async () => {
-      // credentials and extension channels reconnect from the calendar
-      if (channel.isCustomFields || channel.isChromeExtension) {
-        router.push('/launches');
-        return;
-      }
-      const { url } = await (
-        await fetch(
-          `/integrations/social/${encodeURIComponent(
-            channel.identifier
-          )}?refresh=${encodeURIComponent(channel.internalId)}`
-        )
-      )
-        .json()
-        .catch(() => ({}));
-      if (url) {
-        window.location.href = url;
-      }
-    },
-    []
-  );
-
-  if (!channels.length) {
-    return null;
-  }
-
-  return (
-    <div
-      role="status"
-      className="flex flex-col gap-[12px] p-[16px] rounded-[12px] bg-newTableHeader border border-newTableBorder border-s-[3px] border-s-btnPrimary"
-    >
-      <div className="flex flex-col gap-[2px]">
-        <div className="text-[14px] font-[600]">
-          {t(
-            'reconnect_needed_title',
-            'Reconnect to turn on replies and messages'
-          )}
-        </div>
-        <div className="text-[13px] text-textItemBlur">
-          {t(
-            'reconnect_needed_description',
-            'These channels were connected before automations and miss the permissions they need. Nothing is sent from them until they are reconnected.'
-          )}
-        </div>
-      </div>
-      <div className="flex flex-wrap gap-[8px]">
-        {channels.map((channel) => (
-          <div
-            key={channel.id}
-            className="flex items-center gap-[8px] h-[40px] ps-[6px] pe-[4px] rounded-full bg-newBgColorInner border border-newTableBorder"
-          >
-            <ImageWithFallback
-              src={channel.picture || '/no-picture.jpg'}
-              fallbackSrc="/no-picture.jpg"
-              alt=""
-              width={28}
-              height={28}
-              className="w-[28px] h-[28px] rounded-full"
-            />
-            <span className="text-[13px] truncate max-w-[180px]">
-              {channel.name}
-            </span>
-            <button
-              type="button"
-              onClick={reconnect(channel)}
-              className="h-[32px] px-[12px] rounded-full bg-btnPrimary text-white text-[13px] font-[500]"
-            >
-              {t('reconnect', 'Reconnect')}
-            </button>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
-
 const AutomationsList: FC<{
   type: AutomationTypeInterface;
   automations: AutomationInterface[];
@@ -592,7 +500,20 @@ const AutomationsList: FC<{
           {t('create_automation', 'Create automation')}
         </Button>
       </div>
-      <ReconnectBanner channels={needsReconnect} />
+      {!!needsReconnect.length && (
+        <ReconnectBanner
+          title={t(
+            'reconnect_needed_title',
+            'Reconnect to turn on replies and messages'
+          )}
+          description={t(
+            'reconnect_needed_description',
+            'These channels were connected before automations and miss the permissions they need. Nothing is sent from them until they are reconnected.'
+          )}
+        >
+          <ReconnectChannels channels={needsReconnect} />
+        </ReconnectBanner>
+      )}
       {!automations.length ? (
         <EmptyState start={(draft) => open(undefined, draft)} />
       ) : (
