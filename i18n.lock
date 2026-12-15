@@ -1162,3 +1162,17 @@ checksums:
     role: 53743bbb6ca938f5b893552e839d067f
     plan: c6a08c771f97d86b02cf10d8f5f2d788
     auth_method: 892a8e3fd87c44bf68197efe53f84555
+    send_deletion_link: 4dbe4917ba39bb8fc98575792e4a1af3
+    send_deletion_link_confirm: 2a27847e963ae04d8c9af15924acc517
+    yes_send_deletion_link: d326ece43a31475b0fc731741d46203c
+    could_not_send_deletion_link: 5a5d41d84f0048a4e2f8389b2a03790d
+    deletion_link_sent: d339f8822a8c9b182664451134491e36
+    no_email_for_deletion_link: 886d52610aa7684733c2106dedd4d16d
+    delete_account: f5f7b88ff3122fb0d3a330e2b99d7e3d
+    deletion_link_valid_until: 8c3752cbeffa2a24541a2ae3fe6a3013
+    deletion_link_expired: 6e0191885e647c66fc7f8c711858ca13
+    deletion_link_other_account: 8c579a2f0f6575ce5c6259aea8421a3e
+    account_deleted: 8c8d944e07388c5877effdb2c2803dcf
+    could_not_delete_account: e0cf62173369ac09e1515caa1a7cdaaf
+    go_to_dashboard: c4b348a14f73861a0d68dead81d0ebbe
+    account_already_deleted: 310ec07b576539abe6c810517059066e

@@ -323,6 +323,84 @@ export class AuthService {
     );
   }
 
+  async sendDeletionLink(user: User) {
+    const expires = dayjs().add(30, 'minutes');
+    const token = AuthChecker.signJWT(
+      {
+        id: user.id,
+        type: 'delete-account',
+        expires: expires.toISOString(),
+      },
+      { expiresIn: '30m' }
+    );
+
+    const format = (timeZone: string) =>
+      new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+        timeZone,
+        timeZoneName: 'short',
+      }).format(expires.toDate());
+
+    let validUntil: string;
+    try {
+      validUntil = format(user.timezoneName || 'UTC');
+    } catch {
+      // an unknown stored time zone name
+      validUntil = format('UTC');
+    }
+
+    await this._emailService.sendEmailSync(
+      user.email,
+      'Confirm your account deletion',
+      `You have asked us to delete your account (${user.email}).<br />To confirm, log in to this account and open <a href="${process.env.FRONTEND_URL}/delete-account/${token}">this link</a>, then click Delete Account.<br />This deletion link is valid until ${validUntil}. If it has expired, you can delete your account yourself from Settings in the app, or contact support for a new deletion link.<br />If you did not ask for this, you can ignore this email.`
+    );
+  }
+
+  async isDeletionLinkAccountDeleted(token: string) {
+    let payload: { id?: string; type?: string };
+    try {
+      // still answered after the link expired
+      payload = AuthChecker.verifyJWT(token, {
+        ignoreExpiration: true,
+      }) as typeof payload;
+    } catch {
+      return false;
+    }
+
+    if (payload?.type !== 'delete-account' || typeof payload.id !== 'string') {
+      return false;
+    }
+
+    return this._userService.isAccountDeleted(payload.id);
+  }
+
+  verifyDeletionLink(token: string, userId: string) {
+    let payload: { id?: string; type?: string; expires?: string };
+    try {
+      payload = AuthChecker.verifyJWT(token) as typeof payload;
+    } catch {
+      return { valid: false, reason: 'expired' as const };
+    }
+
+    if (
+      payload?.type !== 'delete-account' ||
+      !payload.expires ||
+      dayjs(payload.expires).isBefore(dayjs())
+    ) {
+      return { valid: false, reason: 'expired' as const };
+    }
+
+    if (payload.id !== userId) {
+      return { valid: false, reason: 'other_account' as const };
+    }
+
+    return { valid: true, expires: payload.expires };
+  }
+
   async forgotReturn(body: ForgotReturnPasswordDto) {
     let user: { id: string; type: string; expires: string };
     try {

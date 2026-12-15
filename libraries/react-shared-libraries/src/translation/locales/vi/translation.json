@@ -1157,5 +1157,19 @@
   "organization": "Tổ chức",
   "role": "Vai trò",
   "plan": "Gói dịch vụ",
-  "auth_method": "Phương thức xác thực"
+  "auth_method": "Phương thức xác thực",
+  "send_deletion_link": "Gửi liên kết xóa tài khoản",
+  "send_deletion_link_confirm": "Khi bạn xác nhận, liên kết xóa tài khoản sẽ được gửi đến địa chỉ email của người dùng. Liên kết có hiệu lực trong 30 phút.",
+  "yes_send_deletion_link": "Có, gửi liên kết xóa tài khoản",
+  "could_not_send_deletion_link": "Không thể gửi liên kết xóa tài khoản",
+  "deletion_link_sent": "Đã gửi liên kết xóa tài khoản đến {{email}}",
+  "no_email_for_deletion_link": "Người dùng này không có địa chỉ email để nhận liên kết xóa tài khoản",
+  "delete_account": "Xóa tài khoản",
+  "deletion_link_valid_until": "Liên kết xóa tài khoản này có hiệu lực đến {{date}}. Nếu liên kết đã hết hạn, bạn có thể tự xóa tài khoản trong mục Cài đặt của ứng dụng hoặc liên hệ với bộ phận hỗ trợ để được cấp liên kết mới.",
+  "deletion_link_expired": "Liên kết xóa tài khoản này đã hết hạn hoặc không hợp lệ. Bạn có thể tự xóa tài khoản trong mục Cài đặt của ứng dụng hoặc liên hệ với bộ phận hỗ trợ để được cấp liên kết mới.",
+  "deletion_link_other_account": "Liên kết xóa tài khoản này thuộc về một tài khoản khác. Hãy đăng nhập vào tài khoản bạn muốn xóa rồi mở lại liên kết.",
+  "account_deleted": "Tài khoản của bạn đã được xóa.",
+  "could_not_delete_account": "Không thể xóa tài khoản của bạn",
+  "go_to_dashboard": "Đi đến bảng điều khiển",
+  "account_already_deleted": "Tài khoản này đã bị xóa."
 }

@@ -1157,5 +1157,19 @@
   "organization": "Organización",
   "role": "Rol",
   "plan": "Plan",
-  "auth_method": "Método de autenticación"
+  "auth_method": "Método de autenticación",
+  "send_deletion_link": "Enviar enlace de eliminación",
+  "send_deletion_link_confirm": "Al confirmar, se enviará un enlace de eliminación a la dirección de correo electrónico del usuario. El enlace es válido durante 30 minutos.",
+  "yes_send_deletion_link": "Sí, enviar el enlace de eliminación",
+  "could_not_send_deletion_link": "No se pudo enviar el enlace de eliminación",
+  "deletion_link_sent": "Enlace de eliminación enviado a {{email}}",
+  "no_email_for_deletion_link": "Este usuario no tiene una dirección de correo electrónico a la que enviar el enlace de eliminación",
+  "delete_account": "Eliminar cuenta",
+  "deletion_link_valid_until": "Este enlace de eliminación es válido hasta {{date}}. Si ha caducado, puedes eliminar tu cuenta desde Configuración en la aplicación o solicitar un nuevo enlace de eliminación al equipo de soporte.",
+  "deletion_link_expired": "Este enlace de eliminación ha caducado o no es válido. Puedes eliminar tu cuenta desde Configuración en la aplicación o solicitar un nuevo enlace de eliminación al equipo de soporte.",
+  "deletion_link_other_account": "Este enlace de eliminación corresponde a otra cuenta. Inicia sesión en la cuenta que quieres eliminar y vuelve a abrir el enlace.",
+  "account_deleted": "Tu cuenta se ha eliminado.",
+  "could_not_delete_account": "No se pudo eliminar tu cuenta",
+  "go_to_dashboard": "Ir al panel",
+  "account_already_deleted": "Esta cuenta ya se ha eliminado."
 }

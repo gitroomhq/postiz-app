@@ -1159,5 +1159,19 @@
   "organization": "Organization",
   "role": "Role",
   "plan": "Plan",
-  "auth_method": "Auth Method"
+  "auth_method": "Auth Method",
+  "send_deletion_link": "Send Deletion Link",
+  "send_deletion_link_confirm": "Confirming sends the user a deletion link to their email address. The link is valid for 30 minutes.",
+  "yes_send_deletion_link": "Yes, send deletion link",
+  "could_not_send_deletion_link": "Could not send the deletion link",
+  "deletion_link_sent": "Deletion link sent to {{email}}",
+  "no_email_for_deletion_link": "This user has no email address to send the deletion link to",
+  "delete_account": "Delete Account",
+  "deletion_link_valid_until": "This deletion link is valid until {{date}}. If it has expired, you can delete your account yourself from Settings in the app, or contact support for a new deletion link.",
+  "deletion_link_expired": "This deletion link has expired or is not valid. You can delete your account yourself from Settings in the app, or contact support for a new deletion link.",
+  "deletion_link_other_account": "This deletion link belongs to another account. Log in to the account you want to delete and open the link again.",
+  "account_deleted": "Your account has been deleted.",
+  "could_not_delete_account": "Could not delete your account",
+  "go_to_dashboard": "Go to dashboard",
+  "account_already_deleted": "This account has already been deleted."
 }
