@@ -582,9 +582,20 @@ export const MainBillingComponent: FC<{
           }
           if (hasMembers) {
             messages.push(
-              `Your team members will be disabled and lose access to your organization until you upgrade to a plan that includes team members again`
+              t(
+                'billing_team_members_lose_access',
+                'Your team members will lose access to your organization until you move to a plan that includes team members again.'
+              )
             );
           }
+        }
+        if (subscription?.period === 'YEARLY' && monthlyOrYearly === 'off') {
+          messages.unshift(
+            t(
+              'billing_yearly_to_monthly_credit',
+              "Your unused yearly balance becomes account credit and pays for your monthly billing until it runs out. It isn't refunded to your card. To ask for a refund, contact support before switching."
+            )
+          );
         }
         if (billing === 'FREE') {
           if (
@@ -675,7 +686,7 @@ export const MainBillingComponent: FC<{
         }
         if (
           messages.length &&
-          !(await deleteDialog(messages.join(', '), 'Yes, continue'))
+          !(await deleteDialog(messages.join(' '), 'Yes, continue'))
         ) {
           return;
         }

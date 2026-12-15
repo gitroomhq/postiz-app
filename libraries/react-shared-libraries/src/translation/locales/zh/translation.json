@@ -592,6 +592,8 @@
   "billing_downgrade": "降级",
   "billing_switch_to_yearly": "切换为年付",
   "billing_switch_to_monthly": "切换为月付",
+  "billing_team_members_lose_access": "您的团队成员将无法访问您的组织，直到您切换回支持团队成员的套餐。",
+  "billing_yearly_to_monthly_credit": "您年度订阅的未用余额将转为账户余额，用于抵扣每月账单，直至用完。这笔余额不会退回到您的付款卡。如需申请退款，请在切换套餐前联系客服。",
   "billing_purchase": "购买",
   "billing_downgrade_on": "将于 {{date}} 降级",
   "billing_payment_method": "付款方式",

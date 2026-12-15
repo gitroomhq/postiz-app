@@ -592,6 +592,8 @@
   "billing_downgrade": "שנמוך",
   "billing_switch_to_yearly": "מעבר לחיוב שנתי",
   "billing_switch_to_monthly": "מעבר לחיוב חודשי",
+  "billing_team_members_lose_access": "לחברי הצוות שלך לא תהיה גישה לארגון שלך עד שתעבור שוב למסלול שכולל חברי צוות.",
+  "billing_yearly_to_monthly_credit": "היתרה שלא נוצלה במסלול השנתי תהפוך לזיכוי בחשבון ותשמש לתשלום החיובים החודשיים עד שתיגמר. היתרה לא תוחזר לכרטיס שלך. כדי לבקש החזר, יש לפנות לתמיכה לפני המעבר.",
   "billing_purchase": "רכישה",
   "billing_downgrade_on": "שנמוך ב-{{date}}",
   "billing_payment_method": "אמצעי תשלום",

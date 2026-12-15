@@ -592,6 +592,8 @@
   "billing_downgrade": "다운그레이드",
   "billing_switch_to_yearly": "연간 결제로 전환",
   "billing_switch_to_monthly": "월간 결제로 전환",
+  "billing_team_members_lose_access": "팀원을 포함할 수 있는 요금제로 다시 변경하기 전까지는 팀원이 조직에 액세스할 수 없습니다.",
+  "billing_yearly_to_monthly_credit": "연간 요금제의 미사용 잔액은 계정 크레딧으로 전환되며, 모두 소진될 때까지 월별 요금 결제에 사용됩니다. 이 잔액은 카드로 환불되지 않습니다. 환불을 요청하려면 요금제를 변경하기 전에 고객 지원팀에 문의하세요.",
   "billing_purchase": "구매",
   "billing_downgrade_on": "{{date}}에 다운그레이드",
   "billing_payment_method": "결제 수단",

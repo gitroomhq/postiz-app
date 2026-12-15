@@ -592,6 +592,8 @@
   "billing_downgrade": "Bajar de plan",
   "billing_switch_to_yearly": "Cambiar a anual",
   "billing_switch_to_monthly": "Cambiar a mensual",
+  "billing_team_members_lose_access": "Los miembros de tu equipo perderán el acceso a tu organización hasta que vuelvas a un plan que incluya miembros del equipo.",
+  "billing_yearly_to_monthly_credit": "El saldo no utilizado de tu plan anual se convertirá en crédito en tu cuenta y se aplicará a tus cargos mensuales hasta que se agote. No se reembolsará a tu tarjeta. Si quieres solicitar un reembolso, ponte en contacto con el equipo de soporte antes de cambiar de plan.",
   "billing_purchase": "Comprar",
   "billing_downgrade_on": "Bajada de plan el {{date}}",
   "billing_payment_method": "Método de pago",

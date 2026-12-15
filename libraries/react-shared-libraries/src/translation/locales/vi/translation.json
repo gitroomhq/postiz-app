@@ -592,6 +592,8 @@
   "billing_downgrade": "Hạ cấp",
   "billing_switch_to_yearly": "Chuyển sang gói năm",
   "billing_switch_to_monthly": "Chuyển sang gói tháng",
+  "billing_team_members_lose_access": "Các thành viên trong nhóm của bạn sẽ mất quyền truy cập vào tổ chức của bạn cho đến khi bạn chuyển sang một gói có hỗ trợ thành viên nhóm.",
+  "billing_yearly_to_monthly_credit": "Số dư chưa sử dụng của gói hằng năm sẽ được chuyển thành khoản tín dụng trong tài khoản và dùng để thanh toán hóa đơn hằng tháng cho đến khi dùng hết. Khoản tiền này sẽ không được hoàn lại vào thẻ của bạn. Nếu muốn yêu cầu hoàn tiền, hãy liên hệ với bộ phận hỗ trợ trước khi chuyển gói.",
   "billing_purchase": "Mua",
   "billing_downgrade_on": "Hạ cấp vào {{date}}",
   "billing_payment_method": "Phương thức thanh toán",

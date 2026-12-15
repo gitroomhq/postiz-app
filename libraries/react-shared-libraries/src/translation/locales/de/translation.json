@@ -592,6 +592,8 @@
   "billing_downgrade": "Downgraden",
   "billing_switch_to_yearly": "Zu jährlich wechseln",
   "billing_switch_to_monthly": "Zu monatlich wechseln",
+  "billing_team_members_lose_access": "Ihre Teammitglieder verlieren den Zugriff auf Ihre Organisation, bis Sie zu einem Tarif wechseln, der wieder Teammitglieder einschließt.",
+  "billing_yearly_to_monthly_credit": "Der ungenutzte Restbetrag Ihres Jahrestarifs wird Ihrem Konto gutgeschrieben und mit Ihren monatlichen Rechnungen verrechnet, bis das Guthaben aufgebraucht ist. Der Betrag wird nicht auf Ihre Karte zurückerstattet. Wenn Sie eine Rückerstattung beantragen möchten, wenden Sie sich vor dem Wechsel an den Support.",
   "billing_purchase": "Kaufen",
   "billing_downgrade_on": "Downgrade am {{date}}",
   "billing_payment_method": "Zahlungsmethode",
