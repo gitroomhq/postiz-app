@@ -393,6 +393,17 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
       }));
     } catch (error) {
       console.error('Failed to fetch YouTube channels:', error);
+      const body = JSON.stringify((error as any)?.response?.data || {});
+      if (body.includes('youtubeSignupRequired')) {
+        throw new NotEnoughScopes(
+          'This Google account has no YouTube channel, please create one or connect the Google account that owns your channel'
+        );
+      }
+      if (body.includes('authenticatedUserAccountSuspended')) {
+        throw new NotEnoughScopes(
+          'YouTube reports the account of this channel as suspended, please check its status in YouTube Studio and try again once it is resolved'
+        );
+      }
       throw error;
     }
   }
