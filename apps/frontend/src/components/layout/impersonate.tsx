@@ -18,6 +18,7 @@ import { ImportDebugPostModal } from '@gitroom/frontend/components/launches/impo
 import { useForm, FormProvider } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
+import { isEmail } from 'class-validator';
 
 interface Charge {
   id: string;
@@ -587,9 +588,52 @@ const ManageBilling = () => {
 };
 
 const ImpersonatedUser = () => {
-  const { openModal } = useModals();
+  const { openModal, closeAll } = useModals();
   const user = useUser();
   const t = useT();
+  const fetch = useFetch();
+  const toast = useToaster();
+
+  const sendDeletionLink = useCallback(async () => {
+    if (
+      !(await deleteDialog(
+        t(
+          'send_deletion_link_confirm',
+          'Confirming sends the user a deletion link to their email address. The link is valid for 30 minutes.'
+        ),
+        t('yes_send_deletion_link', 'Yes, send deletion link'),
+        t('are_you_sure', 'Are you sure?'),
+        t('no_go_back', 'No, go back')
+      ))
+    ) {
+      return;
+    }
+
+    const response = await fetch('/user/impersonate/send-deletion-link', {
+      method: 'POST',
+      body: JSON.stringify({ id: user?.id }),
+    });
+
+    if (response.status !== 200 && response.status !== 201) {
+      const { message } = await response.json().catch(() => ({
+        message: '',
+      }));
+      toast.show(
+        message ||
+          t('could_not_send_deletion_link', 'Could not send the deletion link'),
+        'warning'
+      );
+      return;
+    }
+
+    closeAll();
+    toast.show(
+      t('deletion_link_sent', 'Deletion link sent to {{email}}', {
+        email: user?.email,
+        interpolation: { escapeValue: false },
+      })
+    );
+  }, [user]);
 
   const handleClick = useCallback(() => {
     openModal({
@@ -613,10 +657,31 @@ const ImpersonatedUser = () => {
               <div className="break-all">{value || '-'}</div>
             </div>
           ))}
+          <div className="flex justify-center mt-[8px]">
+            <div
+              {...(!isEmail(user?.email || '')
+                ? {
+                    'data-tooltip-id': 'tooltip',
+                    'data-tooltip-content': t(
+                      'no_email_for_deletion_link',
+                      'This user has no email address to send the deletion link to'
+                    ),
+                  }
+                : {})}
+            >
+              <Button
+                onClick={sendDeletionLink}
+                disabled={!isEmail(user?.email || '')}
+                className="!bg-red-700 rounded-[4px]"
+              >
+                {t('send_deletion_link', 'Send Deletion Link')}
+              </Button>
+            </div>
+          </div>
         </div>
       ),
     });
-  }, [user]);
+  }, [user, sendDeletionLink]);
 
   return (
     <div className="whitespace-nowrap">

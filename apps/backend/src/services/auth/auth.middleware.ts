@@ -71,8 +71,12 @@ export class AuthMiddleware implements NestMiddleware {
         throw new HttpForbiddenException();
       }
 
-      // a reset link or an activation link is not a session
-      if (payload.type === 'forgot' || payload.activated === false) {
+      // a reset, deletion or activation link is not a session
+      if (
+        payload.type === 'forgot' ||
+        payload.type === 'delete-account' ||
+        payload.activated === false
+      ) {
         throw new HttpForbiddenException();
       }
 

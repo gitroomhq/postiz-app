@@ -1163,5 +1163,19 @@
   "organization": "组织",
   "role": "角色",
   "plan": "套餐",
-  "auth_method": "身份验证方式"
+  "auth_method": "身份验证方式",
+  "send_deletion_link": "发送账号删除链接",
+  "send_deletion_link_confirm": "确认后，系统会向该用户的邮箱发送账号删除链接。链接有效期为 30 分钟。",
+  "yes_send_deletion_link": "是，发送账号删除链接",
+  "could_not_send_deletion_link": "无法发送账号删除链接",
+  "deletion_link_sent": "账号删除链接已发送至 {{email}}",
+  "no_email_for_deletion_link": "该用户没有邮箱地址，无法发送账号删除链接",
+  "delete_account": "删除账号",
+  "deletion_link_valid_until": "此账号删除链接在 {{date}} 前有效。如果链接已过期，你可以在应用的“设置”中自行删除账号，或联系支持团队获取新的账号删除链接。",
+  "deletion_link_expired": "此账号删除链接已过期或无效。你可以在应用的“设置”中自行删除账号，或联系支持团队获取新的账号删除链接。",
+  "deletion_link_other_account": "此账号删除链接属于另一个账号。请登录你要删除的账号，然后重新打开此链接。",
+  "account_deleted": "你的账号已删除。",
+  "could_not_delete_account": "无法删除你的账号",
+  "go_to_dashboard": "前往控制面板",
+  "account_already_deleted": "此账户已被删除。"
 }

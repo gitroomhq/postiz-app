@@ -1163,5 +1163,19 @@
   "organization": "조직",
   "role": "역할",
   "plan": "요금제",
-  "auth_method": "인증 방식"
+  "auth_method": "인증 방식",
+  "send_deletion_link": "계정 삭제 링크 보내기",
+  "send_deletion_link_confirm": "확인하면 사용자의 이메일 주소로 계정 삭제 링크가 전송됩니다. 링크는 30분 동안 유효합니다.",
+  "yes_send_deletion_link": "예, 계정 삭제 링크 보내기",
+  "could_not_send_deletion_link": "계정 삭제 링크를 보내지 못했습니다.",
+  "deletion_link_sent": "{{email}} 주소로 계정 삭제 링크를 보냈습니다.",
+  "no_email_for_deletion_link": "이 사용자에게는 계정 삭제 링크를 보낼 이메일 주소가 없습니다.",
+  "delete_account": "계정 삭제",
+  "deletion_link_valid_until": "이 계정 삭제 링크는 {{date}}까지 유효합니다. 링크가 만료된 경우 앱의 설정에서 직접 계정을 삭제하거나 고객 지원팀에 새 계정 삭제 링크를 요청할 수 있습니다.",
+  "deletion_link_expired": "이 계정 삭제 링크는 만료되었거나 유효하지 않습니다. 앱의 설정에서 직접 계정을 삭제하거나 고객 지원팀에 새 계정 삭제 링크를 요청할 수 있습니다.",
+  "deletion_link_other_account": "이 계정 삭제 링크는 다른 계정에 연결되어 있습니다. 삭제하려는 계정으로 로그인한 후 링크를 다시 열어 주세요.",
+  "account_deleted": "계정이 삭제되었습니다.",
+  "could_not_delete_account": "계정을 삭제하지 못했습니다.",
+  "go_to_dashboard": "대시보드로 이동",
+  "account_already_deleted": "이 계정은 이미 삭제되었습니다."
 }

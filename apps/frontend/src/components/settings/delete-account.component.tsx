@@ -33,15 +33,11 @@ export const useDeleteAccountInfo = () => {
   });
 };
 
-const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
+export const useConfirmDeleteAccount = () => {
   const t = useT();
-  const fetch = useFetch();
-  const toaster = useToaster();
-  const { isSecured } = useVariables();
-  const [loading, setLoading] = useState(false);
   const { mutate } = useDeleteAccountInfo();
 
-  const deleteAccount = useCallback(async () => {
+  return useCallback(async () => {
     const info = await mutate();
     const message =
       info?.hasSubscription && info?.hasAdditionalMembers
@@ -64,12 +60,23 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
             'Your account, organizations, channels and posts will be deleted. This action cannot be undone, are you sure?'
           );
 
-    if (
-      !(await deleteDialog(
-        message,
-        t('yes_delete_my_account', 'Yes, delete my account')
-      ))
-    ) {
+    return deleteDialog(
+      message,
+      t('yes_delete_my_account', 'Yes, delete my account')
+    );
+  }, []);
+};
+
+const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
+  const t = useT();
+  const fetch = useFetch();
+  const toaster = useToaster();
+  const { isSecured } = useVariables();
+  const [loading, setLoading] = useState(false);
+  const confirmDelete = useConfirmDeleteAccount();
+
+  const deleteAccount = useCallback(async () => {
+    if (!(await confirmDelete())) {
       return;
     }
 

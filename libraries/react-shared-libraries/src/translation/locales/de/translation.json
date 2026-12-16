@@ -1163,5 +1163,19 @@
   "organization": "Organisation",
   "role": "Rolle",
   "plan": "Tarif",
-  "auth_method": "Authentifizierungsmethode"
+  "auth_method": "Authentifizierungsmethode",
+  "send_deletion_link": "Löschlink senden",
+  "send_deletion_link_confirm": "Wenn du bestätigst, wird ein Löschlink an die E-Mail-Adresse des Nutzers gesendet. Der Link ist 30 Minuten lang gültig.",
+  "yes_send_deletion_link": "Ja, Löschlink senden",
+  "could_not_send_deletion_link": "Der Löschlink konnte nicht gesendet werden",
+  "deletion_link_sent": "Löschlink an {{email}} gesendet",
+  "no_email_for_deletion_link": "Für diesen Nutzer ist keine E-Mail-Adresse hinterlegt, an die der Löschlink gesendet werden kann",
+  "delete_account": "Konto löschen",
+  "deletion_link_valid_until": "Dieser Löschlink ist bis {{date}} gültig. Wenn er abgelaufen ist, kannst du dein Konto in den Einstellungen der App selbst löschen oder den Support um einen neuen Löschlink bitten.",
+  "deletion_link_expired": "Dieser Löschlink ist abgelaufen oder ungültig. Du kannst dein Konto in den Einstellungen der App selbst löschen oder den Support um einen neuen Löschlink bitten.",
+  "deletion_link_other_account": "Dieser Löschlink gehört zu einem anderen Konto. Melde dich bei dem Konto an, das du löschen möchtest, und öffne den Link erneut.",
+  "account_deleted": "Dein Konto wurde gelöscht.",
+  "could_not_delete_account": "Dein Konto konnte nicht gelöscht werden",
+  "go_to_dashboard": "Zum Dashboard",
+  "account_already_deleted": "Dieses Konto wurde bereits gelöscht."
 }

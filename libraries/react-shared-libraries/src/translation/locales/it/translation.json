@@ -1163,5 +1163,19 @@
   "organization": "Organizzazione",
   "role": "Ruolo",
   "plan": "Piano",
-  "auth_method": "Metodo di autenticazione"
+  "auth_method": "Metodo di autenticazione",
+  "send_deletion_link": "Invia il link di eliminazione",
+  "send_deletion_link_confirm": "Se confermi, il link di eliminazione verrà inviato all’indirizzo email dell’utente. Il link è valido per 30 minuti.",
+  "yes_send_deletion_link": "Sì, invia il link di eliminazione",
+  "could_not_send_deletion_link": "Impossibile inviare il link di eliminazione",
+  "deletion_link_sent": "Link di eliminazione inviato a {{email}}",
+  "no_email_for_deletion_link": "Questo utente non ha un indirizzo email a cui inviare il link di eliminazione",
+  "delete_account": "Elimina account",
+  "deletion_link_valid_until": "Questo link di eliminazione è valido fino al {{date}}. Se è scaduto, puoi eliminare il tuo account direttamente dalle impostazioni dell’app oppure contattare l’assistenza per richiedere un nuovo link di eliminazione.",
+  "deletion_link_expired": "Questo link di eliminazione è scaduto o non è valido. Puoi eliminare il tuo account direttamente dalle impostazioni dell’app oppure contattare l’assistenza per richiedere un nuovo link di eliminazione.",
+  "deletion_link_other_account": "Questo link di eliminazione è associato a un altro account. Accedi all’account che vuoi eliminare e apri di nuovo il link.",
+  "account_deleted": "Il tuo account è stato eliminato.",
+  "could_not_delete_account": "Impossibile eliminare il tuo account",
+  "go_to_dashboard": "Vai alla dashboard",
+  "account_already_deleted": "Questo account è già stato eliminato."
 }

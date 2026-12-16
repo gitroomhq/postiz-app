@@ -112,6 +112,14 @@ export class UsersRepository {
     });
   }
 
+  async isAccountDeleted(id: string) {
+    const user = await this._user.model.user.findUnique({
+      where: { id },
+      select: { deletedAt: true },
+    });
+    return !!user?.deletedAt;
+  }
+
   async getUserByEmail(email: string) {
     // Postgres compares an insensitive equals with ILIKE, where "%" and "_"
     // (valid in an email) match any characters: only the address itself

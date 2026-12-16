@@ -1163,5 +1163,19 @@
   "organization": "Kuruluş",
   "role": "Rol",
   "plan": "Plan",
-  "auth_method": "Kimlik doğrulama yöntemi"
+  "auth_method": "Kimlik doğrulama yöntemi",
+  "send_deletion_link": "Silme bağlantısı gönder",
+  "send_deletion_link_confirm": "Onayladığınızda kullanıcının e-posta adresine bir silme bağlantısı gönderilir. Bağlantı 30 dakika boyunca geçerlidir.",
+  "yes_send_deletion_link": "Evet, silme bağlantısını gönder",
+  "could_not_send_deletion_link": "Silme bağlantısı gönderilemedi",
+  "deletion_link_sent": "Silme bağlantısı {{email}} adresine gönderildi",
+  "no_email_for_deletion_link": "Bu kullanıcının silme bağlantısının gönderilebileceği bir e-posta adresi yok",
+  "delete_account": "Hesabı sil",
+  "deletion_link_valid_until": "Bu silme bağlantısı {{date}} tarihine kadar geçerlidir. Bağlantının süresi dolduysa uygulamadaki Ayarlar bölümünden hesabınızı kendiniz silebilir veya yeni bir silme bağlantısı istemek için destek ekibiyle iletişime geçebilirsiniz.",
+  "deletion_link_expired": "Bu silme bağlantısının süresi dolmuş veya bağlantı geçersiz. Uygulamadaki Ayarlar bölümünden hesabınızı kendiniz silebilir veya yeni bir silme bağlantısı istemek için destek ekibiyle iletişime geçebilirsiniz.",
+  "deletion_link_other_account": "Bu silme bağlantısı başka bir hesaba ait. Silmek istediğiniz hesaba giriş yapın ve bağlantıyı yeniden açın.",
+  "account_deleted": "Hesabınız silindi.",
+  "could_not_delete_account": "Hesabınız silinemedi",
+  "go_to_dashboard": "Kontrol paneline git",
+  "account_already_deleted": "Bu hesap zaten silindi."
 }

@@ -1163,5 +1163,19 @@
   "organization": "Organisation",
   "role": "Rôle",
   "plan": "Formule d’abonnement",
-  "auth_method": "Méthode d’authentification"
+  "auth_method": "Méthode d’authentification",
+  "send_deletion_link": "Envoyer le lien de suppression",
+  "send_deletion_link_confirm": "Si vous confirmez, un lien de suppression sera envoyé à l’adresse e-mail de l’utilisateur. Ce lien est valable pendant 30 minutes.",
+  "yes_send_deletion_link": "Oui, envoyer le lien de suppression",
+  "could_not_send_deletion_link": "Impossible d’envoyer le lien de suppression",
+  "deletion_link_sent": "Lien de suppression envoyé à {{email}}",
+  "no_email_for_deletion_link": "Cet utilisateur n’a pas d’adresse e-mail à laquelle envoyer le lien de suppression",
+  "delete_account": "Supprimer le compte",
+  "deletion_link_valid_until": "Ce lien de suppression est valable jusqu’au {{date}}. S’il a expiré, vous pouvez supprimer vous-même votre compte depuis les paramètres de l’application ou contacter l’assistance pour obtenir un nouveau lien de suppression.",
+  "deletion_link_expired": "Ce lien de suppression a expiré ou n’est pas valide. Vous pouvez supprimer vous-même votre compte depuis les paramètres de l’application ou contacter l’assistance pour obtenir un nouveau lien de suppression.",
+  "deletion_link_other_account": "Ce lien de suppression est associé à un autre compte. Connectez-vous au compte que vous souhaitez supprimer, puis ouvrez à nouveau le lien.",
+  "account_deleted": "Votre compte a été supprimé.",
+  "could_not_delete_account": "Impossible de supprimer votre compte",
+  "go_to_dashboard": "Accéder au tableau de bord",
+  "account_already_deleted": "Ce compte a déjà été supprimé."
 }
