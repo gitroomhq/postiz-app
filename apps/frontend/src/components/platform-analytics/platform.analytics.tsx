@@ -19,6 +19,10 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import useCookie from 'react-use-cookie';
 import { SVGLine } from '@gitroom/frontend/components/launches/launches.component';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
+import {
+  suggestedFeatures,
+  useReconnectSuggested,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 
 // Every provider with channel analytics, for the empty state
 const useAnalyticsProviders = (enabled: boolean) => {
@@ -46,6 +50,7 @@ export const PlatformAnalytics = () => {
   const [refresh, setRefresh] = useState(false);
   const [collapseMenu, setCollapseMenu] = useCookie('collapseMenu', '0');
   const toaster = useToaster();
+  const reconnectSuggested = useReconnectSuggested('analytics');
   const load = useCallback(async () => {
     return (
       await (await fetch('/integrations/list')).json()
@@ -217,6 +222,22 @@ export const PlatformAnalytics = () => {
                         !
                       </div>
                       <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
+                    </div>
+                  )}
+                  {!!suggestedFeatures('analytics', integration).length && (
+                    <div
+                      className="bg-amber-600 text-white font-bold w-[15px] h-[15px] rounded-full -start-[7px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center cursor-pointer"
+                      data-tooltip-id="tooltip"
+                      data-tooltip-content={t(
+                        'reconnect_suggested',
+                        'Reconnect suggested, click to see why.'
+                      )}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        reconnectSuggested(integration)();
+                      }}
+                    >
+                      ↻
                     </div>
                   )}
                   <div className="h-full w-[4px] -ms-[12px] rounded-s-[3px] opacity-0 group-hover/profile:opacity-100 transition-opacity">
