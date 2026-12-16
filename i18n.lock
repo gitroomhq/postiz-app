@@ -1182,3 +1182,4 @@ checksums:
     could_not_delete_account: e0cf62173369ac09e1515caa1a7cdaaf
     go_to_dashboard: c4b348a14f73861a0d68dead81d0ebbe
     account_already_deleted: 310ec07b576539abe6c810517059066e
+    reconnect_to_fix_note: c6ef4b71383db39adc8be042968a01a4

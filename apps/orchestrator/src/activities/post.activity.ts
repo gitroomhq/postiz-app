@@ -125,7 +125,7 @@ export class PostActivity {
 
       await this._temporalService.client
         .getRawClient()
-        .workflow.signalWithStart('postWorkflowV112', {
+        .workflow.signalWithStart('postWorkflowV113', {
           workflowId: `post_${post.id}`,
           taskQueue: 'main',
           signal: 'poke',
@@ -152,6 +152,12 @@ export class PostActivity {
           ]),
         });
     }
+  }
+
+  // true when it is the first post of its channel with a note
+  @ActivityMethod()
+  async setPostNote(id: string, note: string) {
+    return this._postService.setNote(id, note);
   }
 
   @ActivityMethod()

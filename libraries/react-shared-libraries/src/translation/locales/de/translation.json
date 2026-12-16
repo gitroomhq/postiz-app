@@ -1177,5 +1177,6 @@
   "account_deleted": "Dein Konto wurde gelöscht.",
   "could_not_delete_account": "Dein Konto konnte nicht gelöscht werden",
   "go_to_dashboard": "Zum Dashboard",
-  "account_already_deleted": "Dieses Konto wurde bereits gelöscht."
+  "account_already_deleted": "Dieses Konto wurde bereits gelöscht.",
+  "reconnect_to_fix_note": "Um dieses Problem für zukünftige Beiträge zu beheben, musst du den Kanal erneut verbinden. Klicke dazu auf dieses Symbol."
 }

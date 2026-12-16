@@ -1177,5 +1177,6 @@
   "account_deleted": "Hesabınız silindi.",
   "could_not_delete_account": "Hesabınız silinemedi",
   "go_to_dashboard": "Kontrol paneline git",
-  "account_already_deleted": "Bu hesap zaten silindi."
+  "account_already_deleted": "Bu hesap zaten silindi.",
+  "reconnect_to_fix_note": "Gelecekteki gönderilerde bu sorunu gidermek için kanalı yeniden bağlamanız gerekiyor. Yeniden bağlamak için bu simgeye tıklayın."
 }

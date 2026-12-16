@@ -1177,5 +1177,6 @@
   "account_deleted": "החשבון שלך נמחק.",
   "could_not_delete_account": "לא ניתן היה למחוק את החשבון שלך",
   "go_to_dashboard": "מעבר ללוח הבקרה",
-  "account_already_deleted": "החשבון הזה כבר נמחק."
+  "account_already_deleted": "החשבון הזה כבר נמחק.",
+  "reconnect_to_fix_note": "כדי לפתור את הבעיה עבור פוסטים עתידיים, יש לחבר מחדש את הערוץ. לחצו על הסמל הזה כדי להתחבר מחדש."
 }

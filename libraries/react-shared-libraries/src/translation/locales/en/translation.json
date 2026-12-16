@@ -1179,5 +1179,6 @@
   "account_deleted": "Your account has been deleted.",
   "could_not_delete_account": "Could not delete your account",
   "go_to_dashboard": "Go to dashboard",
-  "account_already_deleted": "This account has already been deleted."
+  "account_already_deleted": "This account has already been deleted.",
+  "reconnect_to_fix_note": "Reconnecting the channel is required to fix this for future posts, click this icon to reconnect."
 }

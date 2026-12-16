@@ -1177,5 +1177,6 @@
   "account_deleted": "你的账号已删除。",
   "could_not_delete_account": "无法删除你的账号",
   "go_to_dashboard": "前往控制面板",
-  "account_already_deleted": "此账户已被删除。"
+  "account_already_deleted": "此账户已被删除。",
+  "reconnect_to_fix_note": "要避免今后发布的帖子出现此问题，需要重新连接该渠道。请点击此图标重新连接。"
 }
