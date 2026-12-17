@@ -66,3 +66,7 @@ apps/frontend/public/g.js
 apps/frontend/public/f.js
 apps/frontend/public/x.js
 apps/frontend/public/l.js
+
+# Codex
+.codex
+AGENTS.md
