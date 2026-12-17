@@ -15,9 +15,12 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
+import { disposableEmailDomains } from '@gitroom/nestjs-libraries/services/disposable.email.domains';
 
 @Injectable()
 export class AuthService {
+  private _disposableDomains?: Set<string>;
+
   constructor(
     private _userService: UsersService,
     private _organizationService: OrganizationService,
@@ -26,6 +29,21 @@ export class AuthService {
     private _attributionService: AttributionService,
     private _trackService: TrackService
   ) {}
+
+  // the set is built on the first sign-up after DISALLOW_DISPOSABLE_EMAILS is
+  // on; a listed domain also matches its subdomains
+  private isDisposableEmail(email: string) {
+    if (!this._disposableDomains) {
+      this._disposableDomains = new Set(disposableEmailDomains.split('\n'));
+    }
+    const labels = email.split('@').pop().split('.');
+    return labels.some(
+      (_, index) =>
+        index < labels.length - 1 &&
+        this._disposableDomains.has(labels.slice(index).join('.'))
+    );
+  }
+
   async canRegister(provider: string) {
     if (
       process.env.DISABLE_REGISTRATION !== 'true' ||
@@ -51,6 +69,12 @@ export class AuthService {
       }
       if (body instanceof CreateOrgUserDto) {
         body.email = body.email.toLowerCase();
+        if (
+          process.env.DISALLOW_DISPOSABLE_EMAILS === 'true' &&
+          this.isDisposableEmail(body.email)
+        ) {
+          throw new Error('This email domain is not allowed');
+        }
       }
       const user = await this._userService.getUserByEmail(body.email);
       if (body instanceof CreateOrgUserDto) {
@@ -193,6 +217,13 @@ export class AuthService {
     );
     if (user) {
       return user;
+    }
+
+    if (
+      process.env.DISALLOW_DISPOSABLE_EMAILS === 'true' &&
+      this.isDisposableEmail((providerUser.email || '').toLowerCase())
+    ) {
+      throw new Error('This email domain is not allowed');
     }
 
     if (!(await this.canRegister(provider))) {
