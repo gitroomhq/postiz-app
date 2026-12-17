@@ -454,14 +454,23 @@ export class AuthService {
   }
 
   async activate(code: string, tracking: string) {
-    const user = AuthChecker.verifyJWT(code) as {
-      id: string;
-      activated: boolean;
-      email: string;
-    };
-    if (user.id && !user.activated) {
+    let user: { id: string; activated: boolean; email: string };
+    try {
+      user = AuthChecker.verifyJWT(code) as typeof user;
+    } catch {
+      // a missing, expired or forged code: "cannot activate", not a 500
+      return false;
+    }
+
+    if (
+      user &&
+      typeof user === 'object' &&
+      typeof user.id === 'string' &&
+      typeof user.email === 'string' &&
+      !user.activated
+    ) {
       const getUserAgain = await this._userService.getUserByEmail(user.email);
-      if (getUserAgain.activated) {
+      if (!getUserAgain || getUserAgain.activated) {
         return false;
       }
       await this._userService.activateUser(user.id);
