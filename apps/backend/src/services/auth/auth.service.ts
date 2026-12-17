@@ -487,11 +487,12 @@ export class AuthService {
     stateCookie?: string,
     addToOrg?: boolean | { orgId: string; role: 'USER' | 'ADMIN'; id: string }
   ) {
-    // the mobile app passes redirect_uri and keeps no cookies, the web flow
-    // never passes it, so the state nonce is only enforced for the web flow
+    // the mobile app keeps no cookies and passes the backend's mobile callback
+    // as redirect_uri, the web flow never passes one, so the state nonce is
+    // enforced for everything but that callback
     if (
       !process.env.NOT_SECURED &&
-      !redirectUri &&
+      !redirectUri?.endsWith('/auth/oauth-mobile-callback') &&
       (!state || state !== stateCookie)
     ) {
       throw new Error('Invalid state');
