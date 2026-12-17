@@ -354,6 +354,9 @@ importers:
       dayjs:
         specifier: 1.11.19
         version: 1.11.19
+      disposable-email-domains-js:
+        specifier: ^2.9.0
+        version: 2.9.0
       dotenv:
         specifier: ^16.5.0
         version: 16.6.1
@@ -366,6 +369,9 @@ importers:
       evp_bytestokey:
         specifier: ^1.0.3
         version: 1.0.3
+      fakefilter:
+        specifier: ^1.1.1759
+        version: 1.1.1759
       file-type:
         specifier: ^22.0.2
         version: 22.0.2
@@ -9184,6 +9190,9 @@ packages:
     resolution: {integrity: sha512-GYqKi1aH7PJXxdhTeZBFrg8vUBeKXi+cNprXsC1kpJcbcVnV9wBsrOu1cQEdG0WeQwlfHiy3XvnKfIrJ2R0NzQ==}
     hasBin: true
 
+  disposable-email-domains-js@2.9.0:
+    resolution: {integrity: sha512-sU81IC1MsjdqF2ArYw3tnwYhhBP9xU1UEGdcZ9dvxau881lRaMj4NBT9EsxvSLqSEA8gi1BuA1SkagHmUXmzWQ==}
+
   dlv@1.1.3:
     resolution: {integrity: sha512-+HlytyjlPKnIG8XuRG8WvmBP8xs8P71y+SKKS6ZXWoEgLuePxtDoUEiH7WkdePWrQ5JBpE6aoVqfZfJUQkjXwA==}
 
@@ -9706,6 +9715,9 @@ packages:
   eyes@0.1.8:
     resolution: {integrity: sha512-GipyPsXO1anza0AOZdy69Im7hGFCNB7Y/NGjDlZGJ3GJJLtwNSb2vrzYrTYJRrRloVx7pl+bhUaTB8yiccPvFQ==}
     engines: {node: '> 0.1.90'}
+
+  fakefilter@1.1.1759:
+    resolution: {integrity: sha512-EazC4QCwLny7N4f3yEkMBMjqA4SyGvnydmiSJnDuN9LFfieWkHD38oaQyyO3jG8b69+mC66FF9ZmJHiE1ewpNA==}
 
   fast-copy@3.0.2:
     resolution: {integrity: sha512-dl0O9Vhju8IrcLndv2eU4ldt1ftXMqqfgN4H1cpmGV7P6jeB9FwpN9a2c8DPGE1Ys88rNUJVYDHq73CGAGOPfQ==}
@@ -26515,6 +26527,8 @@ snapshots:
 
   direction@1.0.4: {}
 
+  disposable-email-domains-js@2.9.0: {}
+
   dlv@1.1.3: {}
 
   dnd-core@16.0.1:
@@ -27310,6 +27324,8 @@ snapshots:
   extsprintf@1.3.0: {}
 
   eyes@0.1.8: {}
+
+  fakefilter@1.1.1759: {}
 
   fast-copy@3.0.2: {}
 
