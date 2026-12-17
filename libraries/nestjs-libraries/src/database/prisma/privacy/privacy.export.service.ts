@@ -115,6 +115,8 @@ export class PrivacyExportService {
         'Person marketplace messages, message groups and orders contain the counterparty identity and words and require controller third-party privacy review before release',
         'Clipping source URLs, error diagnostics and thumbnails on source records require controller review for embedded credentials',
         'AI conversations and traces require controller attribution review; opaque runtime payloads can contain credentials',
+        'Automation runs hold the platform ids, names and comment text of people who commented on workspace posts and require controller third-party privacy review',
+        'Automation opt-outs (STOP replies) are kept per platform account, not per workspace, and require controller retrieval',
         'Opaque integration settings, plug configuration, error bodies and webhook URLs are withheld because they can contain credentials; controller must review any attributable non-secret data',
       ],
       withheldFields: [

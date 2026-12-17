@@ -32,6 +32,13 @@ const personProfileSelect = {
   sendSuccessEmails: true,
   sendFailureEmails: true,
   sendStreakEmails: true,
+  sendInfoEmails: true,
+  reviewAskCount: true,
+  reviewAskedAt: true,
+  reviewClickedAt: true,
+  reviewOptOutAt: true,
+  reviewBannerClosedAt: true,
+  sessionsValidAfter: true,
   picture: { select: personPictureSelect },
 } satisfies Prisma.UserSelect;
 const mediaSelect = {
@@ -227,6 +234,9 @@ const workspacePostSelect = {
   parentPostId: true,
   releaseId: true,
   releaseURL: true,
+  publishedAt: true,
+  automationId: true,
+  note: true,
   image: true,
   creationMethod: true,
   intervalInDays: true,
@@ -250,6 +260,7 @@ const workspaceIntegrationSelect = {
   disabled: true,
   profile: true,
   postingTimes: true,
+  scopes: true,
   customerId: true,
   createdAt: true,
   updatedAt: true,
@@ -303,6 +314,8 @@ const workspaceCreditsSelect = {
   id: true,
   credits: true,
   type: true,
+  mediaId: true,
+  source: true,
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.CreditsSelect;
@@ -389,6 +402,39 @@ const workspaceOauthAuthorizationsSelect = {
   createdAt: true,
   updatedAt: true,
 } satisfies Prisma.OAuthAuthorizationSelect;
+
+const workspaceAutomationsSelect = {
+  id: true,
+  name: true,
+  platform: true,
+  data: true,
+  channels: true,
+  activated: true,
+  createdAt: true,
+  updatedAt: true,
+  deletedAt: true,
+} satisfies Prisma.AutomationSelect;
+
+const workspaceAutomationRunsSelect = {
+  id: true,
+  automationId: true,
+  integrationId: true,
+  platform: true,
+  accountId: true,
+  postId: true,
+  releaseId: true,
+  eventId: true,
+  senderId: true,
+  senderName: true,
+  text: true,
+  status: true,
+  reason: true,
+  replyId: true,
+  messageId: true,
+  recipientId: true,
+  createdAt: true,
+  updatedAt: true,
+} satisfies Prisma.AutomationRunSelect;
 
 const workspaceSelect = {
   id: true,
@@ -482,6 +528,16 @@ const workspaceSelect = {
     select: workspaceOauthAuthorizationsSelect,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   },
+  automations: {
+    take: 1001,
+    select: workspaceAutomationsSelect,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  },
+  automationRuns: {
+    take: 1001,
+    select: workspaceAutomationRunsSelect,
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  },
 } satisfies Prisma.OrganizationSelect;
 
 const { niches: _niches, ...personAgencyFlatSelect } = personAgenciesSelect;
@@ -506,6 +562,8 @@ const {
   thirdParty: _thirdParty,
   oauthApp: _oauthApp,
   oauthAuthorizations: _authorizations,
+  automations: _automations,
+  automationRuns: _automationRuns,
   ...workspaceRootSelect
 } = workspaceSelect;
 
@@ -613,6 +671,8 @@ export class PrivacyExportRepository {
                   thirdParty: true,
                   oauthApp: true,
                   oauthAuthorizations: true,
+                  automations: true,
+                  automationRuns: true,
                 },
               },
             },
@@ -1038,6 +1098,22 @@ export class PrivacyExportRepository {
             orderBy: [{ postId: 'asc' }, { tagId: 'asc' }],
             select: { postId: true, ...workspacePostTagsSelect },
           })
+        ),
+      ],
+      [
+        'workspace.automations',
+        this.batches((last?: Id) =>
+          tx.automation.findMany(
+            page({ organizationId: id }, workspaceAutomationsSelect, last)
+          )
+        ),
+      ],
+      [
+        'workspace.automationRuns',
+        this.batches((last?: Id) =>
+          tx.automationRun.findMany(
+            page({ organizationId: id }, workspaceAutomationRunsSelect, last)
+          )
         ),
       ],
     ];
