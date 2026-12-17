@@ -15,7 +15,7 @@ export class IntegrationListTool implements AgentToolInterface {
   run() {
     return createTool({
       id: 'integrationList',
-      description: `This tool list available integrations to schedule posts to. Optionally pass a group id (from the groupList tool) to only list integrations belonging to that group`,
+      description: `This tool list available integrations to schedule posts to. Optionally pass a group id (from the groupList tool) to only list integrations belonging to that group. When reconnectSuggested is true the channel still works, but reconnecting it adds features released after it was connected: tell the user to open the Postiz calendar and click the reconnect marker on the channel's avatar to see what it adds`,
       inputSchema: z.object({
         group: z
           .string()
@@ -40,6 +40,11 @@ export class IntegrationListTool implements AgentToolInterface {
             name: z.string(),
             picture: z.string(),
             platform: z.string(),
+            reconnectSuggested: z
+              .boolean()
+              .describe(
+                'True when reconnecting the channel adds features released after it was connected, see the Postiz calendar'
+              ),
           })
         ),
       }),
@@ -62,6 +67,7 @@ export class IntegrationListTool implements AgentToolInterface {
               platform: p.providerIdentifier,
               display: p.profile,
               type: p.type,
+              reconnectSuggested: this._integrationService.reconnectSuggested(p),
               customer: p.customer
                 ? {
                     id: p.customer.id,

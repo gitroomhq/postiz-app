@@ -356,6 +356,36 @@ export const TagIcon: FC<IconProps> = ({ className, ...props }) => (
   </svg>
 );
 
+// Play Icon
+export const PlayIcon: FC<IconProps> = ({ size = 16, className, ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    className={className}
+    {...props}
+  >
+    <path d="M4.66602 2.66699L12.666 8.00033L4.66602 13.3337V2.66699Z" fill="currentColor" />
+  </svg>
+);
+
+// Stop Icon
+export const StopIcon: FC<IconProps> = ({ size = 16, className, ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    className={className}
+    {...props}
+  >
+    <rect x="3.33398" y="3.33301" width="9.33333" height="9.33333" rx="1.5" fill="currentColor" />
+  </svg>
+);
+
 // Plus Icon
 export const PlusIcon: FC<IconProps> = ({ size = 16, className, ...props }) => (
   <svg
@@ -456,6 +486,27 @@ export const FilterIcon: FC<IconProps> = ({ size = 20, className, ...props }) =>
   >
     <path
       d="M2.5 4.16667H17.5L11.6667 10.8333V15.8333L8.33333 14.1667V10.8333L2.5 4.16667Z"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
+
+// Search Icon
+export const SearchIcon: FC<IconProps> = ({ size = 20, className, ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 20 20"
+    fill="none"
+    className={className}
+    {...props}
+  >
+    <path
+      d="M17.5 17.5L13.875 13.875M15.8333 9.16667C15.8333 12.8486 12.8486 15.8333 9.16667 15.8333C5.48477 15.8333 2.5 12.8486 2.5 9.16667C2.5 5.48477 5.48477 2.5 9.16667 2.5C12.8486 2.5 15.8333 5.48477 15.8333 9.16667Z"
       stroke="currentColor"
       strokeWidth="1.5"
       strokeLinecap="round"

@@ -34,7 +34,6 @@ const copilotCors = () => ({
   origin: [
     process.env.FRONTEND_URL,
     'http://localhost:6274',
-    ...(process.env.MAIN_URL ? [process.env.MAIN_URL] : []),
   ],
   credentials: !process.env.NOT_SECURED,
 });
@@ -46,6 +45,7 @@ export class CopilotController {
     private _mastraService: MastraService
   ) {}
   @Post('/chat')
+  @CheckPolicies([AuthorizationActions.Create, Sections.AI])
   chatAgent(@Req() req: Request, @Res() res: Response) {
     if (
       process.env.OPENAI_API_KEY === undefined ||
@@ -60,7 +60,7 @@ export class CopilotController {
       cors: copilotCors(),
       runtime: new CopilotRuntime(),
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
+        model: 'gpt-6.2-sol',
       }),
     });
 
@@ -106,7 +106,7 @@ export class CopilotController {
       cors: copilotCors(),
       runtime,
       serviceAdapter: new OpenAIAdapter({
-        model: 'gpt-4.1',
+        model: 'gpt-6.2-sol',
       }),
     });
 

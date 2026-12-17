@@ -1,4 +1,5 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PostDetails,
   PostResponse,
@@ -15,6 +16,7 @@ import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
+import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 
 export class HashnodeProvider extends SocialAbstract implements SocialProvider {
   override maxConcurrentJob = 3; // Hashnode has lenient publishing limits
@@ -107,6 +109,7 @@ export class HashnodeProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
+  @DashboardFunction()
   async tags() {
     return tags.map((tag) => ({ value: tag.objectID, label: tag.name }));
   }
@@ -238,5 +241,86 @@ export class HashnodeProvider extends SocialAbstract implements SocialProvider {
         releaseURL: url,
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    date: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    try {
+      const query = jsonToGraphQLQuery({
+        query: {
+          post: {
+            __args: { id: postId },
+            views: true,
+            reactionCount: true,
+            responseCount: true,
+            replyCount: true,
+          },
+        },
+      });
+
+      const { data } = await (
+        await fetch('https://gql-beta.hashnode.com', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `${accessToken}`,
+          },
+          body: JSON.stringify({ query }),
+        })
+      ).json();
+
+      const post = data?.post;
+      if (!post) {
+        return [];
+      }
+
+      const result: AnalyticsData[] = [];
+
+      if (post.views !== undefined && post.views !== null) {
+        result.push({
+          label: 'Views',
+          percentageChange: 0,
+          data: [{ total: String(post.views), date: today }],
+        });
+      }
+
+      if (post.reactionCount !== undefined) {
+        result.push({
+          label: 'Likes',
+          percentageChange: 0,
+          data: [{ total: String(post.reactionCount), date: today }],
+        });
+      }
+
+      if (post.responseCount !== undefined) {
+        result.push({
+          label: 'Comments',
+          percentageChange: 0,
+          data: [{ total: String(post.responseCount), date: today }],
+        });
+      }
+
+      if (post.replyCount !== undefined) {
+        result.push({
+          label: 'Replies',
+          percentageChange: 0,
+          data: [{ total: String(post.replyCount), date: today }],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      console.error(
+        'Error fetching Hashnode post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 }

@@ -4,7 +4,8 @@ import clsx from 'clsx';
 import { VideoOrImage } from '@gitroom/react/helpers/video.or.image';
 import { FC } from 'react';
 import { textSlicer } from '@gitroom/helpers/utils/count.length';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import { escape } from 'lodash';
+import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
 
@@ -34,15 +35,19 @@ export const GeneralPreviewComponent: FC<{
     );
 
     const finalValue =
-      newContent
-        .slice(start, end)
-        .replace(/\[\[\[([.\s\S]*?)]]]/, (match, match1) => {
+      escape(newContent.slice(start, end)).replace(
+        /\[\[\[([.\s\S]*?)]]]/,
+        (match, match1) => {
           return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
-        }) +
+        }
+      ) +
       `<mark class="bg-red-500" data-tooltip-id="tooltip" data-tooltip-content="This text will be cropped">` +
-      newContent.slice(end).replace(/\[\[\[([.\s\S]*?)]]]/, (match, match1) => {
-        return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
-      }) +
+      escape(newContent.slice(end)).replace(
+        /\[\[\[([.\s\S]*?)]]]/,
+        (match, match1) => {
+          return `<span class="font-bold font-[arial]" style="color: #ae8afc">${match1}</span>`;
+        }
+      ) +
       `</mark>`;
 
     return { text: finalValue, images: p.image };
@@ -73,12 +78,12 @@ export const GeneralPreviewComponent: FC<{
                 />
 
                 {current !== 'global' && (
-                  <SafeImage
-                    src={`/icons/platforms/${integration?.identifier}.png`}
-                    className="min-w-[20px] min-h-[20px] rounded-full absolute z-10 -bottom-[5px] -end-[5px] border border-fifth"
-                    alt={integration.identifier}
-                    width={20}
-                    height={20}
+                  <PlatformIcon
+                    identifier={integration?.identifier}
+                    size={20}
+                    className="absolute z-10 -bottom-[5px] -end-[5px]"
+                    iconClassName="min-w-[20px] min-h-[20px] rounded-full border border-fifth"
+                    markClassName="bg-newBgColorInner"
                   />
                 )}
               </div>

@@ -1,10 +1,6 @@
-# Fiduciary License Agreement 2.1
-
-Based on the
-
 ## Individual Contributor License Agreement (ICLA)
 
-Thank you for your interest in contributing to GitroomHQ's Postiz ("We" or "Us").
+Thank you for your interest in contributing to Gitroom Limited's Postiz ("We" or "Us").
 
 The purpose of this contributor agreement ("Agreement") is to clarify and document the rights granted by contributors to Us. To make this document effective, please follow the instructions at https://contribute.postiz.com/p/postiz/cla.
 
@@ -22,7 +18,7 @@ This process only serves for the transfer of economic rights. So-called moral ri
 
 ### How to use this FLA
 
-If You are an employee and have created the Contribution as part of Your employment, You need to have Your employer approve this Agreement or sign the Entity version of this document. If You do not own the Copyright in Your Contribution, any other author of the Contribution should also sign this. In any event, please contact Us at nevo@postiz.com.
+If You are an employee and have created the Contribution as part of Your employment, You need to have Your employer approve this Agreement or sign the Entity version of this document. If You do not own the Copyright in Your Contribution, any other author of the Contribution should also sign this. In any event, please contact Us at support@postiz.com.
 
 ### Definitions
 

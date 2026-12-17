@@ -1,4 +1,11 @@
-import { IsIn, IsOptional, IsString, ValidateIf, IsUrl } from 'class-validator';
+import {
+  IsBoolean,
+  IsIn,
+  IsOptional,
+  IsString,
+  ValidateIf,
+  IsUrl,
+} from 'class-validator';
 import { JSONSchema } from 'class-validator-jsonschema';
 
 // Maximum characters Facebook allows on a background ("text format") post.
@@ -94,6 +101,10 @@ export const FACEBOOK_PRESETS: FacebookPreset[] = [
 ];
 
 export class FacebookDto {
+  @JSONSchema({
+    description:
+      'Link to attach as a preview card (image, title, domain), used only for text posts without media. A URL inside the content alone shows as plain text with no card',
+  })
   @IsOptional()
   @ValidateIf(p => p.url)
   @IsUrl()
@@ -116,4 +127,12 @@ export class FacebookDto {
     description: 'Title of the video, used only for video (non-story) posts',
   })
   title?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  @JSONSchema({
+    description:
+      'Labels the post or story as AI generated.',
+  })
+  made_with_ai?: boolean;
 }

@@ -8,6 +8,9 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { Integration } from '@prisma/client';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import { POSTS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
 import {
   ValidUrlExtension,
   ValidUrlPath,
@@ -27,6 +30,39 @@ const attachmentUrl = z
     message: validUrlExtension.defaultMessage({} as any),
   });
 
+// Attachments are either a plain URL string or { path, alt?, thumbnail?,
+// thumbnailTimestamp? }, the same per-media fields as the public API.
+export const attachment = z.union([
+  attachmentUrl,
+  z.object({
+    path: attachmentUrl,
+    alt: z.string().optional(),
+    thumbnail: attachmentUrl.optional(),
+    thumbnailTimestamp: z.number().int().min(0).optional(),
+  }),
+]);
+
+export const toMedia = (
+  a:
+    | string
+    | {
+        path: string;
+        alt?: string;
+        thumbnail?: string;
+        thumbnailTimestamp?: number;
+      }
+) =>
+  typeof a === 'string'
+    ? { path: a }
+    : {
+        path: a.path,
+        alt: a.alt,
+        thumbnail: a.thumbnail,
+        thumbnailTimestamp: a.thumbnailTimestamp,
+      };
+
+dayjs.extend(utc);
+
 @Injectable()
 export class IntegrationSchedulePostTool implements AgentToolInterface {
   constructor(
@@ -45,6 +81,12 @@ export class IntegrationSchedulePostTool implements AgentToolInterface {
           destructiveHint: true,
           idempotentHint: false,
           openWorldHint: true,
+        },
+        // apps that support MCP Apps show the created posts in a widget
+        _meta: {
+          ui: {
+            resourceUri: POSTS_WIDGET_URI,
+          },
         },
       },
       description: `
@@ -95,8 +137,10 @@ If validation fails, the result contains output.errors describing what to fix; t
                         "The content of the post, HTML, Each line must be wrapped in <p> here is the possible tags: h1, h2, h3, u, strong, li, ul, p (you can't have u and strong together), img (<img src=\"...\">) only when the integration rules say pictures go inside the content, and span only for a mention in the exact format given by a mention tool from the integrationSchema tools"
                       ),
                     attachments: z
-                      .array(attachmentUrl)
-                      .describe('The image of the post (URLS)'),
+                      .array(attachment)
+                      .describe(
+                        'The media of the post: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
+                      ),
                   })
                 )
                 .describe(
@@ -133,6 +177,22 @@ If validation fails, the result contains output.errors describing what to fix; t
                 .describe(
                   'Public preview page of the created post, share it with the user'
                 ),
+              integrationName: z.string().optional(),
+              platform: z.string().optional(),
+              integrationPicture: z
+                .string()
+                .nullable()
+                .optional()
+                .describe("The channel's profile picture URL, null when it has none"),
+              // what was created, for the posts widget: hosts don't all send
+              // the tool input to the widget
+              publishDate: z.string().optional().describe('UTC time'),
+              type: z.enum(['draft', 'schedule', 'now']).optional(),
+              content: z.string().optional().describe('The content of the post'),
+              attachments: z
+                .array(attachment)
+                .optional()
+                .describe('The media of the post'),
             })
           )
           .or(z.object({ errors: z.string() })),
@@ -170,9 +230,7 @@ If validation fails, the result contains output.errors describing what to fix; t
                 settings,
                 value: platform.postsAndComments.map((p: any) => ({
                   content: p.content,
-                  image: (p.attachments || []).map((path: string) => ({
-                    path,
-                  })),
+                  image: (p.attachments || []).map(toMedia),
                 })),
               },
             ]
@@ -244,9 +302,9 @@ If validation fails, the result contains output.errors describing what to fix; t
                   content: p.content,
                   id: makeId(10),
                   delay: 0,
-                  image: p.attachments.map((p: any) => ({
+                  image: p.attachments.map((a: any) => ({
                     id: makeId(10),
-                    path: p,
+                    ...toMedia(a),
                   })),
                 })),
               },
@@ -257,6 +315,14 @@ If validation fails, the result contains output.errors describing what to fix; t
             ...output.map((p) => ({
               ...p,
               previewUrl: `${process.env.FRONTEND_URL}/p/${p.postId}?share=true`,
+              // the channel, as postsListTool names it
+              integrationName: integration.name,
+              platform: integration.providerIdentifier,
+              integrationPicture: integration.picture || null,
+              publishDate: dayjs.utc(post.date).format('YYYY-MM-DDTHH:mm:ss'),
+              type: post.type,
+              content: post.postsAndComments[0]?.content || '',
+              attachments: post.postsAndComments[0]?.attachments || [],
             }))
           );
         }

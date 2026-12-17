@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import { POSTS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 
@@ -33,12 +34,18 @@ export class PostsListTool implements AgentToolInterface {
           idempotentHint: true,
           openWorldHint: false,
         },
+        // apps that support MCP Apps show the posts by day in a widget
+        _meta: {
+          ui: {
+            resourceUri: POSTS_WIDGET_URI,
+          },
+        },
       },
       description: `
 List the organization's posts scheduled to be published between two dates (the same data as the "List Posts" API endpoint).
 Returns every post in the window whatever its state (scheduled, draft, published, errored).
 "startDate" and "endDate" are required (UTC) - to list all upcoming posts, pass a wide window (for example from now to a year ahead).
-Each item has an "id", its publish date, state, error (for errored posts), content, channel and current provider settings.
+Each item has an "id", its publish date, state, error (for errored posts), note (for published posts the user should know something about), content, channel and current provider settings.
 `,
       inputSchema: z.object({
         startDate: z
@@ -67,6 +74,12 @@ Each item has an "id", its publish date, state, error (for errored posts), conte
                 .describe(
                   'Curated failure message for errored posts, null otherwise'
                 ),
+              note: z
+                .string()
+                .nullable()
+                .describe(
+                  'Something the user should know about a published post (e.g. why its comments were not posted), null otherwise'
+                ),
               content: z.string(),
               settings: z
                 .any()
@@ -75,6 +88,10 @@ Each item has an "id", its publish date, state, error (for errored posts), conte
               integrationId: z.string(),
               platform: z.string(),
               integrationName: z.string(),
+              integrationPicture: z
+                .string()
+                .nullable()
+                .describe("The channel's profile picture URL, null when it has none"),
             })
           ),
         }),
@@ -100,12 +117,14 @@ Each item has an "id", its publish date, state, error (for errored posts), conte
                 .format('YYYY-MM-DDTHH:mm:ss'),
               state: p.state,
               error: p.error ?? null,
+              note: p.note ?? null,
               content: p.content || '',
               settings: parseSettings(p.settings),
               group: p.group,
               integrationId: p.integration?.id,
               platform: p.integration?.providerIdentifier,
               integrationName: p.integration?.name,
+              integrationPicture: p.integration?.picture || null,
             })),
           },
         };

@@ -2,6 +2,7 @@ import {
   ThirdParty,
   ThirdPartyAbstract,
 } from '@gitroom/nestjs-libraries/3rdparties/thirdparty.interface';
+import { DashboardFunction } from '@gitroom/nestjs-libraries/integrations/dashboard.function.decorator';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 import { timer } from '@gitroom/helpers/utils/timer';
 
@@ -47,12 +48,14 @@ export class HeygenProvider extends ThirdPartyAbstract<{
     };
   }
 
+  @DashboardFunction()
   async generateVoice(apiKey: string, data: { text: string }) {
     return {
       voice: await this._openaiService.generateVoiceFromText(data.text),
     };
   }
 
+  @DashboardFunction()
   async voices(apiKey: string) {
     const {
       data: { voices },
@@ -69,6 +72,7 @@ export class HeygenProvider extends ThirdPartyAbstract<{
     return voices.slice(0, 20);
   }
 
+  @DashboardFunction()
   async avatars(apiKey: string) {
     const {
       data: { avatar_group_list },

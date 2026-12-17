@@ -19,9 +19,13 @@ import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import useSWR from 'swr';
 import { InternalChannels } from '@gitroom/frontend/components/launches/internal.channels';
+import { AutomationSelect } from '@gitroom/frontend/components/launches/automation.select.component';
+import { useAutomationTypes } from '@gitroom/frontend/components/automations/use.automations';
 import { createPortal } from 'react-dom';
 import clsx from 'clsx';
 import SafeImage from '@gitroom/react/helpers/safe.image';
+import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
+import { useMediaSettingsValues } from '@gitroom/frontend/components/new-launch/media.settings.section';
 
 class Empty {
   @IsOptional()
@@ -50,6 +54,7 @@ export const withProvider = function <T extends object>(params: {
   dto?: any;
   maximumCharacters?: number | ((settings: any) => number);
   inlineImages?: boolean | ((values: any) => boolean);
+  stripLinks?: boolean | ((values: any) => boolean);
 }) {
   const {
     postComment,
@@ -77,6 +82,7 @@ export const withProvider = function <T extends object>(params: {
       setPostComment,
       setEditor,
       setInlineImages,
+      setStripLinks,
       dummy,
       setChars,
       setComments,
@@ -100,6 +106,7 @@ export const withProvider = function <T extends object>(params: {
         setPostComment: state.setPostComment,
         setEditor: state.setEditor,
         setInlineImages: state.setInlineImages,
+        setStripLinks: state.setStripLinks,
         setChars: state.setChars,
         selectedIntegration: state.selectedIntegrations.find(
           (p) => p.integration.id === props.id
@@ -149,6 +156,10 @@ export const withProvider = function <T extends object>(params: {
       }
     }, [justCurrent, current, isGlobal, setTotalChars]);
 
+    const hasMediaSettings = useMediaSettingsValues().some(
+      (p) => p.media?.length
+    );
+
     const getInternalPlugs = useCallback(async () => {
       return (
         await fetch(
@@ -162,6 +173,12 @@ export const withProvider = function <T extends object>(params: {
       {
         revalidateOnReconnect: true,
       }
+    );
+
+    // the platform can answer the comments of the post with an automation
+    const { data: automationTypes } = useAutomationTypes();
+    const hasAutomations = !!automationTypes?.some(
+      (p) => p.identifier === selectedIntegration.integration.identifier
     );
 
     const value = useMemo(() => {
@@ -182,10 +199,13 @@ export const withProvider = function <T extends object>(params: {
       reValidateMode: 'onChange',
     });
 
-    // the post settings can turn inline images on, like an X article
+    // the post settings can turn inline images on, like an X article, and keep
+    // the links a channel strips from its other posts
     const values = useWatch({
       control: form.control,
-      disabled: typeof params.inlineImages !== 'function',
+      disabled:
+        typeof params.inlineImages !== 'function' &&
+        typeof params.stripLinks !== 'function',
     });
     const inlineImages =
       typeof params.inlineImages === 'function'
@@ -196,6 +216,17 @@ export const withProvider = function <T extends object>(params: {
         setInlineImages(inlineImages);
       }
     }, [current, inlineImages]);
+
+    // every channel tells if its links will be removed, the global editor
+    // warns about all of them
+    const stripLinks =
+      !!selectedIntegration?.integration?.stripLinks &&
+      (typeof params.stripLinks === 'function'
+        ? params.stripLinks(values)
+        : params.stripLinks ?? true);
+    useEffect(() => {
+      setStripLinks(props.id, stripLinks);
+    }, [stripLinks]);
 
     useImperativeHandle(
       ref,
@@ -308,7 +339,9 @@ export const withProvider = function <T extends object>(params: {
                   }
                 />
               ))}
-            {(SettingsComponent || !!data?.internalPlugs?.length) &&
+            {(SettingsComponent ||
+              !!data?.internalPlugs?.length ||
+              hasAutomations) &&
               createPortal(
                 <div data-id={props.id} className={isGlobal ? 'bg-newSettings pb-[12px] px-[12px] mobile:bg-transparent mobile:px-[16px]' : 'hidden bg-newSettings px-[12px] pb-[12px] mobile:bg-transparent mobile:px-[16px]'}>
                   {isGlobal && (
@@ -324,18 +357,20 @@ export const withProvider = function <T extends object>(params: {
                           className="min-w-[42px] min-h-[42px] w-[42px] h-[42px] rounded-full"
                           src={selectedIntegration?.integration.picture}
                         />
-                        <SafeImage
-                          alt={selectedIntegration?.integration.identifier}
-                          width={16}
-                          height={16}
-                          className="rounded-[16px] min-w-[16px] min-h-[16px] w-[16px] h-[16px] absolute bottom-0 end-0"
-                          src={`/icons/platforms/${selectedIntegration?.integration.identifier}.png`}
+                        <PlatformIcon
+                          identifier={selectedIntegration?.integration.identifier}
+                          size={16}
+                          channel={selectedIntegration?.integration.internalId}
+                          className="absolute bottom-0 end-0"
+                          iconClassName="rounded-[16px] min-w-[16px] min-h-[16px] w-[16px] h-[16px]"
+                          markClassName="-mb-[4px] -me-[8px] bg-newSettings"
                         />
                       </div>
                       <div className="text-[20px]">{selectedIntegration?.integration.name}</div>
                     </div>
                   )}
-                  <SettingsComponent />
+                  {SettingsComponent && <SettingsComponent />}
+                  {hasAutomations && !dummy && <AutomationSelect />}
                   {!!data?.internalPlugs?.length && !dummy && (
                     <InternalChannels plugs={data?.internalPlugs} />
                   )}
@@ -345,6 +380,8 @@ export const withProvider = function <T extends object>(params: {
               )}
             {current &&
               !SettingsComponent &&
+              !hasMediaSettings &&
+              !hasAutomations &&
               createPortal(
                 <style>{`#wrapper-settings {display: none !important;} #social-empty {display: block !important;}`}</style>,
                 document.querySelector('#social-settings') ||

@@ -4,6 +4,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpException,
   Param,
   Post,
   Query,
@@ -61,11 +62,34 @@ export class MediaController {
       return false;
     }
 
-    return {
-      output:
-        'data:image/png;base64,' +
-        (await this._mediaService.generateImage(prompt, org, isPicturePrompt)),
-    };
+    try {
+      const image = await this._mediaService.generateImage(
+        prompt,
+        org,
+        isPicturePrompt
+      );
+
+      // only the design editor calls this route directly, and it keeps the
+      // image on its canvas until the design is saved
+      if (!isPicturePrompt) {
+        await this._subscriptionService.setCreditSource(
+          org.id,
+          image.creditId,
+          'design_editor'
+        );
+      }
+
+      return {
+        output: 'data:image/png;base64,' + image.output,
+        creditId: image.creditId,
+      };
+    } catch (err) {
+      // the last credit went to a request that was running at the same moment
+      if (err instanceof HttpException && err.getStatus() === 402) {
+        return false;
+      }
+      throw err;
+    }
   }
 
   @Post('/generate-image-with-prompt')
@@ -81,7 +105,18 @@ export class MediaController {
 
     const file = await this.storage.uploadSimple(image.output);
 
-    return this._mediaService.saveFile(org.id, file.split('/').pop(), file);
+    const media = await this._mediaService.saveFile(
+      org.id,
+      file.split('/').pop(),
+      file
+    );
+    await this._subscriptionService.linkCreditsToMedia(
+      org.id,
+      [image.creditId],
+      media.id
+    );
+
+    return media;
   }
 
   @Post('/upload-server')
@@ -101,24 +136,6 @@ export class MediaController {
     );
   }
 
-  @Post('/save-media')
-  async saveMedia(
-    @GetOrgFromRequest() org: Organization,
-    @Req() req: Request,
-    @Body('name') name: string,
-    @Body('originalName') originalName: string
-  ) {
-    if (!name) {
-      return false;
-    }
-    return this._mediaService.saveFile(
-      org.id,
-      name,
-      process.env.CLOUDFLARE_BUCKET_URL + '/' + name,
-      originalName || undefined
-    );
-  }
-
   @Post('/information')
   saveMediaInformation(
     @GetOrgFromRequest() org: Organization,
@@ -132,7 +149,8 @@ export class MediaController {
   async uploadSimple(
     @GetOrgFromRequest() org: Organization,
     @UploadedFile('file') file: Express.Multer.File,
-    @Body('preventSave') preventSave: string = 'false'
+    @Body('preventSave') preventSave: string = 'false',
+    @Body('creditIds') creditIds?: string
   ) {
     if (!file) {
       throw new BadRequestException('No file provided');
@@ -142,12 +160,23 @@ export class MediaController {
       return { path: file.path };
     }
 
-    return this._mediaService.saveFile(
+    const media = await this._mediaService.saveFile(
       org.id,
       file.filename,
       file.path,
       file.originalname
     );
+
+    // the AI images the design editor generated and kept in this design
+    if (creditIds) {
+      await this._subscriptionService.linkCreditsToMedia(
+        org.id,
+        creditIds.split(','),
+        media.id
+      );
+    }
+
+    return media;
   }
 
   @Post('/:endpoint')
@@ -157,7 +186,7 @@ export class MediaController {
     @Res() res: Response,
     @Param('endpoint') endpoint: string
   ) {
-    const upload = await handleR2Upload(endpoint, req, res);
+    const upload = await handleR2Upload(endpoint, req, res, org.id);
     // a rejected or failed completion has already answered with its own status
     if (endpoint !== 'complete-multipart-upload' || res.headersSent) {
       return upload;

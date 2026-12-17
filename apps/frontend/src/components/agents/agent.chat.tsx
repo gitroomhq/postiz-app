@@ -163,7 +163,14 @@ const Message: FC<UserMessageProps> = (props) => {
         ? content
         : content.map((p) => (p.type === 'text' ? p.text : '')).join('');
 
+    // the message is what someone typed (a teammate's in a shared thread):
+    // it stays text, only the media lines the input adds become tags
     return text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;')
       .replace(/Video: (http.*mp4\n)/g, (match, p1) => {
         return `<video controls class="h-[150px] w-[150px] rounded-[8px] mb-[10px]"><source src="${p1.trim()}" type="video/mp4">Your browser does not support the video tag.</video>`;
       })

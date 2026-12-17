@@ -1,10 +1,6 @@
-# Fiduciary License Agreement 2.1
-
-Based on the
-
 ## Entity Contributor License Agreement (CCLA)
 
-Thank you for your interest in contributing to GitroomHQ's Postiz ("We" or "Us").
+Thank you for your interest in contributing to Gitroom Limited's Postiz ("We" or "Us").
 
 The purpose of this contributor agreement ("Agreement") is to clarify and document the rights granted by contributors to Us. To make this document effective, please follow the instructions at https://contribute.postiz.com/p/postiz/cla.
 
@@ -22,7 +18,7 @@ This process only serves for the transfer of economic rights. So-called moral ri
 
 ### How to use this FLA
 
-This is the version of the Agreement for Legal Entities. It should be accepted by an individual authorized to enter into this Agreement on behalf of the Legal Entity, such as an officer or other authorized representative. By accepting this Agreement, You confirm that You have the authority to bind the Legal Entity and that Contributions Submitted to Us on behalf of the Legal Entity, including Contributions Submitted by Your Designated Employees, are covered by this Agreement. You provide Your acceptance and the list of Your Designated Employees by following the instructions at https://contribute.postiz.com/p/postiz/cla. If the Legal Entity does not own the Copyright in the entire Contribution, any other author of the Contribution should also sign the applicable Agreement. In any event, please contact Us at nevo@postiz.com.
+This is the version of the Agreement for Legal Entities. It should be accepted by an individual authorized to enter into this Agreement on behalf of the Legal Entity, such as an officer or other authorized representative. By accepting this Agreement, You confirm that You have the authority to bind the Legal Entity and that Contributions Submitted to Us on behalf of the Legal Entity, including Contributions Submitted by Your Designated Employees, are covered by this Agreement. You provide Your acceptance and the list of Your Designated Employees by following the instructions at https://contribute.postiz.com/p/postiz/cla. If the Legal Entity does not own the Copyright in the entire Contribution, any other author of the Contribution should also sign the applicable Agreement. In any event, please contact Us at support@postiz.com.
 
 ### Definitions
 

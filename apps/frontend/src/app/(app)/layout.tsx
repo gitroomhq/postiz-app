@@ -11,12 +11,14 @@ import PlausibleProvider from 'next-plausible';
 import clsx from 'clsx';
 import { VariableContextComponent } from '@gitroom/react/helpers/variable.context';
 import { Fragment } from 'react';
-import { PHProvider } from '@gitroom/react/helpers/posthog';
 import UtmSaver from '@gitroom/helpers/utils/utm.saver';
 import { DubAnalytics } from '@gitroom/frontend/components/layout/dubAnalytics';
 import { FacebookComponent } from '@gitroom/frontend/components/layout/facebook.component';
+import { XPixelComponent } from '@gitroom/frontend/components/layout/x.pixel.component';
+import { LinkedInPixelComponent } from '@gitroom/frontend/components/layout/linkedin.pixel.component';
 import { GoogleTagManagerComponent } from '@gitroom/frontend/components/layout/gtm.component';
 import { cookies } from 'next/headers';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import {
   cookieName,
   fallbackLng,
@@ -52,7 +54,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           storageProvider={
             process.env.STORAGE_PROVIDER! as 'local' | 'cloudflare'
           }
-          environment={process.env.NODE_ENV!}
+          environment={process.env.SENTRY_ENVIRONMENT || process.env.NODE_ENV!}
           backendUrl={process.env.NEXT_PUBLIC_BACKEND_URL!}
           plontoKey={process.env.NEXT_PUBLIC_POLOTNO!}
           stripeClient={process.env.STRIPE_PUBLISHABLE_KEY!}
@@ -70,6 +72,12 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           mcpUrl={process.env.MCP_URL}
           dub={!!process.env.STRIPE_PUBLISHABLE_KEY}
           facebookPixel={process.env.NEXT_PUBLIC_FACEBOOK_PIXEL!}
+          xPixel={process.env.NEXT_PUBLIC_X_PIXEL || ''}
+          xPixelEvents={process.env.NEXT_PUBLIC_X_PIXEL_EVENTS || ''}
+          linkedinPixel={process.env.NEXT_PUBLIC_LINKEDIN_PIXEL || ''}
+          linkedinPixelEvents={
+            process.env.NEXT_PUBLIC_LINKEDIN_PIXEL_EVENTS || ''
+          }
           telegramBotName={process.env.TELEGRAM_BOT_NAME!}
           neynarClientId={process.env.NEYNAR_CLIENT_ID!}
           appleClientId={process.env.APPLE_CLIENT_ID!}
@@ -82,37 +90,27 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
           googleAdsTrialTracking={process.env.NEXT_PUBLIC_TRACKING_TRIAL}
           language={language}
           recaptchaSiteKey={process.env.RECAPTCHA_SITE_KEY || ''}
+          automations={automationsEnabled()}
           mediaProcessing={
             process.env.STORAGE_PROVIDER === 'cloudflare' &&
             !!process.env.RUNPOD_API_KEY &&
             !!process.env.RUNPOD_ENDPOINT_ID
-          }
-          transloadit={
-            process.env.TRANSLOADIT_AUTH && process.env.TRANSLOADIT_TEMPLATE
-              ? [
-                  process.env.TRANSLOADIT_AUTH!,
-                  process.env.TRANSLOADIT_TEMPLATE!,
-                ]
-              : []
           }
         >
           <SentryComponent>
             <HtmlComponent />
             <DubAnalytics />
             <FacebookComponent />
+            <XPixelComponent />
+            <LinkedInPixelComponent />
             <GoogleTagManagerComponent gtmId={process.env.NEXT_PUBLIC_GTM_ID} />
             <Plausible
               domain={!!process.env.IS_GENERAL ? 'postiz.com' : 'gitroom.com'}
             >
-              <PHProvider
-                phkey={process.env.NEXT_PUBLIC_POSTHOG_KEY}
-                host={process.env.NEXT_PUBLIC_POSTHOG_HOST}
-              >
-                <LayoutContext>
-                  <UtmSaver />
-                  {children}
-                </LayoutContext>
-              </PHProvider>
+              <LayoutContext>
+                <UtmSaver />
+                {children}
+              </LayoutContext>
             </Plausible>
           </SentryComponent>
         </VariableContextComponent>

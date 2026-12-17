@@ -1,8 +1,10 @@
 import {
+  AnalyticsData,
   AuthTokenDetails,
   PendingCheckResponse,
   PostDetails,
   PostResponse,
+  ProviderFeature,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
@@ -20,6 +22,7 @@ import FormDataUpload from 'form-data';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { Integration } from '@prisma/client';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
+import dayjs from 'dayjs';
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost. The cursor makes every subreddit submit its own
@@ -32,7 +35,7 @@ type RedditPendingData = {
   mediaPath?: string;
   mediaThumbnail?: string;
   cursor: number;
-  results: { postId: string; releaseURL: string }[];
+  results: { postId: string; releaseURL: string; note?: string }[];
   armed?: {
     sr: string;
     title: string;
@@ -58,12 +61,47 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
   identifier = 'reddit';
   name = 'Reddit';
   isBetweenSteps = false;
-  scopes = ['read', 'identity', 'submit', 'flair'];
+  scopes = ['read', 'identity', 'submit', 'flair', 'history'];
+  features: ProviderFeature[] = [
+    {
+      key: 'media_post_links',
+      title: 'Links and comments for image and video posts',
+      description:
+        'Postiz now needs one more Reddit permission to find the link of image and video posts. Without it they link to the subreddit and their comments are not posted.',
+      scopes: ['history'],
+      pages: ['calendar'],
+    },
+  ];
   editor = 'normal' as const;
   dto = RedditSettingsDto;
 
   maxLength() {
     return 10000;
+  }
+
+  override handleErrors(
+    body: string,
+    status: number
+  ): { type: 'retry'; value: string } | undefined {
+    // Reddit can answer with a large HTML page: keep only its visible text.
+    console.error(
+      `Reddit request failed (${status}):`,
+      String(body)
+        .replace(/<(style|script)[\s\S]*?<\/\1>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, 2000)
+    );
+
+    if (body.indexOf('blocked by network security') > -1) {
+      return {
+        type: 'retry' as const,
+        value: 'Reddit blocked the request, please try again',
+      };
+    }
+
+    return undefined;
   }
 
   override async checkValidity(
@@ -181,15 +219,12 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
       expiresIn,
       picture: icon_img?.split?.('?')?.[0] || '',
       username: name,
+      scopes: String(scope || '').split(' ').filter(Boolean),
     };
   }
 
   private async uploadFileToReddit(accessToken: string, path: string) {
     const mimeType = lookup(path);
-    const formData = new FormData();
-    formData.append('filepath', path.split('/').pop());
-    formData.append('mimetype', mimeType || 'application/octet-stream');
-
     const {
       args: { action, fields },
     } = await (
@@ -199,8 +234,12 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/x-www-form-urlencoded',
           },
-          body: formData,
+          body: new URLSearchParams({
+            filepath: path.split('/').pop()!,
+            mimetype: mimeType || 'application/octet-stream',
+          }),
         },
         'reddit',
         0,
@@ -314,6 +353,7 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
         .map((p) => p.releaseURL)
         .filter(Boolean)
         .join(','),
+      note: results.find((p) => p.note)?.note,
     };
   }
 
@@ -403,6 +443,7 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
           {
             postId: '',
             releaseURL: `https://www.reddit.com/r/${data.armed.sr}`,
+            note: 'Reddit published this post but did not tell us its link, so it links to the subreddit and any comments were not posted.',
           },
         ];
         data.cursor += 1;
@@ -683,6 +724,99 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
         status: 'published',
       },
     ];
+  }
+
+  async postAnalytics(
+    integrationId: string,
+    accessToken: string,
+    postId: string,
+    fromDate: number
+  ): Promise<AnalyticsData[]> {
+    const today = dayjs().format('YYYY-MM-DD');
+
+    // postId is comma-separated if posted to multiple subreddits, stored
+    // without the t3_ prefix the info endpoint expects
+    const fullnames = postId
+      .split(',')
+      .map((p) => p.trim())
+      .filter((p) => /^(t3_)?[a-z0-9]+$/i.test(p))
+      .map((p) => (p.startsWith('t3_') ? p : `t3_${p}`));
+
+    if (!fullnames.length) {
+      return [];
+    }
+
+    try {
+      const { data } = await (
+        await this.fetch(
+          `https://oauth.reddit.com/api/info?id=${fullnames.join(',')}`,
+          {
+            method: 'GET',
+            headers: {
+              Authorization: `Bearer ${accessToken}`,
+            },
+          },
+          'reddit',
+          0,
+          true
+        )
+      ).json();
+
+      const posts = (data?.children || [])
+        .map((c: any) => c?.data)
+        .filter((p: any) => p?.id);
+
+      if (!posts.length) {
+        return [];
+      }
+
+      const sum = (key: string) =>
+        posts.reduce((acc: number, p: any) => acc + (Number(p[key]) || 0), 0);
+
+      const ratios = posts
+        .map((p: any) => p.upvote_ratio)
+        .filter((p: any) => typeof p === 'number');
+
+      const result: AnalyticsData[] = [
+        {
+          label: 'Score',
+          percentageChange: 0,
+          data: [{ total: String(sum('score')), date: today }],
+        },
+        {
+          label: 'Comments',
+          percentageChange: 0,
+          data: [{ total: String(sum('num_comments')), date: today }],
+        },
+      ];
+
+      // A ratio is never summed: the mean across the subreddits, as a percentage
+      if (ratios.length) {
+        const ratio =
+          ratios.reduce((acc: number, p: number) => acc + p, 0) / ratios.length;
+
+        result.push({
+          label: 'Upvote Ratio',
+          percentageChange: 0,
+          average: true,
+          data: [
+            { total: String(Math.round(ratio * 10000) / 100), date: today },
+          ],
+        });
+      }
+
+      return result;
+    } catch (err: any) {
+      // Expired or revoked token, checkPostAnalytics refreshes it and retries once
+      if (err instanceof RefreshToken || err instanceof Disconnect) {
+        throw err;
+      }
+      console.error(
+        'Error fetching Reddit post analytics:',
+        err?.cause?.code || err?.message || err
+      );
+      return [];
+    }
   }
 
   @Tool({

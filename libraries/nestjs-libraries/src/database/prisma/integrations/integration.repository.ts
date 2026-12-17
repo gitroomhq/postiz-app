@@ -7,6 +7,11 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
+import {
+  ENCRYPTED_PREFIX,
+  EncryptionService,
+  integrationEncryptedFields,
+} from '@gitroom/nestjs-libraries/services/encryption.service';
 
 @Injectable()
 export class IntegrationRepository {
@@ -17,8 +22,20 @@ export class IntegrationRepository {
     private _plugs: PrismaRepository<'plugs'>,
     private _exisingPlugData: PrismaRepository<'exisingPlugData'>,
     private _customers: PrismaRepository<'customer'>,
-    private _mentions: PrismaRepository<'mentions'>
+    private _mentions: PrismaRepository<'mentions'>,
+    private _encryptionService: EncryptionService
   ) {}
+
+  private async decryptTokens<T extends Partial<Integration>>(
+    integration: T | null
+  ) {
+    return integration
+      ? this._encryptionService.decryptFields(
+          integration,
+          integrationEncryptedFields
+        )
+      : integration;
+  }
 
   getMentions(platform: string, q: string) {
     return this._mentions.model.mentions.findMany({
@@ -94,6 +111,9 @@ export class IntegrationRepository {
 
   updateProviderSettings(org: string, id: string, settings: string) {
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
         organizationId: org,
@@ -134,8 +154,8 @@ export class IntegrationRepository {
     });
   }
 
-  getPlug(plugId: string) {
-    return this._plugs.model.plugs.findFirst({
+  async getPlug(plugId: string) {
+    const plug = await this._plugs.model.plugs.findFirst({
       where: {
         id: plugId,
       },
@@ -143,6 +163,10 @@ export class IntegrationRepository {
         integration: true,
       },
     });
+
+    return plug
+      ? { ...plug, integration: await this.decryptTokens(plug.integration) }
+      : plug;
   }
 
   async getPlugs(orgId: string, integrationId: string) {
@@ -163,25 +187,127 @@ export class IntegrationRepository {
     });
   }
 
-  async updateIntegration(id: string, params: Partial<Integration>) {
+  // another in-between row of the same login, for one more picked page; the
+  // tokens are copied as stored (the caller checked that the login still
+  // needs a page)
+  async copyInBetweenIntegration(org: string, id: string) {
+    const row = await this._integration.model.integration.findFirst({
+      where: { id, organizationId: org, deletedAt: null },
+      select: {
+        internalId: true,
+        type: true,
+        name: true,
+        providerIdentifier: true,
+        token: true,
+        refreshToken: true,
+        tokenExpiration: true,
+        profile: true,
+        picture: true,
+        postingTimes: true,
+        rootInternalId: true,
+        customInstanceDetails: true,
+        additionalSettings: true,
+        scopes: true,
+        customerId: true,
+      },
+    });
+    if (!row) {
+      return null;
+    }
+    return this._integration.model.integration.create({
+      data: {
+        ...row,
+        internalId: `${row.internalId}_${makeId(10)}`,
+        organizationId: org,
+        inBetweenSteps: true,
+        refreshNeeded: false,
+      },
+      select: { id: true },
+    });
+  }
+
+  // a copy whose page could not be saved
+  removeInBetweenIntegration(org: string, id: string) {
+    return this._integration.model.integration.updateMany({
+      where: { id, organizationId: org, inBetweenSteps: true },
+      data: { deletedAt: new Date() },
+    });
+  }
+
+  // `read` is the channel as it was when the page was picked: the page lookup
+  // runs in between, and a channel that became another one meanwhile (another
+  // provider, another id) must not get the picked page and its token
+  async updateIntegration(
+    id: string,
+    params: Partial<Integration>,
+    read: Pick<Integration, 'providerIdentifier' | 'internalId'>
+  ) {
     if (
       params.picture &&
       (params.picture.indexOf(process.env.CLOUDFLARE_BUCKET_URL!) === -1 ||
         params.picture.indexOf(process.env.FRONTEND_URL!) === -1)
     ) {
-      params.picture = await this.storage.uploadSimple(params.picture);
+      // like a connect: a picture that can't be stored never fails the save,
+      // the channel keeps the picture it has
+      params.picture = await this.storage
+        .uploadSimple(params.picture)
+        .catch((err) => {
+          console.log('Failed to upload profile picture:', params.picture, err);
+          return undefined;
+        });
     }
 
-    const existing = await this._integration.model.integration.findUnique({
-      where: {
-        organizationId_internalId: {
-          organizationId: params.organizationId!,
-          internalId: params.internalId,
-        },
+    const stillPicked = {
+      id,
+      providerIdentifier: read.providerIdentifier,
+      internalId: read.internalId,
+    };
+
+    const picked = await this._integration.model.integration.findFirst({
+      where: stillPicked,
+      select: {
+        providerIdentifier: true,
+        rootInternalId: true,
+        refreshToken: true,
+        tokenExpiration: true,
+        scopes: true,
       },
     });
 
+    if (!picked) {
+      return null;
+    }
+
+    // Only a channel of the same provider is taken over. Another provider's
+    // row with this id (whose id can be anything its server answers) would
+    // keep its provider and get this login's tokens and identity; it is left
+    // alone, and the update below then fails on the unique id instead.
+    const existing = await this._integration.model.integration.findFirst({
+      where: {
+        organizationId: params.organizationId!,
+        internalId: params.internalId,
+        providerIdentifier: picked.providerIdentifier,
+      },
+    });
+
+    // The page was picked through a fresh login: the row that keeps living
+    // must also take that login's identity and refresh token, otherwise the
+    // next refresh runs as the old identity and cannot find the page.
+    const fresh = existing ? picked : null;
+
     if (existing) {
+      const { count } = await this._integration.model.integration.updateMany({
+        where: stillPicked,
+        data: {
+          internalId: `deleted_${params.internalId}_${makeId(10)}`,
+          deletedAt: new Date(),
+        },
+      });
+
+      if (!count) {
+        return null;
+      }
+
       await this._posts.model.post.updateMany({
         where: {
           integrationId: id,
@@ -190,32 +316,73 @@ export class IntegrationRepository {
           deletedAt: new Date(),
         },
       });
-
-      await this._integration.model.integration.update({
-        where: {
-          id,
-        },
-        data: {
-          internalId: `deleted_${params.internalId}_${makeId(10)}`,
-          deletedAt: new Date(),
-        },
-      });
     }
 
-    return this._integration.model.integration.update({
-      where: {
-        ...(existing ? { id: existing.id } : { id }),
-      },
+    const { count } = await this._integration.model.integration.updateMany({
+      where: existing
+        ? { id: existing.id, providerIdentifier: picked.providerIdentifier }
+        : stillPicked,
       data: {
-        ...params,
+        ...(await this._encryptionService.encryptFields(
+          params,
+          integrationEncryptedFields
+        )),
+        ...(fresh?.rootInternalId
+          ? { rootInternalId: fresh.rootInternalId }
+          : {}),
+        // copied the way it is stored, and with the root even when empty: the
+        // previous login's refresh token must not stay under the new root
+        ...(fresh?.refreshToken || fresh?.rootInternalId
+          ? { refreshToken: fresh.refreshToken }
+          : {}),
+        ...(fresh?.tokenExpiration
+          ? { tokenExpiration: fresh.tokenExpiration }
+          : {}),
+        // the permissions of the login that picked the page
+        ...(fresh?.scopes ? { scopes: fresh.scopes } : {}),
         disabled: false,
         deletedAt: null,
+        refreshNeeded: false,
+      },
+    });
+
+    return count ? { id: existing ? existing.id : id } : null;
+  }
+
+  // only a channel that still has none saved: a reconnect in the meantime
+  // saved the newer ones
+  fillScopes(org: string, id: string, scopes: string[]) {
+    return this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+        scopes: null,
+        deletedAt: null,
+      },
+      data: {
+        scopes: JSON.stringify(scopes),
+      },
+    });
+  }
+
+  // the permissions granted at connect, as the platform reported them
+  saveScopes(org: string, id: string, scopes: string[]) {
+    return this._integration.model.integration.updateMany({
+      where: {
+        id,
+        organizationId: org,
+      },
+      data: {
+        scopes: JSON.stringify(scopes),
       },
     });
   }
 
   disconnectChannel(org: string, id: string) {
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
         organizationId: org,
@@ -226,14 +393,16 @@ export class IntegrationRepository {
     });
   }
 
-  getIntegrationByInternalId(org: string, internalId: string) {
-    return this._integration.model.integration.findFirst({
-      where: {
-        organizationId: org,
-        internalId,
-        deletedAt: null,
-      },
-    });
+  async getIntegrationByInternalId(org: string, internalId: string) {
+    return this.decryptTokens(
+      await this._integration.model.integration.findFirst({
+        where: {
+          organizationId: org,
+          internalId,
+          deletedAt: null,
+        },
+      })
+    );
   }
 
   // Moves a channel to another provider in place (MIGRATE_PROVIDERS): only the
@@ -273,6 +442,9 @@ export class IntegrationRepository {
     }
 
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
         organizationId: org,
@@ -309,8 +481,12 @@ export class IntegrationRepository {
     isBetweenSteps = false,
     refresh?: string,
     timezone?: number,
-    customInstanceDetails?: string
+    customInstanceDetails?: string,
+    rootInternalId?: string,
+    expectedRootInternalId?: string | null
   ) {
+    token = await this._encryptionService.encrypt(token);
+    refreshToken = await this._encryptionService.encrypt(refreshToken);
     const postTimes = timezone
       ? {
           postingTimes: JSON.stringify([
@@ -320,6 +496,121 @@ export class IntegrationRepository {
           ]),
         }
       : {};
+
+    // A connect that lands on another provider's channel with the same id
+    // replaces it: it starts from its own id as root, and keeps no refresh
+    // token of the previous provider's login
+    const previous =
+      expectedRootInternalId === undefined
+        ? await this._integration.model.integration.findUnique({
+            where: {
+              organizationId_internalId: { organizationId: org, internalId },
+            },
+            select: { providerIdentifier: true, rootInternalId: true },
+          })
+        : null;
+    const providerChanges =
+      !!previous && previous.providerIdentifier !== provider;
+    const movesTo =
+      rootInternalId || (providerChanges ? internalId : undefined);
+    const rootChanges =
+      !!previous && !!movesTo && previous.rootInternalId !== movesTo;
+
+    const update: Prisma.IntegrationUncheckedUpdateInput = {
+      ...(additionalSettings
+        ? { additionalSettings: JSON.stringify(additionalSettings) }
+        : {}),
+      ...(customInstanceDetails ? { customInstanceDetails } : {}),
+      type: type as any,
+      ...(!refresh
+        ? {
+            inBetweenSteps: isBetweenSteps,
+          }
+        : {}),
+      ...(picture ? { picture } : {}),
+      profile: username,
+      providerIdentifier: provider,
+      token,
+      // never wipe a stored refresh token with an empty one, unless the
+      // channel moves to another login: the previous login's refresh token
+      // would keep renewing its tokens under the new login's root
+      ...(refreshToken || rootChanges || providerChanges
+        ? { refreshToken }
+        : {}),
+      ...(expiresIn
+        ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
+        : {}),
+      internalId,
+      organizationId: org,
+      deletedAt: null,
+      refreshNeeded: false,
+      // a reconnect can be done with another login: the channel moves to
+      // it, otherwise the oneTimeToken copy below would hand the new
+      // tokens to every channel of the previous login, in any organization
+      ...(movesTo ? { rootInternalId: movesTo } : {}),
+    };
+
+    const copyToSameLogin = async (
+      rootId: string | null,
+      except: Prisma.IntegrationWhereInput
+    ) => {
+      // a channel without a root doesn't say which login it is, falling back
+      // to its own id would match other logins' channels that use it as root
+      if (!rootId) {
+        return;
+      }
+
+      await this._integration.model.integration.updateMany({
+        where: {
+          NOT: except,
+          rootInternalId: rootId,
+          // only the same provider's ids come from the same login: another
+          // provider's id can be anything its server answers, and would get
+          // these tokens just by matching the string
+          providerIdentifier: provider,
+          // a deleted channel must not keep receiving the login's tokens
+          deletedAt: null,
+        },
+        data: {
+          token,
+          refreshToken,
+          refreshNeeded: false,
+          ...(expiresIn
+            ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
+            : {}),
+        },
+      });
+    };
+
+    // A token renewal is only stored while the channel still has the root it
+    // was read with. A reconnect in between moved it to another login, whose
+    // tokens must not be overwritten, nor copied over with the previous ones.
+    // A renewal never brings a deleted channel back.
+    if (expectedRootInternalId !== undefined) {
+      const { count } = await this._integration.model.integration.updateMany({
+        where: {
+          organizationId: org,
+          internalId,
+          rootInternalId: expectedRootInternalId,
+          deletedAt: null,
+        },
+        data: update,
+      });
+
+      if (count && oneTimeToken) {
+        await copyToSameLogin(expectedRootInternalId, {
+          organizationId: org,
+          internalId,
+        });
+      }
+
+      return this.decryptTokens(
+        await this._integration.model.integration.findFirst({
+          where: { organizationId: org, internalId },
+        })
+      );
+    }
+
     const upsert = await this._integration.model.integration.upsert({
       where: {
         organizationId_internalId: {
@@ -343,73 +634,30 @@ export class IntegrationRepository {
         ...postTimes,
         organizationId: org,
         refreshNeeded: false,
-        rootInternalId: internalId,
+        // a reconnect of a channel the org doesn't have yet belongs to the
+        // login, never to the page id that other organizations may share
+        rootInternalId: rootInternalId || internalId,
         ...(customInstanceDetails ? { customInstanceDetails } : {}),
         additionalSettings: additionalSettings
           ? JSON.stringify(additionalSettings)
           : '[]',
       },
-      update: {
-        ...(additionalSettings
-          ? { additionalSettings: JSON.stringify(additionalSettings) }
-          : {}),
-        ...(customInstanceDetails ? { customInstanceDetails } : {}),
-        type: type as any,
-        ...(!refresh
-          ? {
-              inBetweenSteps: isBetweenSteps,
-            }
-          : {}),
-        ...(picture ? { picture } : {}),
-        profile: username,
-        providerIdentifier: provider,
-        token,
-        // never wipe a stored refresh token with an empty one
-        ...(refreshToken ? { refreshToken } : {}),
-        ...(expiresIn
-          ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
-          : {}),
-        internalId,
-        organizationId: org,
-        deletedAt: null,
-        refreshNeeded: false,
-      },
+      update,
     });
 
     if (oneTimeToken) {
-      const rootId =
-        (
-          await this._integration.model.integration.findFirst({
-            where: {
-              organizationId: org,
-              internalId: internalId,
-            },
-          })
-        )?.rootInternalId || internalId;
-
-      await this._integration.model.integration.updateMany({
-        where: {
-          id: {
-            not: upsert.id,
-          },
-          rootInternalId: rootId,
-        },
-        data: {
-          token,
-          refreshToken,
-          refreshNeeded: false,
-          ...(expiresIn
-            ? { tokenExpiration: new Date(Date.now() + expiresIn * 1000) }
-            : {}),
-        },
+      // the root of the row just written: reading it back in a second query
+      // could see a root a concurrent reconnect moved in between
+      await copyToSameLogin(upsert.rootInternalId, {
+        id: upsert.id,
       });
     }
 
-    return upsert;
+    return this.decryptTokens(upsert);
   }
 
-  needsToBeRefreshed() {
-    return this._integration.model.integration.findMany({
+  async needsToBeRefreshed() {
+    const integrations = await this._integration.model.integration.findMany({
       where: {
         tokenExpiration: {
           lte: dayjs().add(1, 'day').toDate(),
@@ -419,10 +667,15 @@ export class IntegrationRepository {
         refreshNeeded: false,
       },
     });
+
+    return Promise.all(integrations.map((p) => this.decryptTokens(p)));
   }
 
   async setBetweenRefreshSteps(id: string) {
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
       },
@@ -431,20 +684,28 @@ export class IntegrationRepository {
       },
     });
   }
-  refreshNeeded(org: string, id: string) {
-    return this._integration.model.integration.update({
+  // Only the attempt that flips the flag reports it, so parallel failed
+  // refreshes of an already flagged channel do not notify again
+  async refreshNeeded(org: string, id: string) {
+    const { count } = await this._integration.model.integration.updateMany({
       where: {
         id,
         organizationId: org,
+        refreshNeeded: false,
       },
       data: {
         refreshNeeded: true,
       },
     });
+
+    return count === 1;
   }
 
   updateNameAndUrl(id: string, name: string, url: string) {
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
       },
@@ -455,13 +716,15 @@ export class IntegrationRepository {
     });
   }
 
-  getIntegrationById(org: string, id: string) {
-    return this._integration.model.integration.findFirst({
-      where: {
-        organizationId: org,
-        id,
-      },
-    });
+  async getIntegrationById(org: string, id: string) {
+    return this.decryptTokens(
+      await this._integration.model.integration.findFirst({
+        where: {
+          organizationId: org,
+          id,
+        },
+      })
+    );
   }
 
   async getIntegrationForOrder(
@@ -517,6 +780,9 @@ export class IntegrationRepository {
         }));
 
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
         organizationId: org,
@@ -535,6 +801,9 @@ export class IntegrationRepository {
 
   updateIntegrationGroup(org: string, id: string, group: string) {
     return this._integration.model.integration.update({
+      select: {
+        id: true,
+      },
       where: {
         id,
         organizationId: org,
@@ -586,11 +855,18 @@ export class IntegrationRepository {
     });
   }
 
+  // Without the tokens: nothing that lists the channels uses them, and a list
+  // that never decrypts can never fail on a token (it is also read while a
+  // payment webhook changes a subscription)
   getIntegrationsList(org: string) {
     return this._integration.model.integration.findMany({
       where: {
         organizationId: org,
         deletedAt: null,
+      },
+      omit: {
+        token: true,
+        refreshToken: true,
       },
       include: {
         customer: true,
@@ -970,6 +1246,74 @@ export class IntegrationRepository {
         value: p,
       })),
     });
+  }
+
+  // A page of the channels that still have a token stored plain, for the
+  // workflow that encrypts the tokens that were stored before the encryption
+  getPlainTokens(afterId?: string) {
+    return this._integration.model.integration.findMany({
+      where: {
+        ...(afterId ? { id: { gt: afterId } } : {}),
+        OR: [
+          {
+            AND: [
+              { token: { not: '' } },
+              { token: { not: { startsWith: ENCRYPTED_PREFIX } } },
+            ],
+          },
+          {
+            AND: [
+              { refreshToken: { not: '' } },
+              { refreshToken: { not: { startsWith: ENCRYPTED_PREFIX } } },
+            ],
+          },
+        ],
+      },
+      orderBy: {
+        id: 'asc',
+      },
+      take: 500,
+      select: {
+        id: true,
+        token: true,
+        refreshToken: true,
+        updatedAt: true,
+      },
+    });
+  }
+
+  // Stores the plain tokens of a channel encrypted. They are only stored when
+  // they are still the tokens that were read, so a refresh that ran in between
+  // is never overwritten, and the update date of the channel is kept.
+  async encryptStoredTokens(
+    integration: Pick<
+      Integration,
+      'id' | 'token' | 'refreshToken' | 'updatedAt'
+    >
+  ) {
+    // one of the two can already be encrypted
+    const encrypt = async (value: string | null) =>
+      !value || this._encryptionService.isEncrypted(value)
+        ? value
+        : this._encryptionService.encrypt(value);
+
+    const token = (await encrypt(integration.token))!;
+    const refreshToken = await encrypt(integration.refreshToken);
+
+    const { count } = await this._integration.model.integration.updateMany({
+      where: {
+        id: integration.id,
+        token: integration.token,
+        refreshToken: integration.refreshToken,
+      },
+      data: {
+        token,
+        refreshToken,
+        updatedAt: integration.updatedAt,
+      },
+    });
+
+    return count === 1;
   }
 
   async getPostingTimes(orgId: string, integrationsId?: string) {

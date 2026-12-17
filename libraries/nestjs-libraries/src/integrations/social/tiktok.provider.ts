@@ -14,9 +14,11 @@ import {
   RefreshToken,
   SocialAbstract,
   ValidityMedia,
+  rangeReadFailure,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/tiktok.dto';
 import { timer } from '@gitroom/helpers/utils/timer';
+import { setHeartbeatDetails } from '@gitroom/nestjs-libraries/temporal/temporal.heartbeat';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
 import { createReadStream } from 'fs';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
@@ -27,7 +29,7 @@ import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorato
   [
     'TikTok can have one video or one picture or multiple pictures, it cannot be without an attachment.',
     'content_posting_method=DIRECT_POST publishes the post to the account. content_posting_method=UPLOAD does NOT publish: it only sends the media to the user inbox of the TikTok app, where the user must manually complete and publish it within 24 hours or it is discarded. Use DIRECT_POST unless the user explicitly asks to review or edit the post inside the TikTok app first.',
-    'With content_posting_method=UPLOAD, TikTok ignores every setting except the title / post content. Never tell the user that video_made_with_ai, privacy_level, duet, stitch, comment, autoAddMusic, brand_content_toggle or brand_organic_toggle will be applied in UPLOAD mode - they are silently discarded. If the user asks for any of those settings, tell them it requires DIRECT_POST.',
+    'With content_posting_method=UPLOAD, TikTok ignores every setting except the title / post content, and keeps those for photo posts only - a video arrives in the inbox without its caption (the description is empty or just "#Postiz"), so the user has to type the caption in the TikTok app. Never tell the user that video_made_with_ai, privacy_level, duet, stitch, comment, autoAddMusic, brand_content_toggle or brand_organic_toggle will be applied in UPLOAD mode - they are silently discarded. If the user asks for any of those settings, tell them it requires DIRECT_POST.',
     'video_made_with_ai, duet and stitch apply to video posts only. TikTok has no equivalent field for photo posts, so those settings are discarded when the attachment is a picture.',
   ].join(' ')
 )
@@ -301,7 +303,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       refresh_token: refreshToken,
     };
 
-    const { access_token, refresh_token, ...all } = await (
+    const { access_token, refresh_token, expires_in } = await (
       await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -329,7 +331,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
     return {
       refreshToken: refresh_token,
-      expiresIn: dayjs().add(23, 'hours').unix() - dayjs().unix(),
+      expiresIn: Math.min(Number(expires_in) || 7200, 7200),
       accessToken: access_token,
       id: open_id.replace(/-/g, ''),
       name: display_name,
@@ -378,7 +380,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       }${process?.env?.FRONTEND_URL}/integrations/social/tiktok`,
     };
 
-    const { access_token, refresh_token, scope } = await (
+    const { access_token, refresh_token, scope, expires_in } = await (
       await fetch('https://open.tiktokapis.com/v2/oauth/token/', {
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
@@ -411,7 +413,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       name: display_name,
       accessToken: access_token,
       refreshToken: refresh_token,
-      expiresIn: dayjs().add(23, 'hours').unix() - dayjs().unix(),
+      expiresIn: Math.min(Number(expires_in) || 7200, 7200),
       picture: avatar_url,
       username: username,
     };
@@ -733,9 +735,11 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
 
   // Returns a streaming body for the [start, end] byte range of the media so we
   // never hold the whole file in memory: a ranged GET for remote URLs, a ranged
-  // read stream for local files.
+  // read stream for local files. `release` drops the source when the upload
+  // ends without reading it to the end, so its connection is not held open.
   private async tiktokChunkStream(path: string, start: number, end: number) {
     if (path.indexOf('http') === 0) {
+      const controller = new AbortController();
       // identity encoding so the store keeps content-length and can answer
       // with the requested range, matching every other media read
       const response = await fetch(path, {
@@ -744,23 +748,29 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           'accept-encoding': 'identity',
         },
         dispatcher: getSsrfSafeDispatcher(),
+        signal: controller.signal,
       } as any);
 
       // A store that ignores Range (200 with the full file) or answers with an
       // error page would corrupt the upload at this offset.
       if (response.status !== 206) {
+        await response.body?.cancel().catch(() => {});
         throw new BadBody(
           'tiktok-error-upload',
-          '{}',
+          rangeReadFailure(response),
           '{}',
           'The media storage did not return the requested byte range, please try again'
         );
       }
 
-      return response.body;
+      return { body: response.body, release: () => controller.abort() };
     }
 
-    return createReadStream(path, { start, end });
+    const stream = createReadStream(
+      this.localMediaPath(path, 'tiktok-error-upload'),
+      { start, end }
+    );
+    return { body: stream, release: () => stream.destroy() };
   }
 
   // Streams the video bytes to the upload_url returned by the init call.
@@ -778,37 +788,84 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       const start = i * chunkSize;
       const end =
         i === totalChunkCount - 1 ? videoSize - 1 : start + chunkSize - 1;
-      const contentLength = end - start + 1;
 
-      const body = await this.tiktokChunkStream(path, start, end);
-
-      const upload = await fetch(uploadUrl, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': contentType,
-          'Content-Length': String(contentLength),
-          'Content-Range': `bytes ${start}-${end}/${videoSize}`,
-        },
-        body,
-        // Required by undici when streaming a request body.
-        duplex: 'half',
-      } as any);
-
-      if (
-        upload.status !== 200 &&
-        upload.status !== 201 &&
-        upload.status !== 206
-      ) {
-        const text = await upload.text().catch(() => '{}');
-        const handleError = this.handleErrors(text);
-        throw new BadBody(
-          'tiktok-error-upload',
-          text,
-          Buffer.from(text),
-          handleError?.value || 'Failed to upload the video to TikTok'
-        );
-      }
+      await this.uploadTikTokChunk(
+        uploadUrl,
+        path,
+        start,
+        end,
+        videoSize,
+        contentType
+      );
     }
+  }
+
+  // TikTok documents a 5xx on a chunk as a gateway or internal error and asks
+  // to submit the chunk again, so the source stream is re-opened per attempt.
+  // 429 is retried the same way this.fetch does.
+  private async uploadTikTokChunk(
+    uploadUrl: string,
+    path: string,
+    start: number,
+    end: number,
+    videoSize: number,
+    contentType: string,
+    totalRetries = 0
+  ): Promise<void> {
+    const { body, release } = await this.tiktokChunkStream(path, start, end);
+
+    setHeartbeatDetails(`tiktok: upload chunk ${start}-${end}`);
+
+    const upload = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': contentType,
+        'Content-Length': String(end - start + 1),
+        'Content-Range': `bytes ${start}-${end}/${videoSize}`,
+      },
+      body,
+      // Required by undici when streaming a request body.
+      duplex: 'half',
+    } as any).catch((err) => {
+      release();
+      throw err;
+    });
+
+    if (
+      upload.status === 200 ||
+      upload.status === 201 ||
+      upload.status === 206
+    ) {
+      return;
+    }
+
+    // TikTok can answer before reading the whole chunk
+    release();
+    const text = await upload.text().catch(() => '{}');
+
+    if (
+      (upload.status >= 500 || upload.status === 429) &&
+      totalRetries <= 2
+    ) {
+      await timer(5000);
+      return this.uploadTikTokChunk(
+        uploadUrl,
+        path,
+        start,
+        end,
+        videoSize,
+        contentType,
+        totalRetries + 1
+      );
+    }
+
+    const handleError = this.handleErrors(text);
+    throw new BadBody(
+      'tiktok-error-upload',
+      text,
+      Buffer.from(text),
+      handleError?.value || 'Failed to upload the video to TikTok'
+    );
   }
 
   private buildTikokSourceInfoBody(
@@ -977,6 +1034,10 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
     );
   }
 
+  analyticsDays() {
+    return [7, 30];
+  }
+
   async analytics(
     id: string,
     accessToken: string,
@@ -999,6 +1060,9 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       const userStatsData = await userStatsResponse.json();
       const userStats = userStatsData?.data?.user;
 
+      // Every value is a snapshot taken now (account levels and the lifetime
+      // counts of the latest videos), hence 'latest'. The API has no date
+      // range for any of them, so there is no previous period to load.
       const result: AnalyticsData[] = [];
 
       if (userStats) {
@@ -1006,6 +1070,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Followers',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.follower_count), date: today }],
           });
         }
@@ -1014,6 +1079,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Following',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.following_count), date: today }],
           });
         }
@@ -1022,6 +1088,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Total Likes',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.likes_count), date: today }],
           });
         }
@@ -1030,6 +1097,7 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Videos',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(userStats.video_count), date: today }],
           });
         }
@@ -1088,24 +1156,28 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
           result.push({
             label: 'Views',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalViews), date: today }],
           });
 
           result.push({
             label: 'Recent Likes',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalLikes), date: today }],
           });
 
           result.push({
             label: 'Recent Comments',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalComments), date: today }],
           });
 
           result.push({
             label: 'Recent Shares',
             percentageChange: 0,
+            aggregation: 'latest',
             data: [{ total: String(totalShares), date: today }],
           });
         }
@@ -1181,23 +1253,27 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       return { unavailable: true as const };
     }
 
-    const { publicPostId } = this.parsePublishStatus(
-      await (
-        await this.fetch(
-          'https://open.tiktokapis.com/v2/post/publish/status/fetch/',
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json; charset=UTF-8',
-              Authorization: `Bearer ${accessToken}`,
-            },
-            body: JSON.stringify({
-              publish_id: publishId,
-            }),
-          }
-        )
-      ).text()
-    );
+    const raw = await (
+      await this.fetch(
+        'https://open.tiktokapis.com/v2/post/publish/status/fetch/',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json; charset=UTF-8',
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            publish_id: publishId,
+          }),
+        }
+      )
+    ).text();
+    const { post, publicPostId } = this.parsePublishStatus(raw);
+
+    if (draft && post?.data?.status === 'FAILED') {
+      // an inbox item TikTok confirmed and then failed - the only trace of it
+      console.log(`TikTok inbox upload ${publishId} failed later: ${raw}`);
+    }
 
     if (!publicPostId) {
       // a draft with no public post (not published yet, or published as

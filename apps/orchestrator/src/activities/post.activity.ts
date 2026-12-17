@@ -32,6 +32,7 @@ import {
   BadBody,
   Disconnect,
   PublishedWithError,
+  RefreshToken,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 
 // Drops fields the workflow and downstream activities never read — biggest wins are `error` (grows per retry) and `childrenPost` (Prisma side-loads it on every recursive row).
@@ -116,9 +117,15 @@ export class PostActivity {
   async searchForMissingThreeHoursPosts() {
     const list = await this._postService.searchForMissingThreeHoursPosts();
     for (const post of list) {
+      // the list can be long, the post may have been published since it was loaded
+      const current = await this._postService.getPostState(post.id);
+      if (current?.state !== 'QUEUE') {
+        continue;
+      }
+
       await this._temporalService.client
         .getRawClient()
-        .workflow.signalWithStart('postWorkflowV112', {
+        .workflow.signalWithStart('postWorkflowV113', {
           workflowId: `post_${post.id}`,
           taskQueue: 'main',
           signal: 'poke',
@@ -145,6 +152,12 @@ export class PostActivity {
           ]),
         });
     }
+  }
+
+  // true when it is the first post of its channel with a note
+  @ActivityMethod()
+  async setPostNote(id: string, note: string) {
+    return this._postService.setNote(id, note);
   }
 
   @ActivityMethod()
@@ -212,6 +225,8 @@ export class PostActivity {
     integration: Integration,
     posts: Post[]
   ) {
+    integration = await this._integrationService.decryptTokens(integration);
+
     // kept only for in-flight postWorkflowV108 runs, which set a
     // heartbeatTimeout on this activity - removing the sender would kill
     // them. Under V109+ (no heartbeatTimeout) this is a no-op and can be
@@ -269,6 +284,49 @@ export class PostActivity {
   @ActivityMethod()
   async postSocialPending(integration: Integration, posts: Post[]) {
     return this.postSocialInternal(integration, posts, true);
+  }
+
+  // For the providers with refreshRepeat: a token the platform rejects on the
+  // finalize call means nothing was published, so the token is refreshed and
+  // the call runs once more here, inside the activity. The workflows - frozen
+  // once on main - refresh the token as well, but then go back to
+  // checkPostStatus first, where a provider that arms and confirms its create
+  // finds its own confirmed attempt and stops with a "may have already
+  // published" warning for a post that was never created. When the token
+  // cannot be refreshed the error goes to the workflow like before.
+  private async refreshAndRepeat<T>(
+    integration: Integration,
+    func: (integration: Integration) => Promise<T>
+  ): Promise<T> {
+    const getIntegration = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+
+    try {
+      return await func(integration);
+    } catch (err) {
+      if (!(err instanceof RefreshToken) || !getIntegration.refreshRepeat) {
+        throw err;
+      }
+
+      setHeartbeatDetails(`${integration.providerIdentifier}: refresh token`);
+      const refresh = await this._refreshIntegrationService
+        .refresh(integration, err.message || '')
+        .catch(() => false as const);
+      if (!refresh || !refresh.accessToken) {
+        throw err;
+      }
+
+      if (getIntegration.refreshWait) {
+        await timer(10000);
+      }
+
+      return func({
+        ...integration,
+        token: refresh.accessToken,
+        refreshToken: refresh.refreshToken || integration.refreshToken,
+      });
+    }
   }
 
   // A Disconnect error means the platform will keep rejecting this channel no
@@ -333,6 +391,30 @@ export class PostActivity {
     posts: Post[],
     allowPending: boolean
   ) {
+    // The channel still holds the account id of the login step: no page was
+    // selected, so the platform would reject the post. Thrown as BadBody so
+    // every workflow version - frozen once on main - fails the post with this
+    // message without needing a new workflow. A finished channel can hold the
+    // page id in both fields, so a provider that knows its page ids is asked.
+    const getIntegration = this._integrationManager.getSocialIntegration(
+      integration.providerIdentifier
+    );
+    if (
+      getIntegration?.pageRequiredToPost &&
+      !!integration.rootInternalId &&
+      integration.internalId === integration.rootInternalId &&
+      !getIntegration.isPageId?.(integration.internalId)
+    ) {
+      throw new BadBody(
+        integration.providerIdentifier,
+        JSON.stringify({}),
+        Buffer.from('{}'),
+        'The connection of this channel was not finished. Please finish connecting it and select the page or account to post to, then try again.'
+      );
+    }
+
+    integration = await this._integrationService.decryptTokens(integration);
+
     // kept only for in-flight postWorkflowV108 runs, which set a
     // heartbeatTimeout on this activity - removing the sender would kill
     // them. Under V109+ (no heartbeatTimeout) this is a no-op and can be
@@ -440,6 +522,7 @@ export class PostActivity {
 
   @ActivityMethod()
   async checkPostStatus(integration: Integration, pendingData: any) {
+    integration = await this._integrationService.decryptTokens(integration);
     const getIntegration = this._integrationManager.getSocialIntegration(
       integration.providerIdentifier
     );
@@ -451,13 +534,16 @@ export class PostActivity {
 
   @ActivityMethod()
   async finalizePost(integration: Integration, pendingData: any) {
+    integration = await this._integrationService.decryptTokens(integration);
     const getIntegration = this._integrationManager.getSocialIntegration(
       integration.providerIdentifier
     );
 
     return withHeartbeat(() =>
       this.handleDisconnect(integration, () =>
-        getIntegration.finalizePost(integration.token, pendingData, integration)
+        this.refreshAndRepeat(integration, (current) =>
+          getIntegration.finalizePost(current.token, pendingData, current)
+        )
       )
     );
   }
@@ -579,6 +665,19 @@ export class PostActivity {
   async refreshToken(
     integration: Integration
   ): Promise<false | AuthTokenDetails> {
+    // The workflows call this from their catch block, an error thrown here
+    // would fail the whole run: a token that cannot be read is answered like
+    // a refresh that did not work, without flagging the channel
+    try {
+      integration = await this._integrationService.decryptTokens(integration);
+    } catch (err) {
+      console.error(
+        `Could not read the tokens of integration ${integration?.id}:`,
+        (err as Error)?.message
+      );
+      return false;
+    }
+
     const getIntegration = this._integrationManager.getSocialIntegration(
       integration.providerIdentifier
     );
@@ -610,6 +709,19 @@ export class PostActivity {
     integration: Integration,
     cause: string
   ): Promise<false | AuthTokenDetails> {
+    // The workflows call this from their catch block, an error thrown here
+    // would fail the whole run: a token that cannot be read is answered like
+    // a refresh that did not work, without flagging the channel
+    try {
+      integration = await this._integrationService.decryptTokens(integration);
+    } catch (err) {
+      console.error(
+        `Could not read the tokens of integration ${integration?.id}:`,
+        (err as Error)?.message
+      );
+      return false;
+    }
+
     const getIntegration = this._integrationManager.getSocialIntegration(
       integration.providerIdentifier
     );

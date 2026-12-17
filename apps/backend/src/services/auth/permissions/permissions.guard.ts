@@ -22,8 +22,9 @@ export class PoliciesGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request: Request = context.switchToHttp().getRequest();
     if (
-      request.path.indexOf('/auth') > -1 ||
-      request.path.indexOf('/auth') > -1 ||
+      // the sign-in routes by their first segment: a route parameter (a
+      // thread id like "auth-x") must not skip the policies of its route
+      request.path.startsWith('/auth/') ||
       request.path.indexOf('/integrations/social-connect') > -1 ||
       request.path.indexOf('/integrations/provider') > -1
     ) {

@@ -2,9 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
   Param,
   Post,
   Query,
+  RawBodyRequest,
   Req,
   Res,
   StreamableFile,
@@ -16,7 +18,6 @@ import { RealIP } from 'nestjs-real-ip';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { Request, Response } from 'express';
-import { applyTrackCookies } from '@gitroom/nestjs-libraries/track/track.cookies';
 import { AgentGraphInsertService } from '@gitroom/nestjs-libraries/agent/agent.graph.insert.service';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
@@ -27,17 +28,27 @@ import { OnlyURL } from '@gitroom/nestjs-libraries/dtos/webhooks/webhooks.dto';
 import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
+import { AuthService as AccountAuthService } from '@gitroom/backend/services/auth/auth.service';
+import { ReviewAskLinkDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
+import { DeletionLinkDto } from '@gitroom/nestjs-libraries/dtos/users/deletion-link.dto';
+import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 
 const pump = promisify(pipeline);
 
 @ApiTags('Public')
 @Controller('/public')
 export class PublicController {
+  private storage = UploadFactory.createStorage();
   constructor(
     private _trackService: TrackService,
     private _agentGraphInsertService: AgentGraphInsertService,
     private _postsService: PostsService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _automationService: AutomationService,
+    private _usersService: UsersService,
+    private _accountAuthService: AccountAuthService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -51,12 +62,93 @@ export class PublicController {
     return this._agentGraphInsertService.newPost(body.text);
   }
 
+  // The platform checks the callback when its webhooks are subscribed
+  @Get('/automations/:platform')
+  async verifyAutomationWebhook(
+    @Param('platform') platform: string,
+    @Req() req: RawBodyRequest<Request>,
+    @Res() res: Response
+  ) {
+    const verification = await this._automationService.verifyWebhook(
+      platform,
+      req
+    );
+    if (typeof verification !== 'string') {
+      return res.status(403).send();
+    }
+
+    return res.status(200).type('text/plain').send(verification);
+  }
+
+  // Comments and messages of the channels, signed by the platform
+  @Post('/automations/:platform')
+  async automationWebhook(
+    @Param('platform') platform: string,
+    @Req() req: RawBodyRequest<Request>,
+    @Res() res: Response
+  ) {
+    if (!this._automationService.receivesWebhooks(platform)) {
+      return res.status(404).send();
+    }
+
+    if ((await this._automationService.verifyWebhook(platform, req)) !== true) {
+      // a wrong app secret would drop every event without a trace
+      this._automationService.logRejectedWebhook().catch(() => {});
+      return res.status(403).send();
+    }
+
+    // parsed only once the signature is valid
+    let payload: any;
+    try {
+      payload = JSON.parse(req.rawBody!.toString('utf8'));
+    } catch (err) {
+      return res.status(400).send();
+    }
+
+    try {
+      return res
+        .status(200)
+        .json(await this._automationService.processWebhook(platform, payload));
+    } catch (err) {
+      // the platform delivers the events again
+      console.error(
+        `[automations] could not queue a webhook of ${platform}:`,
+        (err as Error)?.message
+      );
+      return res.status(500).send();
+    }
+  }
+
+  // Sent by the page that the links of the review ask email open
+  @Post('/review-ask/:action')
+  async reviewAskLink(
+    @Param('action') action: string,
+    @Body() body: ReviewAskLinkDto
+  ) {
+    const opened = await this._usersService.reviewAskLinkOpened(action, body);
+    if (!opened) {
+      throw new HttpException('Not found', 404);
+    }
+
+    return opened;
+  }
+
+  // Sent by the page of a deletion link, also once the account is gone
+  @Post('/delete-account-link')
+  async deletionLinkStatus(@Body() body: DeletionLinkDto) {
+    return {
+      deleted: await this._accountAuthService.isDeletionLinkAccountDeleted(
+        body.token
+      ),
+    };
+  }
+
   @Get(`/posts/:id`)
   async getPreview(@Param('id') id: string) {
     // the batch only links the posts in the dashboard, it stays out of the
     // public preview
     return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, ...p }) => ({
+      ({ childrenPost, batchId, automationId, ...p }) => ({
         ...p,
         ...(p.integration
           ? {
@@ -94,20 +186,29 @@ export class PublicController {
     @RealIP() ip: string,
     @UserAgent() userAgent: string,
     @Body()
-    body: { fbclid?: string; tt: TrackEnum; additional: Record<string, any> }
+    body: {
+      fbclid?: string;
+      twclid?: string;
+      li_fat_id?: string;
+      tt: TrackEnum;
+      additional: Record<string, any>;
+    }
   ) {
-    const { uniqueId, fbc, fbp } = applyTrackCookies(req, res, body.fbclid);
+    const { uniqueId, identifiers } = this._trackService.identify(
+      req,
+      res,
+      body
+    );
     this._trackService
-      .track(
-        uniqueId,
+      .track({
+        eventId: uniqueId,
+        event: body?.tt,
         ip,
         userAgent,
-        body.tt,
-        body.additional,
-        fbc,
-        undefined,
-        fbp
-      )
+        value: body?.additional?.value,
+        currency: body?.additional?.currency,
+        identifiers,
+      })
       .catch((err) => {});
 
     res.status(200).json({
@@ -123,7 +224,16 @@ export class PublicController {
         billing: 'FREE' | 'STANDARD' | 'TEAM' | 'PRO' | 'ULTIMATE';
       };
 
-      if (!load || !load.orgId || !load.billing || !pricing[load.billing]) {
+      if (
+        !load ||
+        !load.orgId ||
+        typeof load.orgId !== 'string' ||
+        !load.billing ||
+        !pricing[load.billing] ||
+        'timeLimit' in load || // team invite token
+        'providerName' in load || // login token (full User row)
+        'expires' in load // password reset token
+      ) {
         return { success: false };
       }
 
@@ -152,6 +262,12 @@ export class PublicController {
       return res.status(400).send('Invalid video URL');
     }
 
+    // Only the videos of this server's storage (the media settings read their
+    // frames through here), any other URL would make it an open proxy
+    if (!this.storage.isStoredUrl(url)) {
+      return res.status(400).send('Invalid video URL');
+    }
+
     const ac = new AbortController();
     const onClose = () => ac.abort();
     req.on('aborted', onClose);
@@ -171,6 +287,7 @@ export class PublicController {
       r = await fetch(currentUrl, {
         signal: ac.signal,
         redirect: 'manual',
+        headers: { 'accept-encoding': 'identity' },
         // @ts-ignore — undici option, not in lib.dom fetch types
         dispatcher: ssrfSafeDispatcher,
       });
@@ -204,14 +321,21 @@ export class PublicController {
       throw new Error(`Upstream error: ${r.statusText}`);
     }
 
-    const type = r.headers.get('content-type') ?? 'application/octet-stream';
-    res.setHeader('Content-Type', type);
+    // The URL is anyone's, so its server's content type can't be trusted: an
+    // HTML answer would run as a page of this origin, with the visitor's
+    // cookies. Only ever an mp4, never sniffed, never a document
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
 
     const contentRange = r.headers.get('content-range');
     if (contentRange) res.setHeader('Content-Range', contentRange);
 
+    const encoding = r.headers.get('content-encoding');
     const len = r.headers.get('content-length');
-    if (len) res.setHeader('Content-Length', len);
+    if (len && (!encoding || encoding.toLowerCase() === 'identity')) {
+      res.setHeader('Content-Length', len);
+    }
 
     const acceptRanges = r.headers.get('accept-ranges') ?? 'bytes';
     res.setHeader('Accept-Ranges', acceptRanges);

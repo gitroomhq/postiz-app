@@ -4,7 +4,7 @@ import React, { FC, Fragment, useCallback, useMemo } from 'react';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useShallow } from 'zustand/react/shallow';
 import clsx from 'clsx';
-import SafeImage from '@gitroom/react/helpers/safe.image';
+import { PlatformIcon } from '@gitroom/frontend/components/ui/platform.icon.component';
 import { capitalize } from 'lodash';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { hasLinks } from '@gitroom/helpers/utils/strip.links';
@@ -65,31 +65,41 @@ export const InformationComponent: FC<{
   text?: string;
 }> = ({ totalChars, totalAllowedChars, chars, isPicture, text }) => {
   const t = useT();
-  const { isGlobal, selectedIntegrations, internal, currentIntegration } =
-    useLaunchStore(
-      useShallow((state) => ({
-        isGlobal: state.current === 'global',
-        selectedIntegrations: state.selectedIntegrations,
-        internal: state.internal,
-        currentIntegration: state.integrations.find(
-          (p) => p.id === state.current
-        ),
-      }))
-    );
+  const {
+    isGlobal,
+    selectedIntegrations,
+    internal,
+    currentIntegration,
+    stripLinks,
+  } = useLaunchStore(
+    useShallow((state) => ({
+      isGlobal: state.current === 'global',
+      selectedIntegrations: state.selectedIntegrations,
+      internal: state.internal,
+      currentIntegration: state.integrations.find(
+        (p) => p.id === state.current
+      ),
+      stripLinks: state.stripLinks,
+    }))
+  );
 
   const stripLinkNames = useMemo(() => {
     if (!hasLinks(text)) {
       return [] as string[];
     }
 
+    // the post settings of a channel can keep its links, like an X article
     if (!isGlobal) {
-      return currentIntegration?.stripLinks ? [currentIntegration.name] : [];
+      return currentIntegration &&
+        (stripLinks[currentIntegration.id] ?? currentIntegration.stripLinks)
+        ? [currentIntegration.name]
+        : [];
     }
 
     return selectedIntegrations
-      .filter((p) => p.integration.stripLinks)
+      .filter((p) => stripLinks[p.integration.id] ?? p.integration.stripLinks)
       .map((p) => p.integration.name);
-  }, [text, isGlobal, currentIntegration, selectedIntegrations]);
+  }, [text, isGlobal, currentIntegration, selectedIntegrations, stripLinks]);
 
   const showStripLinkWarning = stripLinkNames.length > 0;
 
@@ -264,12 +274,11 @@ export const InformationComponent: FC<{
               {selectedIntegrations.map((p, index) => (
                 <Fragment key={p.integration.id}>
                   <div>
-                    <SafeImage
-                      src={`/icons/platforms/${p.integration.identifier}.png`}
-                      alt={p.integration.name}
-                      className="rounded-[4px] w-[16px] h-[16px] min-w-[16px] min-h-[16px]"
-                      width={16}
-                      height={16}
+                    <PlatformIcon
+                      identifier={p.integration.identifier}
+                      size={16}
+                      channel={p.integration.internalId}
+                      iconClassName="rounded-[4px] w-[16px] h-[16px] min-w-[16px] min-h-[16px]"
                     />
                   </div>
                   <div

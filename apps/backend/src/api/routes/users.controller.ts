@@ -26,12 +26,14 @@ import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/us
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
+import { ReviewAskDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
+import { DeletionLinkDto } from '@gitroom/nestjs-libraries/dtos/users/deletion-link.dto';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { RealIP } from 'nestjs-real-ip';
+import { isEmail } from 'class-validator';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
-import { applyTrackCookies } from '@gitroom/nestjs-libraries/track/track.cookies';
 import {
   AuthorizationActions,
   Sections,
@@ -58,11 +60,16 @@ export class UsersController {
       throw new HttpException('Chatbase SSO is not configured', 400);
     }
 
+    // @ts-ignore
+    const role = organization?.users?.[0]?.role;
+    const canSeeBilling =
+      !!user.isSuperAdmin || role === 'ADMIN' || role === 'SUPERADMIN';
+
     const token = sign(
       {
         user_id: organization.id,
         email: user.email,
-        ...(organization.paymentId
+        ...(canSeeBilling && organization.paymentId
           ? {
               stripe_accounts: [
                 {
@@ -95,6 +102,7 @@ export class UsersController {
     return {
       ...user,
       orgId: organization.id,
+      orgName: organization.name,
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore
@@ -114,13 +122,14 @@ export class UsersController {
         : organization?.isTrailing,
       allowTrial: organization?.allowTrial,
       streakSince: organization?.streakSince || null,
-      publicApi:
+      publicApi: (await this._orgService.canSeeApiKey(
+        organization.id,
+        !!user.isSuperAdmin,
         // @ts-ignore
-        organization?.users[0]?.role === 'SUPERADMIN' ||
-        // @ts-ignore
-        organization?.users[0]?.role === 'ADMIN'
-          ? organization?.apiKey
-          : '',
+        organization?.users[0]?.role
+      ))
+        ? organization?.apiKey
+        : '',
     };
   }
 
@@ -205,7 +214,8 @@ export class UsersController {
 
   private getRequestUserId(req: Request): string | null {
     try {
-      const auth = (req.headers.auth as string) || req.cookies?.auth;
+      // the same token the auth middleware signed the request in with
+      const auth = req.cookies?.auth || (req.headers.auth as string);
       const payload = AuthChecker.verifyJWT(auth) as { id?: string } | null;
       return payload?.id || null;
     } catch {
@@ -232,6 +242,19 @@ export class UsersController {
     @Body() body: EmailNotificationsDto
   ) {
     return this._userService.updateEmailNotifications(user.id, body);
+  }
+
+  @Get('/review-ask')
+  async getReviewAsk(@GetUserFromRequest() user: User) {
+    return this._userService.getReviewAsk(user.id);
+  }
+
+  @Post('/review-ask')
+  async setReviewAsk(
+    @GetUserFromRequest() user: User,
+    @Body() body: ReviewAskDto
+  ) {
+    return this._userService.setReviewAsk(user.id, body);
   }
 
   @Post('/timezone')
@@ -343,11 +366,75 @@ export class UsersController {
       );
     }
 
+    await this.cancelBillingAndDeleteAccount(user.id);
+
+    return this.logout(response);
+  }
+
+  @Post('/impersonate/send-deletion-link')
+  async sendDeletionLink(
+    @GetUserFromRequest() user: User,
+    @Body('id') id: string,
+    @Req() req: Request
+  ) {
+    const impersonate = req.cookies.impersonate || req.headers.impersonate;
+    const adminId = this.getRequestUserId(req);
+    if (
+      !user.isSuperAdmin ||
+      !impersonate ||
+      !adminId ||
+      adminId === user.id ||
+      id !== user.id
+    ) {
+      throw new HttpException('Unauthorized', 400);
+    }
+
+    if (!isEmail(user.email)) {
+      throw new HttpException('This user has no email address', 400);
+    }
+
+    await this._authService.sendDeletionLink(user);
+  }
+
+  @Post('/delete-account-link/check')
+  checkDeletionLink(
+    @GetUserFromRequest() user: User,
+    @Body() body: DeletionLinkDto
+  ) {
+    return this._authService.verifyDeletionLink(body.token, user.id);
+  }
+
+  @Post('/delete-account-link')
+  async deleteAccountFromLink(
+    @GetUserFromRequest() user: User,
+    @Body() body: DeletionLinkDto,
+    @Req() req: Request,
+    @Res({ passthrough: true }) response: Response
+  ) {
+    const impersonate = req.cookies.impersonate || req.headers.impersonate;
+    if (impersonate) {
+      throw new HttpException(
+        'Account cannot be deleted while impersonating',
+        400
+      );
+    }
+
+    if (!this._authService.verifyDeletionLink(body.token, user.id).valid) {
+      throw new HttpException(
+        'This deletion link has expired. You can delete your account yourself from Settings in the app, or contact support for a new deletion link.',
+        400
+      );
+    }
+
+    await this.cancelBillingAndDeleteAccount(user.id);
+
+    return this.logout(response);
+  }
+
+  private async cancelBillingAndDeleteAccount(userId: string) {
     // Cancel billing before scrubbing the account — once the account is
     // deleted there is no way to retry a failed cancellation
-    const ownedOrgs = await this._userService.getOrgsToDeleteForAccount(
-      user.id
-    );
+    const ownedOrgs = await this._userService.getOrgsToDeleteForAccount(userId);
 
     for (const org of ownedOrgs) {
       try {
@@ -361,9 +448,7 @@ export class UsersController {
       }
     }
 
-    await this._userService.deleteAccount(user.id);
-
-    return this.logout(response);
+    await this._userService.deleteAccount(userId);
   }
 
   @Post('/logout')
@@ -419,20 +504,30 @@ export class UsersController {
     @RealIP() ip: string,
     @UserAgent() userAgent: string,
     @Body()
-    body: { tt: TrackEnum; fbclid: string; additional: Record<string, any> }
+    body: {
+      tt: TrackEnum;
+      fbclid?: string;
+      twclid?: string;
+      li_fat_id?: string;
+      additional: Record<string, any>;
+    }
   ) {
-    const { uniqueId, fbc, fbp } = applyTrackCookies(req, res, body.fbclid);
+    const { uniqueId, identifiers } = this._trackService.identify(
+      req,
+      res,
+      body
+    );
     this._trackService
-      .track(
-        uniqueId,
+      .track({
+        eventId: uniqueId,
+        event: body?.tt,
         ip,
         userAgent,
-        body.tt,
-        body.additional,
-        fbc,
         user,
-        fbp
-      )
+        value: body?.additional?.value,
+        currency: body?.additional?.currency,
+        identifiers,
+      })
       .catch((err) => {});
 
     res.status(200).json({

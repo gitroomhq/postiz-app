@@ -1,7 +1,7 @@
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable } from '@nestjs/common';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
@@ -62,15 +62,28 @@ export class GenerateImageTool implements AgentToolInterface {
           );
 
           const file = await this.storage.uploadSimple(
-            'data:image/png;base64,' + image
+            'data:image/png;base64,' + image.output
           );
 
-          return await this._mediaService.saveFile(
+          const media = await this._mediaService.saveFile(
             org.id,
             file.split('/').pop(),
             file
           );
+          await this._subscriptionService.linkCreditsToMedia(
+            org.id,
+            [image.creditId],
+            media.id
+          );
+
+          return media;
         } catch (err) {
+          if (err instanceof HttpException && err.getStatus() === 402) {
+            return {
+              error: 'No AI image credits are available on this account.',
+            };
+          }
+
           return {
             error: `Image generation failed: ${
               err instanceof Error ? err.message : String(err)

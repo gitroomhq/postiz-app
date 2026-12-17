@@ -87,8 +87,8 @@ export abstract class PaymentProviderAbstract {
     return this.notSupported();
   }
 
-  // Toggle cancel-at-period-end
-  async setToCancel(organizationId: string): Promise<any> {
+  // Set (cancel true) or remove (cancel false) cancel-at-period-end; toggles when cancel is not given
+  async setToCancel(organizationId: string, cancel?: boolean): Promise<any> {
     return this.notSupported();
   }
 
@@ -111,8 +111,8 @@ export abstract class PaymentProviderAbstract {
   // Unix seconds of the next charge (the trial end while trialing), null when unknown
   async getRenewalDate(
     organizationId: string
-  ): Promise<{ renewsAt: number | null; trialing: boolean }> {
-    return { renewsAt: null, trialing: false };
+  ): Promise<{ renewsAt: number | null; trialing: boolean; unpaid: boolean }> {
+    return { renewsAt: null, trialing: false, unpaid: false };
   }
 
   // Post-checkout poll: is this subscription id active for the org

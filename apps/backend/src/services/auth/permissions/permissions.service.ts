@@ -36,6 +36,21 @@ export class PermissionsService {
     };
   }
 
+  // how many more channels the plan takes, counted like the CHANNEL check
+  // below; undefined when there is no limit
+  async channelsLeft(orgId: string) {
+    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+      return undefined;
+    }
+    const { subscription, options } = await this.getPackageOptions(orgId);
+    const used = (
+      await this._integrationService.getIntegrationsList(orgId)
+    ).filter((f) => !f.refreshNeeded).length;
+    return (
+      Math.max(options.channel || 0, subscription?.totalChannels || 0) - used
+    );
+  }
+
   async check(
     orgId: string,
     created_at: Date,
@@ -47,11 +62,16 @@ export class PermissionsService {
       Ability<[AuthorizationActions, Sections]>
     >(Ability as AbilityClass<AppAbility>);
 
+    const isAdmin = ['ADMIN', 'SUPERADMIN'].includes(permission);
+
     if (
       requestedPermission.length === 0 ||
       !process.env.STRIPE_PUBLISHABLE_KEY
     ) {
       for (const [action, section] of requestedPermission) {
+        if (section === Sections.ADMIN && !isAdmin) {
+          continue;
+        }
         can(action, section);
       }
       return build({
@@ -126,10 +146,7 @@ export class PermissionsService {
         continue;
       }
 
-      if (
-        section === Sections.ADMIN &&
-        ['ADMIN', 'SUPERADMIN'].includes(permission)
-      ) {
+      if (section === Sections.ADMIN && isAdmin) {
         can(action, section);
         continue;
       }
@@ -146,6 +163,11 @@ export class PermissionsService {
         section === Sections.FEATURED_BY_GITROOM &&
         options.featured_by_gitroom
       ) {
+        can(action, section);
+        continue;
+      }
+
+      if (section === Sections.AUTO_POST && options.autoPost) {
         can(action, section);
         continue;
       }

@@ -5,6 +5,7 @@ import { withContinueProvider } from '../with-continue-provider';
 interface GmbItem {
   id: string;
   name: string;
+  address?: string;
   accountName: string;
   locationName: string;
   picture?: {
@@ -25,6 +26,8 @@ export const GmbContinue = withContinueProvider<GmbItem, GmbSelection>({
   swrKey: 'load-gmb-locations',
   titleKey: 'select_location',
   titleDefault: 'Select Business Location:',
+  titleMultipleKey: 'select_locations',
+  titleMultipleDefault: 'Select Business Location(s):',
   emptyStateMessages: [
     {
       key: 'gmb_no_locations_found',
@@ -39,6 +42,7 @@ export const GmbContinue = withContinueProvider<GmbItem, GmbSelection>({
       text: 'Please close this dialog, delete the integration and try again.',
     },
   ],
+  multiple: true,
   getItemId: (item) => item.id,
   getSelectionValue: (item) => ({
     id: item.id,
@@ -76,6 +80,9 @@ export const GmbContinue = withContinueProvider<GmbItem, GmbSelection>({
         )}
       </div>
       <div className="text-sm font-medium">{item.name}</div>
+      {item.address && (
+        <div className="text-xs text-gray-500">{item.address}</div>
+      )}
     </>
   ),
 });

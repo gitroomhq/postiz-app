@@ -71,7 +71,13 @@ export class EnterpriseController {
         webhookUrl: string;
       }>(params);
 
-      if (!load || !load.redirectUrl || !load.apiKey || !load.provider) {
+      if (
+        !load ||
+        !load.redirectUrl ||
+        !load.apiKey ||
+        typeof load.apiKey !== 'string' ||
+        !load.provider
+      ) {
         return;
       }
 
@@ -104,6 +110,12 @@ export class EnterpriseController {
       await ioRedis.set(`redirect:${state}`, load.redirectUrl, 'EX', 3600);
       await ioRedis.set(`organization:${state}`, org.id, 'EX', 3600);
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
+      await ioRedis.set(
+        `provider:${state}`,
+        integrationProvider.identifier,
+        'EX',
+        3600
+      );
 
       return url;
     } catch (err) {}
@@ -117,7 +129,13 @@ export class EnterpriseController {
         id: string;
       }>(params);
 
-      if (!load || !load.apiKey || !load.id) {
+      if (
+        !load ||
+        !load.apiKey ||
+        !load.id ||
+        typeof load.apiKey !== 'string' ||
+        typeof load.id !== 'string'
+      ) {
         return { success: false };
       }
 

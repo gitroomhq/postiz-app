@@ -7,6 +7,7 @@ interface InstagramItem {
   pageId: string;
   username: string;
   name: string;
+  disabledReason?: 'not_granted';
   picture: {
     data: {
       url: string;
@@ -27,6 +28,8 @@ export const InstagramContinue = withContinueProvider<
   swrKey: 'load-instagram-pages',
   titleKey: 'select_instagram_account',
   titleDefault: 'Select Instagram Account:',
+  titleMultipleKey: 'select_instagram_accounts',
+  titleMultipleDefault: 'Select Instagram Account(s):',
   emptyStateMessages: [
     {
       key: 'we_couldn_t_find_any_business_connected_to_the_selected_pages',
@@ -41,6 +44,20 @@ export const InstagramContinue = withContinueProvider<
       text: 'Please close this dialog, delete your integration and add a new channel again.',
     },
   ],
+  getDisabledMessage: (item) =>
+    item.disabledReason === 'not_granted'
+      ? {
+          caption: {
+            key: 'not_selectable_page_not_granted_to_postiz',
+            text: 'Not selectable: page not granted to Postiz',
+          },
+          tooltip: {
+            key: 'you_did_not_grant_postiz_access_to_this_page',
+            text: 'You did not grant Postiz access to this Page in the Facebook dialog.\nReconnect the channel, click Edit settings on the Facebook screen, choose to opt in to current Pages only, and tick this Page together with your other connected Pages.',
+          },
+        }
+      : undefined,
+  multiple: true,
   getItemId: (item) => item.id,
   getSelectionValue: (item) => ({ id: item.id, pageId: item.pageId }),
   transformSaveData: (selection) => selection,

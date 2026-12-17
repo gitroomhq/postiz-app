@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Postiz",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqtH6qclAsfFf6qbUKfPmhBbfycGrt13+0h6ti/olniCGnjQjhkVVTnURfLFz+v+842Ee+pAS5HBEXo57dQ9xUtwFGXnavVR+myjN+Un9NIfFyYmYEBvLrinclsMJBwWMM8JkhxKuaOagxp1hqGgNAO4C0bzE3YN/SPoTjNpGU8TGm/ENZ/TDUneZyyVM5HEEmOTZEmjmy9FJaxbzGmZ2rixNO45pkjXMFp8+/XrFSNiCqNZt6LQNIqL5SfVIRUKGBjE3OG/gtahVToBdlXi5yzP1uYE0Qs4grJ/T1rUUzTXFAQa7heWA9mskf0xAMEtTSED4N9bZ4sF8cf5J+SGGlwIDAQAB",
   "description": "Postiz browser extension for social media scheduling",
   "icons": {
@@ -24,7 +24,7 @@
     "matches": [
       "http://localhost/*",
       "https://localhost/*",
-      "https://*.postiz.com/*"
+      "https://platform.postiz.com/*"
     ]
   }
 }

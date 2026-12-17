@@ -18,10 +18,36 @@ const nextConfig = {
           },
         ],
       },
+      // No other site can frame the app: a hidden frame would let it trick a
+      // signed-in user into a click (approving an OAuth app, inviting a member)
+      {
+        source: '/:path((?!modal/[^/]+/all/?$).*)',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self'",
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'SAMEORIGIN',
+          },
+        ],
+      },
+      // except the payload wizard, which the public API docs embed (cloud and
+      // local installs alike). Its "schedule" only shows the request body, it
+      // posts nothing
+      {
+        source: '/modal/:style/all',
+        headers: [
+          {
+            key: 'Content-Security-Policy',
+            value: "frame-ancestors 'self' https://docs.postiz.com",
+          },
+        ],
+      },
     ];
   },
   reactStrictMode: false,
-  transpilePackages: ['crypto-hash'],
   // Enable production sourcemaps for Sentry
   productionBrowserSourceMaps: true,
 

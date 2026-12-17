@@ -116,6 +116,15 @@ export class ThirdPartyController {
       throw new HttpException('Invalid identifier', 400);
     }
 
+    if (
+      !this._thirdPartyManager.isDashboardCallable(
+        thirdPartyInstance.instance,
+        functionName
+      )
+    ) {
+      throw new HttpException('Invalid function', 400);
+    }
+
     return thirdPartyInstance?.instance?.[functionName](
       AuthService.fixedDecryption(thirdParty.apiKey),
       data

@@ -9,5 +9,8 @@ export class EmailNotificationsDto {
 
   @IsBoolean()
   sendStreakEmails: boolean;
+
+  @IsBoolean()
+  sendInfoEmails: boolean;
 }
 

@@ -1,4 +1,5 @@
 import { Input } from '@gitroom/react/form/input';
+import clsx from 'clsx';
 import { ChangeEventHandler, FC, useCallback, useMemo, useState } from 'react';
 import useSWR, { useSWRConfig } from 'swr';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
@@ -9,6 +10,7 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { Button } from '@gitroom/react/form/button';
@@ -16,6 +18,7 @@ import { ImportDebugPostModal } from '@gitroom/frontend/components/launches/impo
 import { useForm, FormProvider } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
+import { isEmail } from 'class-validator';
 
 interface Charge {
   id: string;
@@ -25,6 +28,7 @@ interface Charge {
   status: string;
   refunded: boolean;
   amount_refunded: number;
+  disputed: boolean;
   description: string | null;
   receipt_url: string | null;
   invoice_pdf: string | null;
@@ -328,6 +332,7 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
   const t = useT();
   const { openModal } = useModals();
   const { data: charges, mutate } = useCharges();
+  const toast = useToaster();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [refunding, setRefunding] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -370,10 +375,18 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
     }
     setRefunding(true);
     try {
-      await fetch('/billing/refund-charges', {
+      const response = await fetch('/billing/refund-charges', {
         method: 'POST',
         body: JSON.stringify({ chargeIds: Array.from(selected) }),
       });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || json.failed?.length) {
+        toast.show(
+          json.reason ||
+            t('refund_charges_failed', 'Could not refund the selected charges'),
+          'warning'
+        );
+      }
       setSelected(new Set());
       await mutate();
     } finally {
@@ -430,12 +443,22 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                 <tr
                   key={charge.id}
                   className="border-b border-newTableBorder hover:bg-tableBorder cursor-pointer"
-                  onClick={() => !charge.refunded && toggleCharge(charge.id)}
+                  onClick={() =>
+                    charge.disputed
+                      ? toast.show(
+                          t(
+                            'charge_disputed_no_refund',
+                            'This charge was disputed and thus cannot be refunded'
+                          ),
+                          'warning'
+                        )
+                      : !charge.refunded && toggleCharge(charge.id)
+                  }
                 >
                   <td className="p-[8px]">
                     <div
                       className={`w-[20px] h-[20px] rounded-[4px] border-2 flex items-center justify-center ${
-                        charge.refunded
+                        charge.refunded || charge.disputed
                           ? 'border-newTextColor/20 opacity-40'
                           : selected.has(charge.id)
                           ? 'bg-forth border-forth'
@@ -470,6 +493,10 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
                     {charge.refunded ? (
                       <span className="text-red-400">
                         {t('refunded', 'Refunded')}
+                      </span>
+                    ) : charge.disputed ? (
+                      <span className="text-red-400">
+                        {t('disputed', 'Disputed')}
                       </span>
                     ) : (
                       <span className="text-green-400">
@@ -556,6 +583,115 @@ const ManageBilling = () => {
       onClick={handleClick}
     >
       {t('manage_billing', 'Manage Billing')}
+    </div>
+  );
+};
+
+const ImpersonatedUser = () => {
+  const { openModal, closeAll } = useModals();
+  const user = useUser();
+  const t = useT();
+  const fetch = useFetch();
+  const toast = useToaster();
+
+  const sendDeletionLink = useCallback(async () => {
+    if (
+      !(await deleteDialog(
+        t(
+          'send_deletion_link_confirm',
+          'Confirming sends the user a deletion link to their email address. The link is valid for 30 minutes.'
+        ),
+        t('yes_send_deletion_link', 'Yes, send deletion link'),
+        t('are_you_sure', 'Are you sure?'),
+        t('no_go_back', 'No, go back')
+      ))
+    ) {
+      return;
+    }
+
+    const response = await fetch('/user/impersonate/send-deletion-link', {
+      method: 'POST',
+      body: JSON.stringify({ id: user?.id }),
+    });
+
+    if (response.status !== 200 && response.status !== 201) {
+      const { message } = await response.json().catch(() => ({
+        message: '',
+      }));
+      toast.show(
+        message ||
+          t('could_not_send_deletion_link', 'Could not send the deletion link'),
+        'warning'
+      );
+      return;
+    }
+
+    closeAll();
+    toast.show(
+      t('deletion_link_sent', 'Deletion link sent to {{email}}', {
+        email: user?.email,
+        interpolation: { escapeValue: false },
+      })
+    );
+  }, [user]);
+
+  const handleClick = useCallback(() => {
+    openModal({
+      title: t('impersonated_user', 'Impersonated User'),
+      children: () => (
+        <div className="flex flex-col gap-[8px]">
+          {[
+            [t('user_id', 'User ID'), user?.id],
+            [t('name', 'Name'), user?.name],
+            [t('email', 'Email'), user?.email],
+            [t('organization', 'Organization'), user?.orgName],
+            [t('role', 'Role'), user?.role],
+            [t('plan', 'Plan'), user?.tier?.current],
+            [
+              t('auth_method', 'Auth Method'),
+              user?.providerName === 'LOCAL' ? 'PASSWORD' : user?.providerName,
+            ],
+          ].map(([label, value]) => (
+            <div key={label} className="flex gap-[8px]">
+              <div className="w-[120px] shrink-0">{label}</div>
+              <div className="break-all">{value || '-'}</div>
+            </div>
+          ))}
+          <div className="flex justify-center mt-[8px]">
+            <div
+              {...(!isEmail(user?.email || '')
+                ? {
+                    'data-tooltip-id': 'tooltip',
+                    'data-tooltip-content': t(
+                      'no_email_for_deletion_link',
+                      'This user has no email address to send the deletion link to'
+                    ),
+                  }
+                : {})}
+            >
+              <Button
+                onClick={sendDeletionLink}
+                disabled={!isEmail(user?.email || '')}
+                className="!bg-red-700 rounded-[4px]"
+              >
+                {t('send_deletion_link', 'Send Deletion Link')}
+              </Button>
+            </div>
+          </div>
+        </div>
+      ),
+    });
+  }, [user, sendDeletionLink]);
+
+  return (
+    <div className="whitespace-nowrap">
+      {t('impersonating', 'Impersonating:')}{' '}
+      <span
+        className="underline cursor-pointer max-w-[250px] inline-block truncate align-bottom"
+        onClick={handleClick}
+      >
+        {user?.email || user?.id}
+      </span>
     </div>
   );
 };
@@ -795,6 +931,475 @@ const AddTeamMember = () => {
       onClick={handleClick}
     >
       {t('add_team_member', 'Add Team Member')}
+    </div>
+  );
+};
+
+const useImpersonatedCredits = (
+  type: 'ai_images' | 'ai_videos' | 'clipping_minutes'
+) => {
+  const fetch = useFetch();
+  return useSWR<{ credits: number }>(
+    `/copilot/credits?type=${type}`,
+    async () => {
+      return (await fetch(`/copilot/credits?type=${type}`)).json();
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    }
+  );
+};
+
+const useGrantedCredits = () => {
+  const fetch = useFetch();
+  return useSWR<{
+    ai_images: number;
+    ai_videos: number;
+    clipping_minutes: number;
+    periodStart: string | null;
+  }>(
+    '/billing/granted-credits',
+    async () => {
+      return (await fetch('/billing/granted-credits')).json();
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+      revalidateIfStale: false,
+    }
+  );
+};
+
+interface CreditUsage {
+  id: string;
+  type: 'ai_images' | 'ai_videos' | 'clipping_minutes';
+  credits: number;
+  createdAt: string;
+  source: string | null;
+  path: string | null;
+  clips: { id: string; title: string; path: string }[] | null;
+}
+
+const useCreditsUsage = (page: number) => {
+  const fetch = useFetch();
+  return useSWR<{
+    from: string;
+    to: string | null;
+    hasMore: boolean;
+    rows: CreditUsage[];
+  }>(
+    `/billing/credits-usage?page=${page}`,
+    async () => {
+      return (await fetch(`/billing/credits-usage?page=${page}`)).json();
+    },
+    {
+      revalidateOnFocus: false,
+      revalidateOnReconnect: false,
+    }
+  );
+};
+
+const CreditUsageMedia: FC<{ row: CreditUsage }> = ({ row }) => {
+  const t = useT();
+
+  if (row.credits < 0) {
+    return <>-</>;
+  }
+
+  if (row.clips) {
+    if (!row.clips.length) {
+      return <>{t('no_clips_rendered', 'No clips rendered')}</>;
+    }
+
+    if (row.clips.length === 1) {
+      return (
+        <a
+          href={row.clips[0].path}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="underline"
+        >
+          {row.clips[0].title}
+        </a>
+      );
+    }
+
+    return (
+      <select
+        className="h-[32px] max-w-[220px] bg-newBgColorInner px-[8px] outline-none border-newTableBorder border rounded-[8px] text-[14px]"
+        value=""
+        onChange={(e) => {
+          if (e.target.value) {
+            window.open(e.target.value, '_blank', 'noopener,noreferrer');
+          }
+        }}
+      >
+        <option value="">
+          {t('clips_count', '{{count}} clips', { count: row.clips.length })}
+        </option>
+        {row.clips.map((clip) => (
+          <option key={clip.id} value={clip.path}>
+            {clip.title}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  if (row.path) {
+    return (
+      <a
+        href={row.path}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="underline"
+      >
+        {t('open_media', 'Open media')}
+      </a>
+    );
+  }
+
+  if (row.source === 'design_editor') {
+    return (
+      <>
+        {t(
+          'design_editor_image_not_saved',
+          'Generated in the design editor, not saved'
+        )}
+      </>
+    );
+  }
+
+  return <>-</>;
+};
+
+const CreditsUsage: FC<{ page: number; setPage: (page: number) => void }> = ({
+  page,
+  setPage,
+}) => {
+  const t = useT();
+  const { data } = useCreditsUsage(page);
+
+  const typeLabel = (type: CreditUsage['type']) =>
+    type === 'ai_images'
+      ? t('billing_ai_images', 'AI images')
+      : type === 'ai_videos'
+      ? t('billing_ai_videos', 'AI videos')
+      : t('billing_clipping_minutes', 'Clipping minutes');
+
+  return (
+    <div className="flex flex-col gap-[8px]">
+      <div className="flex items-center justify-between">
+        <div className="text-[14px] font-[600]">
+          {t('credits_usage', 'Usage')}
+          {data?.from && (
+            <span className="font-[400] text-textItemBlur">
+              {' '}
+              ({fromUtc(data.from).format('D MMM, YYYY')} -{' '}
+              {data.to
+                ? fromUtc(data.to).format('D MMM, YYYY')
+                : t('now', 'now')}
+              )
+            </span>
+          )}
+        </div>
+        <div className="flex gap-[8px]">
+          <Button
+            onClick={() => setPage(page + 1)}
+            disabled={!data?.hasMore}
+            className="rounded-[4px] !h-[32px]"
+          >
+            {t('previous_period', 'Previous period')}
+          </Button>
+          <Button
+            onClick={() => setPage(page - 1)}
+            disabled={!page}
+            className="rounded-[4px] !h-[32px]"
+          >
+            {t('next_period', 'Next period')}
+          </Button>
+        </div>
+      </div>
+      <div className="max-h-[300px] overflow-y-auto">
+        {!data?.rows?.length ? (
+          <div className="text-center py-[20px] text-newTextColor/60">
+            {t('no_credits_usage', 'No usage in this period')}
+          </div>
+        ) : (
+          <table className="w-full text-[14px]">
+            <thead>
+              <tr className="text-left border-b border-newTableBorder">
+                <th className="p-[8px]">{t('date', 'Date')}</th>
+                <th className="p-[8px]">{t('type', 'Type')}</th>
+                <th className="p-[8px]">{t('amount', 'Amount')}</th>
+                <th className="p-[8px]">{t('media', 'Media')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.rows.map((row) => (
+                <tr key={row.id} className="border-b border-newTableBorder">
+                  <td className="p-[8px] whitespace-nowrap">
+                    {fromUtc(row.createdAt).format('D MMM, YYYY HH:mm')}
+                  </td>
+                  <td className="p-[8px]">
+                    {row.credits < 0
+                      ? t('granted_type', 'Granted {{type}}', {
+                          type: typeLabel(row.type),
+                        })
+                      : typeLabel(row.type)}
+                  </td>
+                  <td
+                    className={`p-[8px] ${
+                      row.credits < 0 ? 'text-green-400' : ''
+                    }`}
+                  >
+                    {row.credits < 0 ? `+${-row.credits}` : row.credits}
+                  </td>
+                  <td className="p-[8px]">
+                    <CreditUsageMedia row={row} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const GrantCreditsModal: FC = () => {
+  const fetch = useFetch();
+  const toast = useToaster();
+  const t = useT();
+  const user = useUser();
+  const { data: images, mutate: mutateImages } =
+    useImpersonatedCredits('ai_images');
+  const { data: videos, mutate: mutateVideos } =
+    useImpersonatedCredits('ai_videos');
+  const { data: clipping, mutate: mutateClipping } =
+    useImpersonatedCredits('clipping_minutes');
+  const { data: granted, mutate: mutateGranted } = useGrantedCredits();
+  const [addImages, setAddImages] = useState('0');
+  const [addVideos, setAddVideos] = useState('0');
+  const [addClipping, setAddClipping] = useState('0');
+  const [saving, setSaving] = useState(false);
+  const [page, setPage] = useState(0);
+  const [tab, setTab] = useState<'usage' | 'grant'>('usage');
+  const { mutate: mutateUsage } = useCreditsUsage(page);
+
+  const tier = pricing[user?.tier?.current || 'FREE'];
+  const toCount = (value: string) => Math.max(parseInt(value, 10) || 0, 0);
+
+  const submit = useCallback(async () => {
+    setSaving(true);
+    try {
+      const response = await fetch('/billing/grant-credits', {
+        method: 'POST',
+        body: JSON.stringify({
+          ai_images: toCount(addImages),
+          ai_videos: toCount(addVideos),
+          clipping_minutes: toCount(addClipping),
+        }),
+      });
+      if (!response.ok) {
+        toast.show(
+          (await response.json()).message ||
+            t('could_not_grant_credits', 'Could not add the credits'),
+          'warning'
+        );
+        return;
+      }
+      toast.show(t('credits_granted', 'Credits added'));
+      setAddImages('0');
+      setAddVideos('0');
+      setAddClipping('0');
+      await Promise.all([
+        mutateImages(),
+        mutateVideos(),
+        mutateClipping(),
+        mutateGranted(),
+        mutateUsage(),
+      ]);
+    } finally {
+      setSaving(false);
+    }
+  }, [addImages, addVideos, addClipping, mutateUsage]);
+
+  const columns = [
+    {
+      label: t('billing_ai_images', 'AI images'),
+      left: images?.credits,
+      total: tier?.image_generation_count,
+      inputLabel: t('add_image_credits', 'Add image credits'),
+      name: 'ai_images',
+      value: addImages,
+      setValue: setAddImages,
+    },
+    {
+      label: t('billing_ai_videos', 'AI videos'),
+      left: videos?.credits,
+      total: tier?.generate_videos,
+      inputLabel: t('add_video_credits', 'Add video credits'),
+      name: 'ai_videos',
+      value: addVideos,
+      setValue: setAddVideos,
+    },
+    {
+      label: t('billing_clipping_minutes', 'Clipping minutes'),
+      left: clipping?.credits,
+      total: tier?.clipping_minutes,
+      inputLabel: t('add_clipping_minutes', 'Add clipping minutes'),
+      name: 'clipping_minutes',
+      value: addClipping,
+      setValue: setAddClipping,
+    },
+  ];
+
+  return (
+    <div className="flex flex-col gap-[16px] w-[720px] max-w-full">
+      <div className="flex gap-[8px]">
+        {columns.map((p) => (
+          <div
+            key={p.name}
+            className="flex-1 flex flex-col gap-[2px] rounded-[8px] border border-newTableBorder px-[16px] py-[10px]"
+          >
+            <div className="text-[12px] text-textItemBlur">{p.label}</div>
+            <div className="text-[16px] font-[600]">
+              {typeof p.left === 'number' ? Math.max(p.left, 0) : '-'}
+              <span className="text-[14px] font-[400] text-textItemBlur">
+                {' / '}
+                {p.total ?? 0}
+              </span>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-[6px]">
+        {(['usage', 'grant'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            className={clsx(
+              'cursor-pointer px-[14px] h-[36px] text-[13px] font-[500] rounded-[8px] transition-colors',
+              tab === m
+                ? 'bg-[#612BD3] text-white'
+                : 'bg-btnSimple text-customColor18 hover:bg-boxHover hover:text-textColor'
+            )}
+            onClick={() => setTab(m)}
+          >
+            {m === 'usage'
+              ? t('credits_usage_tab', 'Usage')
+              : t('grant_credits_tab', 'Grant credits')}
+          </button>
+        ))}
+      </div>
+      {tab === 'usage' ? (
+        <CreditsUsage page={page} setPage={setPage} />
+      ) : (
+        <div className="flex flex-col gap-[16px]">
+          <div className="flex flex-col gap-[4px] text-[14px]">
+            <div>
+              {t('current_period_started_on', 'Current period started on:')}{' '}
+              <span className="font-[600]">
+                {granted?.periodStart
+                  ? fromUtc(granted.periodStart).format('D MMM, YYYY')
+                  : '-'}
+              </span>
+            </div>
+            <div>
+              {t('granted_image_credits', 'Image credits granted this period:')}{' '}
+              <span className="font-[600]">{granted?.ai_images ?? '-'}</span>
+            </div>
+            <div>
+              {t('granted_video_credits', 'Video credits granted this period:')}{' '}
+              <span className="font-[600]">{granted?.ai_videos ?? '-'}</span>
+            </div>
+            <div>
+              {t(
+                'granted_clipping_minutes',
+                'Clipping minutes granted this period:'
+              )}{' '}
+              <span className="font-[600]">
+                {granted?.clipping_minutes ?? '-'}
+              </span>
+            </div>
+          </div>
+          <div className="flex gap-[8px]">
+            {columns.map((p) => (
+              <div key={p.name} className="flex-1">
+                <Input
+                  label={p.inputLabel}
+                  name={p.name}
+                  type="number"
+                  min={0}
+                  disableForm={true}
+                  value={p.value}
+                  onChange={(e) => p.setValue(e.target.value)}
+                />
+              </div>
+            ))}
+          </div>
+          <Button
+            onClick={submit}
+            loading={saving}
+            disabled={columns.every((p) => !toCount(p.value))}
+            className="rounded-[4px]"
+          >
+            {t('add_credits', 'Add Credits')}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const GrantCredits = () => {
+  const { openModal } = useModals();
+  const t = useT();
+
+  const handleClick = useCallback(() => {
+    openModal({
+      title: (
+        <div className="flex items-center gap-[8px]">
+          {t('ai_credits', 'AI Credits')}
+          <div
+            data-tooltip-id="tooltip"
+            data-tooltip-content={t(
+              'granted_credits_one_off',
+              'Granted credits are one-off: they count only in the current billing period.\nWhatever is unused stops counting when the next period starts, and only the plan credits renew.'
+            )}
+            className="cursor-help text-textItemBlur"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            >
+              <circle cx="12" cy="12" r="10" />
+              <path d="M12 16v-4M12 8h.01" />
+            </svg>
+          </div>
+        </div>
+      ),
+      children: () => <GrantCreditsModal />,
+    });
+  }, []);
+
+  return (
+    <div
+      className="px-[10px] rounded-[4px] bg-blue-600 text-white cursor-pointer whitespace-nowrap"
+      onClick={handleClick}
+    >
+      {t('ai_credits', 'AI Credits')}
     </div>
   );
 };
@@ -1067,6 +1672,10 @@ export const Impersonate = () => {
         orgName: curr?.organization?.name,
         role: curr?.role,
         tier: curr?.organization?.subscription?.subscriptionTier || 'FREE',
+        providerName:
+          curr?.user?.providerName === 'LOCAL'
+            ? 'PASSWORD'
+            : curr?.user?.providerName,
       }),
       []
     );
@@ -1082,9 +1691,7 @@ export const Impersonate = () => {
           <div className="relative z-[1]">
             {user?.impersonate ? (
               <div className="text-center flex justify-center items-center gap-[10px] mobile:flex-wrap">
-                <div className="whitespace-nowrap">
-                  {t('currently_impersonating', 'Currently Impersonating')}
-                </div>
+                <ImpersonatedUser />
                 <div>
                   <div
                     className="px-[10px] rounded-[4px] bg-red-500 text-white cursor-pointer"
@@ -1096,6 +1703,7 @@ export const Impersonate = () => {
                 {user?.tier?.current === 'FREE' && <Subscription />}
                 {user?.tier?.team_members && <AddTeamMember />}
                 {billingEnabled && <ManageBilling />}
+                {billingEnabled && <GrantCredits />}
                 <SwitchUser />
               </div>
             ) : (
@@ -1134,7 +1742,7 @@ export const Impersonate = () => {
                   >
                     {t('user_1', 'user:')}
                     {user?.id?.split('-')?.at(-1)} - {user?.name} - {user?.email}{' '}
-                    - {user?.orgName} ({user?.role} / {user?.tier})
+                    - {user?.orgName} ({user?.role} / {user?.tier} / {user?.providerName})
                   </div>
                 ))}
               </div>

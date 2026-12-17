@@ -25,6 +25,7 @@ import {
   newDayjs,
 } from '@gitroom/frontend/components/layout/set.timezone';
 import { timer } from '@gitroom/helpers/utils/timer';
+import { ReconnectFeature } from '@gitroom/frontend/components/launches/reconnect.suggested';
 import { expandPostsList, expandPosts } from '@gitroom/helpers/utils/posts.list.minify';
 extend(isoWeek);
 extend(weekOfYear);
@@ -101,7 +102,9 @@ export interface Integrations {
   name: string;
   originalName?: string;
   id: string;
+  internalId?: string;
   disabled?: boolean;
+  refreshNeeded?: boolean;
   inBetweenSteps: boolean;
   editor: 'none' | 'normal' | 'markdown' | 'html';
   stripLinks?: boolean;
@@ -119,6 +122,7 @@ export interface Integrations {
     name?: string;
     id?: string;
   };
+  missingFeatures?: ReconnectFeature[];
 }
 
 // Helper function to get start and end dates based on display type
