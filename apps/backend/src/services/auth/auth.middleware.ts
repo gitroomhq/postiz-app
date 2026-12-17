@@ -44,6 +44,40 @@ const refuseStaleSelection = (res: Response, cookie: string) => {
   res.status(403).send();
 };
 
+// the origins main.ts lets call the API with the visitor's cookies
+export const trustedOrigins = () => [
+  process.env.FRONTEND_URL,
+  'http://localhost:6274',
+  ...(process.env.MAIN_URL ? [process.env.MAIN_URL] : []),
+  // Optional: the Canva app calls the public API from its iframe origin
+  // (browsers send it lowercase, e.g. https://app-aabbcc.canva-apps.com)
+  ...(process.env.CANVA_APP_ORIGIN
+    ? [process.env.CANVA_APP_ORIGIN.trim().replace(/\/+$/, '').toLowerCase()]
+    : []),
+];
+
+// A form on another website is sent with the visitor's session cookie and
+// without a CORS preflight, so CORS never sees it. The cookie is
+// SameSite=None only when secured, and a browser names the page that wrote
+// the request in Origin on everything that is not a GET or HEAD
+const crossSiteWrite = (req: Request) => {
+  if (
+    process.env.NOT_SECURED ||
+    ['GET', 'HEAD', 'OPTIONS'].includes(req.method) ||
+    req.headers['sec-fetch-site'] === 'same-origin'
+  ) {
+    return false;
+  }
+
+  const { origin } = req.headers;
+  if (!origin) {
+    // not a browser, unless it says where the request came from
+    return req.headers['sec-fetch-site'] === 'cross-site';
+  }
+
+  return !trustedOrigins().includes(origin);
+};
+
 @Injectable()
 export class AuthMiddleware implements NestMiddleware {
   constructor(
@@ -58,6 +92,15 @@ export class AuthMiddleware implements NestMiddleware {
     if (!auth) {
       throw new HttpForbiddenException();
     }
+
+    // only the cookie rides along by itself: a request that signs in with
+    // the header was written by its sender. Answered here, the forbidden
+    // exception would also sign the visitor out
+    if (req.cookies.auth && crossSiteWrite(req)) {
+      res.status(403).json({ msg: 'Cross-site request refused' });
+      return;
+    }
+
     try {
       // Verify the JWT signature only. Never trust authorization-relevant
       // claims (id, isSuperAdmin, activated) from the token body — always

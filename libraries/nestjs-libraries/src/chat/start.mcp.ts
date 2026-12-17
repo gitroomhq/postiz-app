@@ -72,6 +72,12 @@ export const startMcp = async (app: INestApplication) => {
     return organizationService.getOrgByApiKey(token);
   };
 
+  // PublicAuthMiddleware refuses an organization without a subscription. The
+  // keyed endpoints below take the same API key and also serve the agent
+  // (ask_postiz), so they refuse it too
+  const noSubscription = (org: { subscription?: unknown }) =>
+    !!process.env.STRIPE_SECRET_KEY && !org.subscription;
+
   // psh_ tokens: a self-hosted Postiz this server relays to (McpRelayService)
   const resolveSelfHosted = (token: string) =>
     oauthService.getSelfHostedByAccessToken(token);
@@ -515,6 +521,12 @@ export const startMcp = async (app: INestApplication) => {
       return;
     }
 
+    // @ts-ignore
+    if (noSubscription(req.auth)) {
+      res.status(402).send('No subscription found');
+      return;
+    }
+
     const url = new URL('/mcp', process.env.NEXT_PUBLIC_BACKEND_URL);
 
     endListenStream(req, res);
@@ -550,6 +562,12 @@ export const startMcp = async (app: INestApplication) => {
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');
+      return;
+    }
+
+    // @ts-ignore
+    if (noSubscription(req.auth)) {
+      res.status(402).send('No subscription found');
       return;
     }
 
@@ -594,6 +612,12 @@ export const startMcp = async (app: INestApplication) => {
     // @ts-ignore
     if (!req.auth) {
       res.status(400).send('Invalid API Key');
+      return;
+    }
+
+    // @ts-ignore
+    if (noSubscription(req.auth)) {
+      res.status(402).send('No subscription found');
       return;
     }
 
