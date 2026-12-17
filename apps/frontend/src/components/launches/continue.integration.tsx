@@ -11,6 +11,7 @@ import { IntegrationContext } from '@gitroom/frontend/components/launches/helper
 import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
+import { Row } from '@gitroom/frontend/components/launches/connect.link';
 import useSWR from 'swr';
 
 interface TwoStepState {
@@ -24,6 +25,12 @@ interface TwoStepState {
 
 interface SuccessState {
   message: string;
+}
+
+// This browser did not ask for the connection: where the channel goes
+interface ConfirmState {
+  platform: string;
+  workspace: string;
 }
 
 const useSelf = (logged: boolean) => {
@@ -55,6 +62,7 @@ export const ContinueIntegration: FC<{
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
+  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const { data: self } = useSelf(logged);
   // loaded once the login's row exists, to tell it is in this workspace
@@ -126,14 +134,15 @@ export const ContinueIntegration: FC<{
     return searchParams;
   }, []);
 
-  useEffect(() => {
+  const connect = useCallback((confirmed: boolean) => {
     (async () => {
       const timezone = String(newDayjs().utcOffset());
 
       // Try public endpoint first (handles both public and fallback scenarios)
       let data = await fetch(`/integrations/social-connect/${provider}`, {
         method: 'POST',
-        body: JSON.stringify({ ...modifiedParams, timezone }),
+        // after the page's parameters: only the button below confirms
+        body: JSON.stringify({ ...modifiedParams, timezone, confirmed }),
       });
 
       // If public endpoint fails with specific errors, try authenticated endpoint
@@ -146,9 +155,19 @@ export const ContinueIntegration: FC<{
         ) {
           data = await fetch(`/integrations/social-connect/${provider}`, {
             method: 'POST',
-            body: JSON.stringify({ ...modifiedParams, timezone }),
+            // after the page's parameters: only the button below confirms
+            body: JSON.stringify({ ...modifiedParams, timezone, confirmed }),
           });
         }
+      }
+
+      if (data.status === HttpStatusCode.PreconditionRequired) {
+        const { confirm } = await data.json().catch(() => ({}));
+        setConfirmState({
+          platform: confirm?.platform || provider,
+          workspace: confirm?.workspace || '',
+        });
+        return;
       }
 
       if (data.status === HttpStatusCode.PreconditionFailed) {
@@ -240,6 +259,10 @@ export const ContinueIntegration: FC<{
         'Channel Updated'
       );
     })();
+  }, []);
+
+  useEffect(() => {
+    connect(false);
   }, []);
 
   const onSave = useCallback(
@@ -413,6 +436,82 @@ export const ContinueIntegration: FC<{
                 'channel_connected_description',
                 `Your ${providerDisplayName} channel has been successfully connected. You can close this window now.`
               )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // The platform sent back a browser that did not ask for the connection
+  if (confirmState) {
+    const values = {
+      platform: confirmState.platform,
+      workspace: confirmState.workspace,
+      interpolation: { escapeValue: false },
+    };
+    return (
+      <div className="flex flex-1 items-center justify-center text-white relative overflow-hidden">
+        {/* Background gradient decoration */}
+        <div className="absolute inset-0 opacity-30">
+          <div className="absolute top-[20%] left-[10%] w-[300px] h-[300px] bg-[#612BD3] rounded-full blur-[120px]" />
+          <div className="absolute bottom-[20%] right-[10%] w-[250px] h-[250px] bg-[#FC69FF] rounded-full blur-[120px]" />
+        </div>
+
+        <div className="relative z-10 w-full max-w-[550px] mx-auto px-[20px]">
+          <div className="bg-[#1A1919] rounded-[16px] p-[32px] flex flex-col gap-[24px]">
+            <h1 className="text-[24px] leading-[32px] font-semibold text-center">
+              {t(
+                'connect_confirm_title',
+                'Connect your {{platform}} to the Postiz workspace "{{workspace}}"?',
+                values
+              )}
+            </h1>
+
+            <div className="border border-[#2A2929] rounded-[12px] p-[16px] flex flex-col gap-[14px] text-[14px]">
+              <Row
+                icon={
+                  <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z" />
+                }
+              >
+                {t(
+                  'connect_confirm_trust',
+                  'Only continue if you started this connection yourself, or you trust whoever sent you the link'
+                )}
+              </Row>
+              <Row
+                icon={
+                  <>
+                    <rect x="4" y="4" width="16" height="6" rx="1.5" />
+                    <rect x="4" y="14" width="16" height="6" rx="1.5" />
+                    <path d="M8 7h.01M8 17h.01" />
+                  </>
+                }
+              >
+                {t(
+                  'connect_confirm_workspace',
+                  'Whoever manages the workspace "{{workspace}}" will be able to schedule and publish posts from your {{platform}} account',
+                  values
+                )}
+              </Row>
+            </div>
+
+            <div className="flex flex-col gap-[12px]">
+              <button
+                onClick={() => {
+                  setConfirmState(null);
+                  connect(true);
+                }}
+                className="bg-[#612BD3] hover:bg-[#7B3FF2] text-white rounded-[8px] py-[12px] px-[16px] text-[14px] font-semibold transition-colors"
+              >
+                {t('connect_confirm_continue', 'Yes, connect my account')}
+              </button>
+              <div className="text-[12px] text-[#9C9C9C] text-center">
+                {t(
+                  'connect_link_close',
+                  'Not what you expected? Close this page and nothing will be connected.'
+                )}
+              </div>
+            </div>
           </div>
         </div>
       </div>

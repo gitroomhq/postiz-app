@@ -908,7 +908,7 @@ export class IntegrationService {
   // The person agreed: from here it is the same flow as connecting from the
   // dashboard, the platform sends them back to /integrations/social/:provider.
   // The link stays valid until it expires, so they can come back and try again
-  async startConnectLink(token: string) {
+  async startConnectLink(token: string, browser: string) {
     const { org, integration, redirectUrl, allowMultiple } =
       await this.loadConnectLink(token);
     const provider = this._integrationManager.getSocialIntegration(integration);
@@ -918,6 +918,7 @@ export class IntegrationService {
 
       await ioRedis.set(`organization:${state}`, org, 'EX', 3600);
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
+      await ioRedis.set(`browser:${state}`, browser, 'EX', 3600);
       await ioRedis.set(`provider:${state}`, provider.identifier, 'EX', 3600);
       if (redirectUrl) {
         await ioRedis.set(`redirect:${state}`, redirectUrl, 'EX', 3600);

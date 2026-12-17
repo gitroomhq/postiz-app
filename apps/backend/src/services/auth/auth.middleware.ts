@@ -8,6 +8,7 @@ import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.man
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
+import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 export const removeAuth = (res: Response) => {
   res.cookie('auth', '', {
@@ -23,6 +24,25 @@ export const removeAuth = (res: Response) => {
     maxAge: -1,
   });
   res.header('logout', 'true');
+};
+
+// The browser that asks for a channel connection keeps a cookie, stored with
+// the connection state: when the platform sends another browser back, that
+// one is asked before the channel is connected
+export const connectBrowser = (req: Request, res: Response) => {
+  const browser = req.cookies?.connect || makeSecureId(32);
+  res.cookie('connect', browser, {
+    domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
+    ...(!process.env.NOT_SECURED
+      ? {
+          secure: true,
+          httpOnly: true,
+          sameSite: 'none',
+        }
+      : {}),
+    expires: new Date(Date.now() + 1000 * 60 * 60),
+  });
+  return browser;
 };
 
 // the selected org or impersonated user is gone: refuse the request instead
@@ -44,11 +64,17 @@ const refuseStaleSelection = (res: Response, cookie: string) => {
   res.status(403).send();
 };
 
-// the origins main.ts lets call the API with the visitor's cookies
-export const trustedOrigins = () => [
+// the main website only reports page views (with the visitor's tracking
+// cookies), so that is all it may call with cookies
+const mainUrlPaths = ['/public/t'];
+
+// the origins main.ts lets call a path of the API with the visitor's cookies
+export const trustedOrigins = (path?: string) => [
   process.env.FRONTEND_URL,
   'http://localhost:6274',
-  ...(process.env.MAIN_URL ? [process.env.MAIN_URL] : []),
+  ...(process.env.MAIN_URL && path && mainUrlPaths.includes(path)
+    ? [process.env.MAIN_URL]
+    : []),
   // Optional: the Canva app calls the public API from its iframe origin
   // (browsers send it lowercase, e.g. https://app-aabbcc.canva-apps.com)
   ...(process.env.CANVA_APP_ORIGIN
@@ -75,7 +101,7 @@ const crossSiteWrite = (req: Request) => {
     return req.headers['sec-fetch-site'] === 'cross-site';
   }
 
-  return !trustedOrigins().includes(origin);
+  return !trustedOrigins(req.originalUrl.split('?')[0]).includes(origin);
 };
 
 @Injectable()

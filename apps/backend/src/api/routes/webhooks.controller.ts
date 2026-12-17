@@ -43,7 +43,7 @@ export class WebhookController {
     @GetOrgFromRequest() org: Organization,
     @Body() body: UpdateDto
   ) {
-    return this._webhooksService.createWebhook(org.id, body);
+    return this._webhooksService.updateWebhook(org.id, body);
   }
 
   @Delete('/:id')

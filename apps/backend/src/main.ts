@@ -3,7 +3,7 @@ initializeSentry('backend', true);
 import compression from 'compression';
 
 import { loadSwagger } from '@gitroom/helpers/swagger/load.swagger';
-import { json, raw } from 'express';
+import { json, raw, Request } from 'express';
 import { Runtime } from '@temporalio/worker';
 Runtime.install({ shutdownSignals: [] });
 
@@ -24,27 +24,29 @@ import { trustedOrigins } from '@gitroom/backend/services/auth/auth.middleware';
 async function start() {
   const app = await NestFactory.create(AppModule, {
     rawBody: true,
-    cors: {
-      ...(!process.env.NOT_SECURED ? { credentials: true } : {}),
-      allowedHeaders: [
-        'Content-Type',
-        'Authorization',
-        'auth',
-        'showorg',
-        'impersonate',
-        'x-postiz-org',
-        'x-postiz-include-deleted',
-        'x-copilotkit-runtime-client-gql-version',
-      ],
-      exposedHeaders: [
-        'reload',
-        'onboarding',
-        'activate',
-        'x-copilotkit-runtime-client-gql-version',
-        ...(process.env.NOT_SECURED ? ['auth', 'showorg', 'impersonate'] : []),
-      ],
-      origin: trustedOrigins(),
-    },
+    // by request: the origins that may call depend on the path
+    cors: (req: Request, callback) =>
+      callback(null, {
+        ...(!process.env.NOT_SECURED ? { credentials: true } : {}),
+        allowedHeaders: [
+          'Content-Type',
+          'Authorization',
+          'auth',
+          'showorg',
+          'impersonate',
+          'x-postiz-org',
+          'x-postiz-include-deleted',
+          'x-copilotkit-runtime-client-gql-version',
+        ],
+        exposedHeaders: [
+          'reload',
+          'onboarding',
+          'activate',
+          'x-copilotkit-runtime-client-gql-version',
+          ...(process.env.NOT_SECURED ? ['auth', 'showorg', 'impersonate'] : []),
+        ],
+        origin: trustedOrigins(req.url.split('?')[0]),
+      }),
   });
 
   await startMcp(app);

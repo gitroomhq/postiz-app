@@ -15,6 +15,7 @@ import crypto from 'crypto';
 import path from 'path';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { fileTypeFromBuffer } = require('file-type');
 
@@ -92,24 +93,35 @@ function generateRandomString() {
   return makeId(20);
 }
 
+// An upload belongs to the organization that started it: the key is remembered
+// with the organization for a day, and every later step asks for it
+function uploadOwner(key: string) {
+  return `upload:${key}`;
+}
+
+async function isOwnUpload(orgId: string, key: string) {
+  return (await ioRedis.get(uploadOwner(key))) === orgId;
+}
+
 export default async function handleR2Upload(
   endpoint: string,
   req: Request,
-  res: Response
+  res: Response,
+  orgId: string
 ) {
   switch (endpoint) {
     case 'create-multipart-upload':
-      return createMultipartUpload(req, res);
+      return createMultipartUpload(req, res, orgId);
     case 'prepare-upload-parts':
-      return prepareUploadParts(req, res);
+      return prepareUploadParts(req, res, orgId);
     case 'complete-multipart-upload':
-      return completeMultipartUpload(req, res);
+      return completeMultipartUpload(req, res, orgId);
     case 'list-parts':
-      return listParts(req, res);
+      return listParts(req, res, orgId);
     case 'abort-multipart-upload':
-      return abortMultipartUpload(req, res);
+      return abortMultipartUpload(req, res, orgId);
     case 'sign-part':
-      return signPart(req, res);
+      return signPart(req, res, orgId);
   }
   return res.status(404).end();
 }
@@ -140,7 +152,11 @@ export async function simpleUpload(
   return CLOUDFLARE_BUCKET_URL + '/' + randomFilename;
 }
 
-export async function createMultipartUpload(req: Request, res: Response) {
+export async function createMultipartUpload(
+  req: Request,
+  res: Response,
+  orgId: string
+) {
   const { file, fileHash } = req.body;
   const safeExt = normalizeExtension(file?.name || '');
   if (!safeExt) {
@@ -160,6 +176,7 @@ export async function createMultipartUpload(req: Request, res: Response) {
     };
 
     const command = new CreateMultipartUploadCommand({ ...params });
+    await ioRedis.set(uploadOwner(randomFilename), orgId, 'EX', 86400);
     const response = await R2.send(command);
     return res.status(200).json({
       uploadId: response.UploadId,
@@ -171,7 +188,11 @@ export async function createMultipartUpload(req: Request, res: Response) {
   }
 }
 
-export async function prepareUploadParts(req: Request, res: Response) {
+export async function prepareUploadParts(
+  req: Request,
+  res: Response,
+  orgId: string
+) {
   const { partData } = req.body;
 
   const parts = partData?.parts;
@@ -179,7 +200,8 @@ export async function prepareUploadParts(req: Request, res: Response) {
     !isUploadKey(partData?.key) ||
     !isUploadId(partData?.uploadId) ||
     !Array.isArray(parts) ||
-    parts.some((part) => !isPartNumber(Number(part?.number)))
+    parts.some((part) => !isPartNumber(Number(part?.number))) ||
+    !(await isOwnUpload(orgId, partData.key))
   ) {
     return res.status(400).json({ message: 'Invalid upload.' });
   }
@@ -210,9 +232,17 @@ export async function prepareUploadParts(req: Request, res: Response) {
   return res.status(200).json(response);
 }
 
-export async function listParts(req: Request, res: Response) {
+export async function listParts(
+  req: Request,
+  res: Response,
+  orgId: string
+) {
   const { key, uploadId } = req.body;
-  if (!isUploadKey(key) || !isUploadId(uploadId)) {
+  if (
+    !isUploadKey(key) ||
+    !isUploadId(uploadId) ||
+    !(await isOwnUpload(orgId, key))
+  ) {
     return res.status(400).json({ message: 'Invalid upload.' });
   }
 
@@ -232,9 +262,18 @@ export async function listParts(req: Request, res: Response) {
   }
 }
 
-export async function completeMultipartUpload(req: Request, res: Response) {
+export async function completeMultipartUpload(
+  req: Request,
+  res: Response,
+  orgId: string
+) {
   const { key, uploadId, parts } = req.body;
-  if (!isUploadKey(key) || !isUploadId(uploadId) || !Array.isArray(parts)) {
+  if (
+    !isUploadKey(key) ||
+    !isUploadId(uploadId) ||
+    !Array.isArray(parts) ||
+    !(await isOwnUpload(orgId, key))
+  ) {
     return res.status(400).json({ message: 'Invalid upload.' });
   }
 
@@ -295,9 +334,17 @@ export async function completeMultipartUpload(req: Request, res: Response) {
   }
 }
 
-export async function abortMultipartUpload(req: Request, res: Response) {
+export async function abortMultipartUpload(
+  req: Request,
+  res: Response,
+  orgId: string
+) {
   const { key, uploadId } = req.body;
-  if (!isUploadKey(key) || !isUploadId(uploadId)) {
+  if (
+    !isUploadKey(key) ||
+    !isUploadId(uploadId) ||
+    !(await isOwnUpload(orgId, key))
+  ) {
     return res.status(400).json({ message: 'Invalid upload.' });
   }
 
@@ -317,10 +364,19 @@ export async function abortMultipartUpload(req: Request, res: Response) {
   }
 }
 
-export async function signPart(req: Request, res: Response) {
+export async function signPart(
+  req: Request,
+  res: Response,
+  orgId: string
+) {
   const { key, uploadId } = req.body;
   const partNumber = parseInt(req.body.partNumber);
-  if (!isUploadKey(key) || !isUploadId(uploadId) || !isPartNumber(partNumber)) {
+  if (
+    !isUploadKey(key) ||
+    !isUploadId(uploadId) ||
+    !isPartNumber(partNumber) ||
+    !(await isOwnUpload(orgId, key))
+  ) {
     return res.status(400).json({ message: 'Invalid upload.' });
   }
 

@@ -136,37 +136,6 @@ export class MediaController {
     );
   }
 
-  @Post('/save-media')
-  async saveMedia(
-    @GetOrgFromRequest() org: Organization,
-    @Req() req: Request,
-    @Body('name') name: string,
-    @Body('originalName') originalName: string
-  ) {
-    if (!name) {
-      return false;
-    }
-
-    // the uploader only sends the bare object name the bucket upload returned,
-    // anything else would make the stored path point outside the bucket
-    if (
-      !process.env.CLOUDFLARE_BUCKET_URL ||
-      typeof name !== 'string' ||
-      /[\\/]/.test(name) ||
-      name === '.' ||
-      name === '..'
-    ) {
-      throw new BadRequestException('Invalid file name');
-    }
-
-    return this._mediaService.saveFile(
-      org.id,
-      name,
-      process.env.CLOUDFLARE_BUCKET_URL + '/' + name,
-      originalName || undefined
-    );
-  }
-
   @Post('/information')
   saveMediaInformation(
     @GetOrgFromRequest() org: Organization,
@@ -217,7 +186,7 @@ export class MediaController {
     @Res() res: Response,
     @Param('endpoint') endpoint: string
   ) {
-    const upload = await handleR2Upload(endpoint, req, res);
+    const upload = await handleR2Upload(endpoint, req, res, org.id);
     // a rejected or failed completion has already answered with its own status
     if (endpoint !== 'complete-multipart-upload' || res.headersSent) {
       return upload;
