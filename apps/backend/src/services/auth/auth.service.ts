@@ -15,12 +15,11 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
-import { disposableEmailDomains } from '@gitroom/nestjs-libraries/services/disposable.email.domains';
+import { isDisposableEmailDomain } from 'disposable-email-domains-js';
+import { isFakeDomain } from 'fakefilter';
 
 @Injectable()
 export class AuthService {
-  private _disposableDomains?: Set<string>;
-
   constructor(
     private _userService: UsersService,
     private _organizationService: OrganizationService,
@@ -30,18 +29,10 @@ export class AuthService {
     private _trackService: TrackService
   ) {}
 
-  // the set is built on the first sign-up after DISALLOW_DISPOSABLE_EMAILS is
-  // on; a listed domain also matches its subdomains
+  // both packages ship their list and match subdomains of a listed domain
   private isDisposableEmail(email: string) {
-    if (!this._disposableDomains) {
-      this._disposableDomains = new Set(disposableEmailDomains.split('\n'));
-    }
-    const labels = email.split('@').pop().split('.');
-    return labels.some(
-      (_, index) =>
-        index < labels.length - 1 &&
-        this._disposableDomains.has(labels.slice(index).join('.'))
-    );
+    const domain = email.split('@').pop();
+    return isDisposableEmailDomain(domain) || !!isFakeDomain(domain);
   }
 
   async canRegister(provider: string) {
