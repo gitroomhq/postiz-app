@@ -19,6 +19,7 @@ import { PostValidationExceptionFilter } from '@gitroom/backend/api/routes/posts
 import { HttpExceptionFilter } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { ConfigurationChecker } from '@gitroom/helpers/configuration/configuration.checker';
 import { startMcp } from '@gitroom/nestjs-libraries/chat/start.mcp';
+import { trustedOrigins } from '@gitroom/backend/services/auth/auth.middleware';
 
 async function start() {
   const app = await NestFactory.create(AppModule, {
@@ -42,20 +43,7 @@ async function start() {
         'x-copilotkit-runtime-client-gql-version',
         ...(process.env.NOT_SECURED ? ['auth', 'showorg', 'impersonate'] : []),
       ],
-      origin: [
-        process.env.FRONTEND_URL,
-        'http://localhost:6274',
-        ...(process.env.MAIN_URL ? [process.env.MAIN_URL] : []),
-        // Optional: the Canva app calls the public API from its iframe origin
-        // (browsers send it lowercase, e.g. https://app-aabbcc.canva-apps.com)
-        ...(process.env.CANVA_APP_ORIGIN
-          ? [
-              process.env.CANVA_APP_ORIGIN.trim()
-                .replace(/\/+$/, '')
-                .toLowerCase(),
-            ]
-          : []),
-      ],
+      origin: trustedOrigins(),
     },
   });
 

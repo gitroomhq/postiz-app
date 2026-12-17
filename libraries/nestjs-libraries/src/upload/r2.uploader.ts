@@ -45,6 +45,31 @@ function normalizeExtension(filename: string): string | null {
   return multipartExtToMime()[ext] ? ext : null;
 }
 
+// The three checks of every multipart call. One that reaches the storage
+// without an upload id or a part number is a plain PUT, DELETE or GET of the
+// key, so both are required, and the key has to be one createMultipartUpload
+// made
+function isUploadKey(key: unknown): key is string {
+  return (
+    typeof key === 'string' &&
+    /^[A-Za-z0-9]{20}\.[a-z0-9]+$/.test(key) &&
+    !!normalizeExtension(key)
+  );
+}
+
+function isUploadId(uploadId: unknown): uploadId is string {
+  return typeof uploadId === 'string' && uploadId.length > 0;
+}
+
+function isPartNumber(partNumber: unknown): partNumber is number {
+  return (
+    typeof partNumber === 'number' &&
+    Number.isInteger(partNumber) &&
+    partNumber >= 1 &&
+    partNumber <= 10000
+  );
+}
+
 const {
   CLOUDFLARE_ACCOUNT_ID,
   CLOUDFLARE_ACCESS_KEY,
@@ -149,7 +174,15 @@ export async function createMultipartUpload(req: Request, res: Response) {
 export async function prepareUploadParts(req: Request, res: Response) {
   const { partData } = req.body;
 
-  const parts = partData.parts;
+  const parts = partData?.parts;
+  if (
+    !isUploadKey(partData?.key) ||
+    !isUploadId(partData?.uploadId) ||
+    !Array.isArray(parts) ||
+    parts.some((part) => !isPartNumber(Number(part?.number)))
+  ) {
+    return res.status(400).json({ message: 'Invalid upload.' });
+  }
 
   const response = {
     presignedUrls: {},
@@ -160,7 +193,7 @@ export async function prepareUploadParts(req: Request, res: Response) {
       const params = {
         Bucket: CLOUDFLARE_BUCKETNAME,
         Key: partData.key,
-        PartNumber: part.number,
+        PartNumber: Number(part.number),
         UploadId: partData.uploadId,
       };
       const command = new UploadPartCommand({ ...params });
@@ -179,6 +212,9 @@ export async function prepareUploadParts(req: Request, res: Response) {
 
 export async function listParts(req: Request, res: Response) {
   const { key, uploadId } = req.body;
+  if (!isUploadKey(key) || !isUploadId(uploadId)) {
+    return res.status(400).json({ message: 'Invalid upload.' });
+  }
 
   try {
     const params = {
@@ -198,6 +234,9 @@ export async function listParts(req: Request, res: Response) {
 
 export async function completeMultipartUpload(req: Request, res: Response) {
   const { key, uploadId, parts } = req.body;
+  if (!isUploadKey(key) || !isUploadId(uploadId) || !Array.isArray(parts)) {
+    return res.status(400).json({ message: 'Invalid upload.' });
+  }
 
   try {
     const command = new CompleteMultipartUploadCommand({
@@ -208,13 +247,8 @@ export async function completeMultipartUpload(req: Request, res: Response) {
     });
     const response = await R2.send(command);
 
-    const safeExt = normalizeExtension(key || '');
-    if (!safeExt) {
-      await R2.send(
-        new DeleteObjectCommand({ Bucket: CLOUDFLARE_BUCKETNAME, Key: key })
-      );
-      return res.status(400).json({ message: 'Unsupported file type.' });
-    }
+    // isUploadKey already checked that the extension is an allowed one
+    const safeExt = normalizeExtension(key)!;
     const expectedMime = multipartExtToMime()[safeExt];
 
     const head = await R2.send(
@@ -263,6 +297,9 @@ export async function completeMultipartUpload(req: Request, res: Response) {
 
 export async function abortMultipartUpload(req: Request, res: Response) {
   const { key, uploadId } = req.body;
+  if (!isUploadKey(key) || !isUploadId(uploadId)) {
+    return res.status(400).json({ message: 'Invalid upload.' });
+  }
 
   try {
     const params = {
@@ -283,6 +320,9 @@ export async function abortMultipartUpload(req: Request, res: Response) {
 export async function signPart(req: Request, res: Response) {
   const { key, uploadId } = req.body;
   const partNumber = parseInt(req.body.partNumber);
+  if (!isUploadKey(key) || !isUploadId(uploadId) || !isPartNumber(partNumber)) {
+    return res.status(400).json({ message: 'Invalid upload.' });
+  }
 
   const params = {
     Bucket: CLOUDFLARE_BUCKETNAME,
