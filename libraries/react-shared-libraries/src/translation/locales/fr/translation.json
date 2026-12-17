@@ -1177,5 +1177,6 @@
   "account_deleted": "Votre compte a été supprimé.",
   "could_not_delete_account": "Impossible de supprimer votre compte",
   "go_to_dashboard": "Accéder au tableau de bord",
-  "account_already_deleted": "Ce compte a déjà été supprimé."
+  "account_already_deleted": "Ce compte a déjà été supprimé.",
+  "reconnect_to_fix_note": "Pour résoudre ce problème pour les prochaines publications, vous devez reconnecter le canal. Cliquez sur cette icône pour le reconnecter."
 }

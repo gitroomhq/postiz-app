@@ -1177,5 +1177,6 @@
   "account_deleted": "계정이 삭제되었습니다.",
   "could_not_delete_account": "계정을 삭제하지 못했습니다.",
   "go_to_dashboard": "대시보드로 이동",
-  "account_already_deleted": "이 계정은 이미 삭제되었습니다."
+  "account_already_deleted": "이 계정은 이미 삭제되었습니다.",
+  "reconnect_to_fix_note": "앞으로 게시할 글에서 이 문제가 발생하지 않도록 하려면 채널을 다시 연결해야 합니다. 이 아이콘을 클릭하여 다시 연결하세요."
 }

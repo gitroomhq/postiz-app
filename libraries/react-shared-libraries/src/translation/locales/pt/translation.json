@@ -1177,5 +1177,6 @@
   "account_deleted": "Sua conta foi excluída.",
   "could_not_delete_account": "Não foi possível excluir sua conta",
   "go_to_dashboard": "Ir para o painel",
-  "account_already_deleted": "Esta conta já foi excluída."
+  "account_already_deleted": "Esta conta já foi excluída.",
+  "reconnect_to_fix_note": "Para corrigir isso nas próximas publicações, é necessário reconectar o canal. Clique neste ícone para reconectá-lo."
 }

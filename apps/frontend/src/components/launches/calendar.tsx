@@ -31,6 +31,10 @@ import 'dayjs/locale/tr';
 import 'dayjs/locale/vi';
 import localizedFormat from 'dayjs/plugin/localizedFormat';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
+import {
+  suggestedFeatures,
+  useReconnectSuggested,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 import clsx from 'clsx';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { ExistingDataContextProvider } from '@gitroom/frontend/components/launches/helpers/use.existing.data';
@@ -1239,10 +1243,14 @@ export const CalendarItem: FC<{
     showTime,
     missingRelease,
     openPost,
+    integrations,
   } = props;
   const { disableXAnalytics } = useVariables();
   const user = useUser();
   const brandMark = isBrandMark(post.integration?.providerIdentifier);
+  const reconnectSuggested = useReconnectSuggested('calendar');
+  const channel = integrations.find((p) => p.id === post.integration?.id);
+  const canReconnect = !!suggestedFeatures('calendar', channel).length;
   const showCreationMethodBadge =
     user?.impersonate &&
     post.creationMethod &&
@@ -1299,6 +1307,32 @@ export const CalendarItem: FC<{
           )}
         >
           ✓
+        </div>
+      )}
+      {!!post.note && (
+        <div
+          className={clsx(
+            'absolute -top-[6px] -end-[6px] z-[16] w-[18px] h-[18px] rounded-full bg-blue-500 flex items-center justify-center text-white text-[11px] font-bold',
+            canReconnect && 'cursor-pointer',
+            display === 'month' && 'mobile:hidden'
+          )}
+          data-tooltip-id="tooltip"
+          data-tooltip-class-name="!max-w-[400px] break-words"
+          data-tooltip-content={
+            post.note +
+            (canReconnect
+              ? ' ' +
+                t(
+                  'reconnect_to_fix_note',
+                  'Reconnecting the channel is required to fix this for future posts, click this icon to reconnect.'
+                )
+              : '')
+          }
+          onClick={
+            channel && canReconnect ? reconnectSuggested(channel) : undefined
+          }
+        >
+          i
         </div>
       )}
       {showCreationMethodBadge && (

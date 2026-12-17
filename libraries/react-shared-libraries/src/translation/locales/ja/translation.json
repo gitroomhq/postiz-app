@@ -1177,5 +1177,6 @@
   "account_deleted": "アカウントが削除されました。",
   "could_not_delete_account": "アカウントを削除できませんでした",
   "go_to_dashboard": "ダッシュボードへ移動",
-  "account_already_deleted": "このアカウントはすでに削除されています。"
+  "account_already_deleted": "このアカウントはすでに削除されています。",
+  "reconnect_to_fix_note": "今後の投稿でこの問題が発生しないようにするには、チャンネルを再接続する必要があります。このアイコンをクリックして再接続してください。"
 }

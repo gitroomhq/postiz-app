@@ -159,6 +159,7 @@ export type PostResponse = {
   releaseURL: string; // The URL of the post on the platform
   status: string; // Status of the operation or initial post status, 'pending' means the workflow must poll checkPostStatus
   pendingData?: any; // Opaque provider state used by checkPostStatus / finalizePost, never inspected by generic code
+  note?: string; // Something the user should know about a published post, saved on it
 };
 
 // Returned by checkPostStatus / finalizePost:
@@ -175,7 +176,7 @@ export type PostResponse = {
 export type PendingCheckResponse =
   | { status: 'pending'; pendingData: any }
   | { status: 'ready'; pendingData: any }
-  | { status: 'completed'; postId: string; releaseURL: string };
+  | { status: 'completed'; postId: string; releaseURL: string; note?: string };
 
 export type PostDetails<T = any> = {
   id: string;

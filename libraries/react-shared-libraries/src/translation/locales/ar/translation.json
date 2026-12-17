@@ -1177,5 +1177,6 @@
   "account_deleted": "تم حذف حسابك.",
   "could_not_delete_account": "تعذّر حذف حسابك",
   "go_to_dashboard": "الانتقال إلى لوحة التحكم",
-  "account_already_deleted": "تم حذف هذا الحساب بالفعل."
+  "account_already_deleted": "تم حذف هذا الحساب بالفعل.",
+  "reconnect_to_fix_note": "لحل هذه المشكلة في المنشورات المستقبلية، يجب إعادة ربط القناة. انقر على هذه الأيقونة لإعادة الربط."
 }

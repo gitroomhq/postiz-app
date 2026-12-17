@@ -1177,5 +1177,6 @@
   "account_deleted": "Il tuo account è stato eliminato.",
   "could_not_delete_account": "Impossibile eliminare il tuo account",
   "go_to_dashboard": "Vai alla dashboard",
-  "account_already_deleted": "Questo account è già stato eliminato."
+  "account_already_deleted": "Questo account è già stato eliminato.",
+  "reconnect_to_fix_note": "Per risolvere il problema per i post futuri, è necessario ricollegare il canale. Fai clic su questa icona per ricollegarlo."
 }

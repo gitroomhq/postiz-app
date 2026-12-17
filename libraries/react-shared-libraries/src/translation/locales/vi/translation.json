@@ -1177,5 +1177,6 @@
   "account_deleted": "Tài khoản của bạn đã được xóa.",
   "could_not_delete_account": "Không thể xóa tài khoản của bạn",
   "go_to_dashboard": "Đi đến bảng điều khiển",
-  "account_already_deleted": "Tài khoản này đã bị xóa."
+  "account_already_deleted": "Tài khoản này đã bị xóa.",
+  "reconnect_to_fix_note": "Để khắc phục lỗi này cho các bài đăng sau này, bạn cần kết nối lại kênh. Hãy nhấp vào biểu tượng này để kết nối lại."
 }
