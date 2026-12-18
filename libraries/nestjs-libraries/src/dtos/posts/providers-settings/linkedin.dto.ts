@@ -16,6 +16,6 @@ export class LinkedinDto {
   })
   @IsOptional()
   @ValidateIf((p) => p.url)
-  @IsUrl()
+  @IsUrl({ protocols: ['http', 'https'], require_protocol: true })
   url?: string;
 }

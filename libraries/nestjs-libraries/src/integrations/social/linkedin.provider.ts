@@ -677,15 +677,30 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     accessToken: string,
     personId: string,
     type: 'company' | 'personal'
-  ): Promise<{
-    article: LinkedinArticle;
-    poll: { urn: string; endpoint: 'videos' | 'images' | 'documents' }[];
-    grace?: boolean;
-  }> {
+  ): Promise<
+    | {
+        article: LinkedinArticle;
+        poll: { urn: string; endpoint: 'videos' | 'images' | 'documents' }[];
+        grace?: boolean;
+      }
+    | undefined
+  > {
+    let hostname = '';
+    try {
+      const parsed = new URL(url);
+      hostname = ['http:', 'https:'].includes(parsed.protocol)
+        ? parsed.hostname
+        : '';
+    } catch (err) {}
+    // posts saved before the url was validated: publish without the card
+    if (!hostname) {
+      return undefined;
+    }
+
     const preview = await fetchLinkPreview(url);
     const article: LinkedinArticle = {
       source: url,
-      title: (preview?.title || new URL(url).hostname).slice(0, 399),
+      title: (preview?.title || hostname).slice(0, 399),
       ...(preview?.description
         ? { description: preview.description.slice(0, 4000) }
         : {}),

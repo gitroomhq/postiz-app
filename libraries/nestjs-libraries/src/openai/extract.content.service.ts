@@ -40,21 +40,30 @@ export async function fetchLinkPreview(
       return null;
     }
 
-    // the tags live in <head>: stop reading after the first 1MB
+    const charset = /charset\s*=\s*"?([^\s;"]+)/i.exec(
+      response.headers.get('content-type') || ''
+    )?.[1];
+    let decoder: TextDecoder;
+    try {
+      decoder = new TextDecoder(charset || 'utf-8');
+    } catch (err) {
+      decoder = new TextDecoder('utf-8');
+    }
+
+    // the tags live in <head>: stop reading at </head>, or after 1MB
     const reader = response.body!.getReader();
-    const chunks: Uint8Array[] = [];
-    let size = 0;
-    while (size < 1024 * 1024) {
+    let html = '';
+    while (html.length < 1024 * 1024 && !/<\/head>/i.test(html)) {
       const { done, value } = await reader.read();
       if (done) {
         break;
       }
-      chunks.push(value);
-      size += value.length;
+      html += decoder.decode(value, { stream: true });
     }
     await reader.cancel().catch(() => undefined);
-    const html = Buffer.concat(chunks).toString('utf8');
-    const document = new JSDOM(html).window.document;
+    const headEnd = html.search(/<\/head>/i);
+    const document = new JSDOM(headEnd > -1 ? html.slice(0, headEnd) : html)
+      .window.document;
     const meta = (...names: string[]) => {
       for (const name of names) {
         const value = document
@@ -72,13 +81,18 @@ export async function fetchLinkPreview(
       meta('og:title', 'twitter:title') ||
       document.querySelector('title')?.textContent?.trim() ||
       '';
-    const image = meta('og:image', 'og:image:url', 'twitter:image');
+    const imageTag = meta('og:image', 'og:image:url', 'twitter:image');
+    const image = imageTag ? new URL(imageTag, response.url || url) : null;
 
     return {
       url: response.url || url,
       title,
       description: meta('og:description', 'twitter:description', 'description'),
-      image: image ? new URL(image, response.url || url).toString() : '',
+      // the worker downloads it when publishing, so never a file: or data: url
+      image:
+        image && ['http:', 'https:'].includes(image.protocol)
+          ? image.toString()
+          : '',
     };
   } catch (err) {
     return null;

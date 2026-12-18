@@ -9,7 +9,10 @@ import {
   Put,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { Organization, User } from '@prisma/client';
@@ -181,6 +184,8 @@ export class PostsController {
   }
 
   @Get('/link-preview')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 300, ttl: 3600000 } })
   async linkPreview(@Query() query: LinkPreviewDto) {
     return (await this._extractContentService.linkPreview(query.url)) || {};
   }
