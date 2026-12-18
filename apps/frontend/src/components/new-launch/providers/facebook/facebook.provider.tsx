@@ -72,7 +72,10 @@ export const FacebookSettings = () => {
       {postCurrentType !== 'story' && (
         <>
           <Input
-            label={'Embedded URL (only for text Post)'}
+            label={t(
+              'link_preview_url',
+              'Link preview URL (only for posts without media)'
+            )}
             {...register('url')}
           />
           <Input

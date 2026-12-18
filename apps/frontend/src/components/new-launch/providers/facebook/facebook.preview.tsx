@@ -1,3 +1,4 @@
+import { LinkPreviewCard } from '@gitroom/frontend/components/new-launch/providers/link.preview.card';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
@@ -88,6 +89,8 @@ export const FacebookPreview: FC<{
     firstText.length <= FACEBOOK_PRESET_MAX_CHARS
       ? getPresetBackground(preset)
       : undefined;
+
+  const linkUrl = useWatch({ control, name: 'url' }) as string | undefined;
 
   const renderContent = topValue.map((p) => {
     const newContent = stripHtmlValidation(
@@ -187,6 +190,9 @@ export const FacebookPreview: FC<{
             </a>
           ))}
         </div>
+      )}
+      {!renderContent?.[0]?.images?.length && (
+        <LinkPreviewCard url={linkUrl} />
       )}
       <div className="flex text-textLinkedin text-[12px] font-[400] items-center">
         <div className="flex flex-1 gap-[10px] items-center">

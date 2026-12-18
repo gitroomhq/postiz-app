@@ -13,8 +13,84 @@ function findDepth(element: Element) {
   return depth;
 }
 
+
+export type LinkPreview = {
+  url: string;
+  title: string;
+  description: string;
+  image: string;
+};
+
+// Open Graph card data, the same tags the networks read to build their own
+// link cards; twitter: and plain <title>/<meta description> as fallbacks.
+export async function fetchLinkPreview(
+  url: string
+): Promise<LinkPreview | null> {
+  try {
+    const response = await fetch(url, {
+      // @ts-ignore - undici-only option; blocks SSRF to internal IPs
+      dispatcher: getSsrfSafeDispatcher(),
+      signal: AbortSignal.timeout(10000),
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; Postiz/1.0)' },
+    });
+    if (
+      !response.ok ||
+      !(response.headers.get('content-type') || '').includes('text/html')
+    ) {
+      return null;
+    }
+
+    // the tags live in <head>: stop reading after the first 1MB
+    const reader = response.body!.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    while (size < 1024 * 1024) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      chunks.push(value);
+      size += value.length;
+    }
+    await reader.cancel().catch(() => undefined);
+    const html = Buffer.concat(chunks).toString('utf8');
+    const document = new JSDOM(html).window.document;
+    const meta = (...names: string[]) => {
+      for (const name of names) {
+        const value = document
+          .querySelector(`meta[property="${name}"], meta[name="${name}"]`)
+          ?.getAttribute('content')
+          ?.trim();
+        if (value) {
+          return value;
+        }
+      }
+      return '';
+    };
+
+    const title =
+      meta('og:title', 'twitter:title') ||
+      document.querySelector('title')?.textContent?.trim() ||
+      '';
+    const image = meta('og:image', 'og:image:url', 'twitter:image');
+
+    return {
+      url: response.url || url,
+      title,
+      description: meta('og:description', 'twitter:description', 'description'),
+      image: image ? new URL(image, response.url || url).toString() : '',
+    };
+  } catch (err) {
+    return null;
+  }
+}
+
 @Injectable()
 export class ExtractContentService {
+  linkPreview(url: string) {
+    return fetchLinkPreview(url);
+  }
+
   async extractContent(url: string) {
     const load = await (
       await fetch(url, {

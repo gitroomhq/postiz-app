@@ -1,3 +1,5 @@
+import { LinkPreviewCard } from '@gitroom/frontend/components/new-launch/providers/link.preview.card';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
@@ -251,6 +253,9 @@ export const LinkedinPreview: FC<{
   const { value: topValue, integration } = useIntegration();
   const current = useLaunchStore((state) => state.current);
   const mediaDir = useMediaDirectory();
+  const control = useFormContext()?.control;
+  const isCarousel = useWatch({ control, name: 'post_as_images_carousel' });
+  const linkUrl = useWatch({ control, name: 'url' }) as string | undefined;
 
   const renderContent = topValue.map((p) => {
     const newContent = stripHtmlValidation(
@@ -342,6 +347,9 @@ export const LinkedinPreview: FC<{
             </a>
           ))}
         </div>
+      )}
+      {!renderContent?.[0]?.images?.length && !isCarousel && (
+        <LinkPreviewCard url={linkUrl} variant="linkedin" />
       )}
       <div className="flex text-textLinkedin text-[12px] font-[400] items-center">
         <div className="flex flex-1 gap-[11px] items-center">
