@@ -514,6 +514,7 @@
   "change_language": "언어 변경",
   "that_a_wrap": "여기까지입니다!\n\n이 스레드가 유익하셨다면:\n\n1. 더 많은 정보를 원하시면 @{{username}}를 팔로우하세요\n2. 아래 트윗을 리트윗해서 이 스레드를 여러분의 팔로워들과 공유하세요\n",
   "post_as_images_carousel": "이미지 캐러셀로 게시",
+  "link_preview_url": "링크 미리보기 URL (미디어가 없는 게시물에만 적용)",
   "save_set": "세트 저장",
   "separate_post": "게시물을 여러 개로 분리",
   "label_who_can_reply_to_this_post": "이 게시물에 누가 답글을 달 수 있나요?",

@@ -514,6 +514,7 @@
   "change_language": "言語を変更",
   "that_a_wrap": "以上で終了です！\n\nこのスレッドを楽しんでいただけたなら：\n\n1. @{{username}} をフォローして、さらに多くの投稿をご覧ください\n2. 下のツイートをリツイートして、このスレッドをあなたのフォロワーと共有してください\n",
   "post_as_images_carousel": "画像カルーセルとして投稿",
+  "link_preview_url": "リンクプレビューのURL（メディアを含まない投稿のみ）",
   "save_set": "セットを保存",
   "separate_post": "投稿を複数に分割",
   "label_who_can_reply_to_this_post": "この投稿に返信できる人",

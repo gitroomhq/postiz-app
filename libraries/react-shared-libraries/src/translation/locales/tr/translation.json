@@ -514,6 +514,7 @@
   "change_language": "Dili Değiştir",
   "that_a_wrap": "Bu iş burada bitti!\n\nEğer bu diziyi beğendiyseniz:\n\n1. Daha fazlası için beni @{{username}} hesabından takip edin\n2. Aşağıdaki tweet'i RT'leyerek bu diziyi kendi kitlenizle paylaşın\n",
   "post_as_images_carousel": "Görselleri kaydırmalı gönder olarak paylaş",
+  "link_preview_url": "Bağlantı önizleme URL’si (yalnızca medya içermeyen gönderiler için)",
   "save_set": "Seti Kaydet",
   "separate_post": "Gönderiyi birden fazla gönderiye ayır",
   "label_who_can_reply_to_this_post": "Bu gönderiye kim yanıt verebilir?",

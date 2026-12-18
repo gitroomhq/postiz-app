@@ -72,7 +72,10 @@ export const FacebookSettings = () => {
       {postCurrentType !== 'story' && (
         <>
           <Input
-            label={'Embedded URL (only for text Post)'}
+            label={t(
+              'link_preview_url',
+              'Link preview URL (only for posts without media)'
+            )}
             {...register('url')}
           />
           <Input
@@ -92,7 +95,7 @@ export const FacebookSettings = () => {
       {presetAvailable && (
         <>
           <Select
-            label="Background (applies to text-only posts shorter than 130 characters)"
+            label="Background (applies to text-only posts shorter than 130 characters, without a link preview URL)"
             hideErrors
             {...register('text_format_preset_id')}
             style={

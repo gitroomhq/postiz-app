@@ -9,7 +9,10 @@ import {
   Put,
   Query,
   Res,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { ThrottlerRealIpGuard } from '@gitroom/nestjs-libraries/throttler/throttler.provider';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { GetOrgFromRequest } from '@gitroom/nestjs-libraries/user/org.from.request';
 import { Organization, User } from '@prisma/client';
@@ -36,6 +39,8 @@ import {
   ResolveCommentDto,
 } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { RealIP } from 'nestjs-real-ip';
+import { ExtractContentService } from '@gitroom/nestjs-libraries/openai/extract.content.service';
+import { LinkPreviewDto } from '@gitroom/nestjs-libraries/dtos/posts/link.preview.dto';
 
 @ApiTags('Posts')
 @Controller('/posts')
@@ -43,7 +48,8 @@ export class PostsController {
   constructor(
     private _postsService: PostsService,
     private _agentGraphService: AgentGraphService,
-    private _shortLinkService: ShortLinkService
+    private _shortLinkService: ShortLinkService,
+    private _extractContentService: ExtractContentService
   ) {}
 
   @Get('/:id/statistics')
@@ -175,6 +181,13 @@ export class PostsController {
     @Query() query: SearchPostsDto
   ) {
     return this._postsService.searchPosts(org.id, query);
+  }
+
+  @Get('/link-preview')
+  @UseGuards(ThrottlerRealIpGuard)
+  @Throttle({ default: { limit: 300, ttl: 3600000 } })
+  async linkPreview(@Query() query: LinkPreviewDto) {
+    return (await this._extractContentService.linkPreview(query.url)) || {};
   }
 
   @Get('/old')

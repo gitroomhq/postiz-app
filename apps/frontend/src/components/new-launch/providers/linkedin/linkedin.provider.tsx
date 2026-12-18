@@ -25,6 +25,18 @@ const LinkedInSettings = () => {
           value: false,
         })}
       />
+      {!isCarousel && (
+        <div className="mt-[10px]">
+          <Input
+            label={t(
+              'link_preview_url',
+              'Link preview URL (only for posts without media)'
+            )}
+            placeholder="https://"
+            {...register('url')}
+          />
+        </div>
+      )}
       {isCarousel && (
         <div className="mt-[10px]">
           <Input
