@@ -2030,4 +2030,44 @@ export class InstagramProvider
 
     return { id: message_id, recipientId: recipient_id };
   }
+
+  @Tool({
+    description:
+      'Find an Instagram Business or Creator account to tag by its exact username. Tag it in the post content with <span data-mention-id="{id}" data-mention-label="{label}">@{label}</span>, published as @username in the caption of a post, carousel or Reel, or in a comment. Mentions are not supported in Stories. Returns an empty list for personal accounts, for usernames that do not exist, and on channels connected by someone whose access to the Facebook Page comes through Business Manager; tell the user the account could not be found from this channel. A plain @username written in the text is published as typed, without this check',
+    dataSchema: [
+      { key: 'query', type: 'string', description: 'Exact Instagram username' },
+    ],
+  })
+  override async mention(token: string, data: { query: string }, id: string) {
+    const [accessToken] = token.split('___');
+    try {
+      const { business_discovery } = await (
+        await fetch(
+          `https://graph.facebook.com/${META_GRAPH_API_VERSION}/${id}?fields=business_discovery.username(${encodeURIComponent(
+            data.query.replace('@', '')
+          )}){username,name,profile_picture_url}&access_token=${accessToken}`
+        )
+      ).json();
+
+      if (!business_discovery?.username) {
+        return [];
+      }
+
+      return [
+        {
+          id: business_discovery.username,
+          label: business_discovery.name || business_discovery.username,
+          image: business_discovery.profile_picture_url || '',
+          doNotCache: true,
+        },
+      ];
+    } catch (err) {
+      console.log(err);
+    }
+    return [];
+  }
+
+  mentionFormat(idOrHandle: string, name: string) {
+    return `@${idOrHandle}`;
+  }
 }
