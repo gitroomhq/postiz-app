@@ -33,6 +33,11 @@ interface ConfirmState {
   workspace: string;
 }
 
+const failedReturnURL = (returnURL: string, provider: string, msg: string) =>
+  `${returnURL}${
+    returnURL.includes('?') ? '&' : '?'
+  }failed=${provider}&msg=${encodeURIComponent(msg)}`;
+
 const useSelf = (logged: boolean) => {
   const fetch = useFetch();
   return useSWR(logged ? '/user/self' : null, async (path: string) =>
@@ -60,6 +65,7 @@ export const ContinueIntegration: FC<{
   const { extensionId, backendUrl } = useVariables();
   const [error, setError] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorReturnURL, setErrorReturnURL] = useState<string | null>(null);
   const [twoStepState, setTwoStepState] = useState<TwoStepState | null>(null);
   const [successState, setSuccessState] = useState<SuccessState | null>(null);
   const [confirmState, setConfirmState] = useState<ConfirmState | null>(null);
@@ -97,7 +103,12 @@ export const ContinueIntegration: FC<{
     }
     if (provider === 'x') {
       return {
-        state: searchParams.oauth_token || searchParams.state || '',
+        // a sign-in cancelled on X comes back with only `denied`, the oauth_token
+        state:
+          searchParams.oauth_token ||
+          searchParams.denied ||
+          searchParams.state ||
+          '',
         code: searchParams.oauth_verifier || searchParams.code || '',
         refresh: searchParams.refresh || '',
       };
@@ -131,7 +142,8 @@ export const ContinueIntegration: FC<{
       };
     }
 
-    return searchParams;
+    // A sign-in cancelled or denied on the platform comes back without a code
+    return { ...searchParams, code: searchParams.code || '' };
   }, []);
 
   const connect = useCallback((confirmed: boolean) => {
@@ -191,9 +203,14 @@ export const ContinueIntegration: FC<{
         data.status !== HttpStatusCode.Created
       ) {
         const errorData = await data.json().catch(() => ({}));
-        setErrorMessage(
-          errorData.message || errorData.msg || 'Could not add provider'
-        );
+        const message =
+          errorData.message || errorData.msg || 'Could not add provider';
+        setErrorMessage(message);
+        if (errorData.returnURL) {
+          setErrorReturnURL(
+            failedReturnURL(errorData.returnURL, provider, message)
+          );
+        }
         setError(true);
         return;
       }
@@ -310,9 +327,14 @@ export const ContinueIntegration: FC<{
           response.status !== HttpStatusCode.Created
         ) {
           const errorData = await response.json().catch(() => ({}));
-          setErrorMessage(
-            errorData.message || 'Failed to save channel configuration'
-          );
+          const message =
+            errorData.message || 'Failed to save channel configuration';
+          setErrorMessage(message);
+          if (twoStepState.returnURL) {
+            setErrorReturnURL(
+              failedReturnURL(twoStepState.returnURL, provider, message)
+            );
+          }
           setError(true);
           return;
         }
@@ -322,6 +344,11 @@ export const ContinueIntegration: FC<{
           : { failed: [] };
         if (failed?.length && failed.length >= data.pages.length) {
           setErrorMessage(failed[0].error);
+          if (twoStepState.returnURL) {
+            setErrorReturnURL(
+              failedReturnURL(twoStepState.returnURL, provider, failed[0].error)
+            );
+          }
           setError(true);
           return;
         }
@@ -551,7 +578,11 @@ export const ContinueIntegration: FC<{
                 'An error occurred. Please try again.'
               )}
           </div>
-          {logged && <Redirect url="/launches" delay={3000} />}
+          {errorReturnURL ? (
+            <Redirect url={errorReturnURL} delay={3000} />
+          ) : (
+            logged && <Redirect url="/launches" delay={3000} />
+          )}
         </div>
       </div>
     );
@@ -628,7 +659,9 @@ export const ContinueIntegration: FC<{
                   logged || twoStepState.returnURL
                     ? () =>
                         navigateOrShow(
-                          '/launches',
+                          twoStepState.returnURL
+                            ? `/launches?failed=${provider}&msg=Channel setup cancelled`
+                            : '/launches',
                           twoStepState.returnURL,
                           'Channel setup cancelled'
                         )

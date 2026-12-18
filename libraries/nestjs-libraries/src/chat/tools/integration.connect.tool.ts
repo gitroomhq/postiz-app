@@ -32,7 +32,7 @@ Use this when the user wants to add (connect) a new social media channel to Post
 It returns the URL of a Postiz page. The user opens it in a browser, reads what connecting the channel means, and continues to the platform to sign in and approve the access.
 The channel is added only after the user completes that page, and is listed with the other integrations afterwards. The URL works for one hour.
 For Facebook, Instagram, LinkedIn Page and Google My Business, set allowMultiple to true when the user wants to add several pages, accounts or locations with one sign-in: they can then pick more than one there, up to the channels left in the plan, so list the integrations afterwards to see which were added. Without it one is picked.
-With a redirectUrl the browser is sent to that address once the channel is connected, and the Postiz page names that website before the user continues. Without it a user who is signed in to Postiz lands on their calendar, and anyone else sees a confirmation that the channel is connected.
+With a redirectUrl the browser is sent to that address once the channel is connected, or with the reason when connecting fails, and the Postiz page names that website before the user continues. Without it a user who is signed in to Postiz lands on their calendar, and anyone else sees a confirmation that the channel is connected.
 It cannot reconnect or refresh an existing channel. Platforms that need an API key, an instance URL, a wallet or the browser extension are added from the Postiz dashboard instead.
 If the URL cannot be created, the result contains output.errors explaining why.
 `,
@@ -48,7 +48,7 @@ If the URL cannot be created, the result contains output.errors explaining why.
           .string()
           .optional()
           .describe(
-            'An http(s) URL, without a #fragment, the browser is sent to once the channel is connected, with "added" (the platform identifier) and "msg" (a short status text) added to its query string. Use it only when the user or the application they are in gave an address to return to.'
+            'An http(s) URL, without a #fragment, the browser is sent to once the connection finishes, with "added" (the platform identifier) and "msg" (a short status text) added to its query string, or "failed" (the platform identifier) and "msg" (the reason) when it failed. Use it only when the user or the application they are in gave an address to return to.'
           ),
         allowMultiple: z
           .boolean()

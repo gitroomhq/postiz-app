@@ -9,8 +9,9 @@ export class NotEnoughScopesFilter implements ExceptionFilter {
     const ctx = host.switchToHttp();
     const response = ctx.getResponse<Response>();
 
-    response
-      .status(HttpStatusCode.Conflict)
-      .json({ msg: exception.message });
+    response.status(HttpStatusCode.Conflict).json({
+      msg: exception.message,
+      ...(exception.returnURL ? { returnURL: exception.returnURL } : {}),
+    });
   }
 }
