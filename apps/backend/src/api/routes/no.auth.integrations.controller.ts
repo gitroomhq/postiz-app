@@ -57,6 +57,25 @@ export class NoAuthIntegrationsController {
     @Body() body: ConnectIntegrationDto,
     @Req() req: Request
   ) {
+    try {
+      return await this.connectSocialInternal(integration, body, req);
+    } catch (err) {
+      // A link with a redirect URL sends the person back with the reason
+      if (err instanceof NotEnoughScopes) {
+        throw new NotEnoughScopes(
+          err.message,
+          (await ioRedis.get(`redirect:${body.state}`)) || undefined
+        );
+      }
+      throw err;
+    }
+  }
+
+  private async connectSocialInternal(
+    integration: string,
+    body: ConnectIntegrationDto,
+    req: Request
+  ) {
     if (
       !this._integrationManager
         .getAllowedSocialsIntegrations()
@@ -132,6 +151,14 @@ export class NoAuthIntegrationsController {
     const onboarding = await ioRedis.get(`onboarding:${body.state}`);
     if (onboarding) {
       await ioRedis.del(`onboarding:${body.state}`);
+    }
+
+    // a sign-in cancelled or denied on the platform comes back without a code
+    if (!body.code) {
+      console.log(
+        `Connect rejected for ${integration} in organization ${org.id}: no code in the callback`
+      );
+      throw new NotEnoughScopes('Authentication failed');
     }
 
     // the login that did a reconnect, the channel's root moves to it
