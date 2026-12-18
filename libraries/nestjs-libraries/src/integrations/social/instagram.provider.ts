@@ -2033,7 +2033,7 @@ export class InstagramProvider
 
   @Tool({
     description:
-      'Find an Instagram Business or Creator account to tag by its exact username. Tag it in the post content with <span data-mention-id="{id}" data-mention-label="{label}">@{label}</span>. Personal accounts are not found, write their @username as plain text',
+      'Find an Instagram Business or Creator account to tag by its exact username. Tag it in the post content with <span data-mention-id="{id}" data-mention-label="{label}">@{label}</span>, published as @username in the caption of a post, carousel or Reel, or in a comment. Mentions are not supported in Stories. Returns an empty list for personal accounts, for usernames that do not exist, and on channels connected by someone whose access to the Facebook Page comes through Business Manager; tell the user the account could not be found from this channel. A plain @username written in the text is published as typed, without this check',
     dataSchema: [
       { key: 'query', type: 'string', description: 'Exact Instagram username' },
     ],
