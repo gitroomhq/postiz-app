@@ -73,8 +73,10 @@ export const FacebookPreview: FC<{
 
   // Facebook only renders the background on text-only posts up to 130 chars, so
   // reflect the real outcome here: the background shows when it will actually be
-  // applied, and disappears (plain text) when it would be dropped.
+  // applied, and disappears (plain text) when it would be dropped. A link
+  // preview URL also drops it: Facebook publishes the link card instead.
   const control = useFormContext()?.control;
+  const linkUrl = useWatch({ control, name: 'url' }) as string | undefined;
   const preset = useWatch({ control, name: 'text_format_preset_id' }) as
     | string
     | undefined;
@@ -85,12 +87,11 @@ export const FacebookPreview: FC<{
   );
   const background =
     !!preset &&
+    !linkUrl?.trim() &&
     !topValue?.[0]?.image?.length &&
     firstText.length <= FACEBOOK_PRESET_MAX_CHARS
       ? getPresetBackground(preset)
       : undefined;
-
-  const linkUrl = useWatch({ control, name: 'url' }) as string | undefined;
 
   const renderContent = topValue.map((p) => {
     const newContent = stripHtmlValidation(
