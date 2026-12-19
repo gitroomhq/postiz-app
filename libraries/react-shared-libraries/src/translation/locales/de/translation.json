@@ -1183,5 +1183,9 @@
   "could_not_delete_account": "Dein Konto konnte nicht gelöscht werden",
   "go_to_dashboard": "Zum Dashboard",
   "account_already_deleted": "Dieses Konto wurde bereits gelöscht.",
-  "reconnect_to_fix_note": "Um dieses Problem für zukünftige Beiträge zu beheben, musst du den Kanal erneut verbinden. Klicke dazu auf dieses Symbol."
+  "reconnect_to_fix_note": "Um dieses Problem für zukünftige Beiträge zu beheben, musst du den Kanal erneut verbinden. Klicke dazu auf dieses Symbol.",
+  "link_preview_cards": "Linkvorschaukarten",
+  "auto_link_preview": "Automatische Linkvorschaukarten",
+  "auto_link_preview_description": "Bei Facebook- und LinkedIn-Beiträgen ohne Medien wird für den ersten Link im Beitragstext eine Linkvorschaukarte erstellt. In jedem Kanal wird der Link in der Einstellung „URL für die Linkvorschau“ angezeigt. Dort kannst du ihn ändern oder entfernen, wenn keine Karte angezeigt werden soll. Dies gilt für Beiträge, die im Editor, über die öffentliche API oder über MCP erstellt werden.",
+  "auto_link_preview_note": "Die URL wird automatisch aus dem ersten Link im Beitrag übernommen. Ändere sie, um eine andere Vorschaukarte anzuzeigen, oder lösche sie, wenn keine Karte angezeigt werden soll."
 }

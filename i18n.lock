@@ -1188,3 +1188,7 @@ checksums:
     go_to_dashboard: c4b348a14f73861a0d68dead81d0ebbe
     account_already_deleted: 310ec07b576539abe6c810517059066e
     reconnect_to_fix_note: c6ef4b71383db39adc8be042968a01a4
+    link_preview_cards: 2c27406d9382263d81668876daada184
+    auto_link_preview: 45f3011d722248fb56cf0974f615c1e9
+    auto_link_preview_description: b142ab630f6a8065bc7d3cdff8935292
+    auto_link_preview_note: dffebec7362e00cbe31119ea4d61fc60

@@ -1183,5 +1183,9 @@
   "could_not_delete_account": "无法删除你的账号",
   "go_to_dashboard": "前往控制面板",
   "account_already_deleted": "此账户已被删除。",
-  "reconnect_to_fix_note": "要避免今后发布的帖子出现此问题，需要重新连接该渠道。请点击此图标重新连接。"
+  "reconnect_to_fix_note": "要避免今后发布的帖子出现此问题，需要重新连接该渠道。请点击此图标重新连接。",
+  "link_preview_cards": "链接预览卡片",
+  "auto_link_preview": "自动生成链接预览卡片",
+  "auto_link_preview_description": "未附加媒体的 Facebook 和 LinkedIn 帖子会根据正文中的第一个链接生成预览卡片。每个渠道都会在「链接预览网址」设置中显示该链接。你可以更换链接，也可以清空该设置以不显示卡片。此功能适用于通过编辑器、公共 API 和 MCP 创建的帖子。",
+  "auto_link_preview_note": "默认填入帖子中的第一个链接。更换链接可显示另一张预览卡片，清空后则不显示卡片。"
 }

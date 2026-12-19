@@ -53,7 +53,8 @@ import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { RefreshToken } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { stripLinks } from '@gitroom/helpers/utils/strip.links';
+import { firstLink, stripLinks } from '@gitroom/helpers/utils/strip.links';
+import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
 import { validate } from 'class-validator';
 import { plainToInstance } from 'class-transformer';
 import { stripHtmlValidation } from '@gitroom/helpers/utils/strip.html.validation';
@@ -79,7 +80,8 @@ export class PostsService {
     private _openaiService: OpenaiService,
     private _temporalService: TemporalService,
     private _refreshIntegrationService: RefreshIntegrationService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _organizationService: OrganizationService
   ) {}
 
   searchForMissingThreeHoursPosts() {
@@ -1253,6 +1255,16 @@ export class PostsService {
       }
     }
 
+    const autoLinkPreview =
+      body.posts.some(
+        (post) =>
+          this._integrationManager.getSocialIntegration(
+            (post.settings as any)?.__type
+          )?.autoLinkPreview
+      ) &&
+      !!(await this._organizationService.getAutoLinkPreview(orgId))
+        ?.autoLinkPreview;
+
     for (const post of body.posts) {
       // the posts to update can't belong to another organization, an id that
       // doesn't exist yet is a new post (the editor makes one for every post)
@@ -1272,6 +1284,21 @@ export class PostsService {
         (post.settings as any)?.__type
       );
       const removeLinks = !!provider?.stripLinks?.(post.settings);
+
+      // a post without media gets its first link as the link preview card,
+      // unless the settings already hold a url ("" keeps it without a card)
+      if (
+        autoLinkPreview &&
+        provider?.autoLinkPreview &&
+        post.settings &&
+        (post.settings as any).url === undefined &&
+        !post.value?.[0]?.image?.length
+      ) {
+        const link = firstLink(post.value?.[0]?.content);
+        if (link) {
+          (post.settings as any).url = link;
+        }
+      }
 
       const messages = (post.value || []).map((p) => p.content);
       // No point shortlinking links on platforms that strip them out anyway

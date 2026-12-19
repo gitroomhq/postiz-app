@@ -742,6 +742,31 @@ export class OrganizationRepository {
     });
   }
 
+  getAutoLinkPreview(orgId: string) {
+    return this._organization.model.organization.findUnique({
+      where: {
+        id: orgId,
+      },
+      select: {
+        autoLinkPreview: true,
+      },
+    });
+  }
+
+  updateAutoLinkPreview(orgId: string, autoLinkPreview: boolean) {
+    return this._organization.model.organization.update({
+      where: {
+        id: orgId,
+      },
+      data: {
+        autoLinkPreview,
+      },
+      select: {
+        autoLinkPreview: true,
+      },
+    });
+  }
+
   updateShortlinkPreference(orgId: string, shortlink: ShortLinkPreference) {
     return this._organization.model.organization.update({
       where: {
