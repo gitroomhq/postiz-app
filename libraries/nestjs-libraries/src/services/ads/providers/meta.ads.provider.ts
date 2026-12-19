@@ -73,7 +73,8 @@ export class MetaAdsProvider extends AdsProviderAbstract {
   static readonly timeout = 30_000;
   // ads_read is enough to show the ad accounts and their results; changing
   // them needs ads_management, and ads that show a Page (or its Instagram
-  // account) need the Page permissions (promote_pages)
+  // account) need the Page permissions (promote_pages), reading the leads of
+  // a lead form needs leads_retrieval
   static readonly requiredScopes = ['ads_read'];
   static readonly scopes = [
     'ads_read',
@@ -83,6 +84,7 @@ export class MetaAdsProvider extends AdsProviderAbstract {
     'pages_manage_ads',
     'pages_read_engagement',
     'instagram_basic',
+    'leads_retrieval',
   ];
   // following `paging.next` stops there (a list with more is refused, see
   // AdsProviderAbstract.incompleteList), a login with more is very unusual
