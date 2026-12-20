@@ -39,7 +39,7 @@ export class InstagramAudio {
   @IsOptional()
   @Type(() => Number)
   @IsNumber()
-  @Min(0)
+  @Min(1)
   @Max(100)
   audio_volume?: number;
 

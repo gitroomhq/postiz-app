@@ -331,7 +331,7 @@ export const InstagramAudioSelector: FC<{
               </div>
               <input
                 type="range"
-                min={0}
+                min={1}
                 max={100}
                 value={value.audio_volume ?? 100}
                 onChange={(e) =>
