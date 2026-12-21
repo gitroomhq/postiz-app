@@ -26,6 +26,7 @@ import { CreateGeneratedPostsDto } from '@gitroom/nestjs-libraries/dtos/generato
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import utc from 'dayjs/plugin/utc';
+import timezone from 'dayjs/plugin/timezone';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { ShortLinkService } from '@gitroom/nestjs-libraries/short-linking/short.link.service';
 import { CreateTagDto } from '@gitroom/nestjs-libraries/dtos/posts/create.tag.dto';
@@ -40,6 +41,7 @@ import { Readable } from 'stream';
 import { resolve, sep } from 'path';
 import { OpenaiService } from '@gitroom/nestjs-libraries/openai/openai.service';
 dayjs.extend(utc);
+dayjs.extend(timezone);
 import * as Sentry from '@sentry/nestjs';
 import { TemporalService } from 'nestjs-temporal-core';
 import { TypedSearchAttributes } from '@temporalio/common';
@@ -1400,13 +1402,56 @@ export class PostsService {
     );
   }
 
-  private async updateUnpublishedPost(
+  // Move a not-yet-published post (scheduled or draft) to a new date, like
+  // dragging it on the calendar: content, settings and state stay, a scheduled
+  // post restarts its workflow for the new date and a draft stays a draft.
+  // The date is the local time in the timezone, UTC when none is passed.
+  async updatePostDate(
     orgId: string,
     postId: string,
-    changes: { settings?: Record<string, any>; image?: MediaDto[] },
-    creationMethod: CreationMethod
+    date: string,
+    timezone?: string
   ): Promise<{ postId: string; publishDate: string }> {
-    // Ordered as post -> comments, root includes integration and tags.
+    const [root] = await this.getUnpublishedPost(orgId, postId);
+
+    let newDate = dayjs.utc(date);
+    if (!newDate.isValid()) {
+      throw new BadRequestException('Invalid date');
+    }
+
+    if (timezone) {
+      // the local time in the timezone, so it can't carry an offset of its own
+      if (
+        !/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?)?$/.test(date)
+      ) {
+        throw new BadRequestException(
+          'Pass the date as YYYY-MM-DDTHH:mm:ss without an offset (Z or +hh:mm) when you pass a timezone, it is the local time in that timezone'
+        );
+      }
+
+      try {
+        newDate = dayjs.tz(date, timezone);
+      } catch (err) {
+        throw new BadRequestException('Invalid timezone');
+      }
+    }
+
+    if (!newDate.isAfter(dayjs.utc())) {
+      throw new BadRequestException(
+        'The new date already passed, pass a date in the future'
+      );
+    }
+
+    await this.changeDate(orgId, root.id, newDate.toISOString(), 'update');
+
+    return {
+      postId: root.id,
+      publishDate: newDate.utc().format('YYYY-MM-DDTHH:mm:ss'),
+    };
+  }
+
+  // Ordered as post -> comments, root includes integration and tags.
+  private async getUnpublishedPost(orgId: string, postId: string) {
     const ordered = await this.getPostsRecursively(postId, true, orgId, true);
 
     const [root] = ordered;
@@ -1434,6 +1479,18 @@ export class PostsService {
         'The publish time of this post already passed, it cannot be updated'
       );
     }
+
+    return ordered;
+  }
+
+  private async updateUnpublishedPost(
+    orgId: string,
+    postId: string,
+    changes: { settings?: Record<string, any>; image?: MediaDto[] },
+    creationMethod: CreationMethod
+  ): Promise<{ postId: string; publishDate: string }> {
+    const ordered = await this.getUnpublishedPost(orgId, postId);
+    const [root] = ordered;
 
     const integration = (root as any).integration;
 
