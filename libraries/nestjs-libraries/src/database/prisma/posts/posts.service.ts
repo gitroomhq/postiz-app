@@ -597,6 +597,27 @@ export class PostsService {
     return this._postRepository.getPosts(orgId, query);
   }
 
+  async getPostsPage(orgId: string, query: GetPostsDto, pageSize: number) {
+    const all = await this._postRepository.getPosts(orgId, query);
+    if (query.page === undefined) {
+      return { posts: all, total: all.length, hasMore: false };
+    }
+
+    const sorted = all.sort(
+      (a: any, b: any) =>
+        dayjs(a.publishDate).valueOf() - dayjs(b.publishDate).valueOf() ||
+        a.id.localeCompare(b.id)
+    );
+
+    return {
+      posts: sorted.slice(query.page * pageSize, (query.page + 1) * pageSize),
+      total: all.length,
+      page: query.page,
+      limit: pageSize,
+      hasMore: (query.page + 1) * pageSize < all.length,
+    };
+  }
+
   async getPostsMinified(orgId: string, query: GetPostsDto) {
     return minifyPosts({
       posts: await this._postRepository.getPosts(orgId, query),

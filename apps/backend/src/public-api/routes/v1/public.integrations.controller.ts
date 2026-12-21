@@ -139,11 +139,7 @@ export class PublicIntegrationsController {
     @Query() query: GetPostsDto
   ) {
     Sentry.metrics.count('public_api-request', 1);
-    const posts = await this._postsService.getPosts(org.id, query);
-    return {
-      posts,
-      // comments,
-    };
+    return this._postsService.getPostsPage(org.id, query, 100);
   }
 
   @Post('/posts')

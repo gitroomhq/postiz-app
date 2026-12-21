@@ -542,7 +542,7 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
 
   function plural(count, one, many) { return count + ' ' + (count === 1 ? one : many); }
 
-  function renderHead(listed, groups, items) {
+  function renderHead(listed, groups, items, paging) {
     var channels = items.map(function (item) { return item.channelId || item.channel; }).filter(function (id, index, all) { return all.indexOf(id) === index; }).length;
     var failed = groups.filter(function (group) { return kind(group) === 'ERROR'; }).length;
     var dated = groups.filter(function (group) { return group.date; });
@@ -555,6 +555,7 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
       var past = dated.length && dated.every(function (group) { return group.date.getTime() < now; });
       title = upcoming ? 'Upcoming posts' : past ? 'Past posts' : 'Posts';
       if (range()) parts.push(range());
+      if (paging) parts.push('Page ' + (paging.page + 1) + ' of ' + paging.pages);
       if (groups.length) parts.push(plural(groups.length, 'post', 'posts') + ' on ' + plural(channels, 'channel', 'channels'));
       if (groups.length) parts.push('times in ' + zoneName());
     } else {
@@ -624,7 +625,9 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
     items.sort(function (a, b) { return (a.date ? a.date.getTime() : Infinity) - (b.date ? b.date.getTime() : Infinity); });
     var groups = merge(items);
     groups.forEach(function (group) { group.day = group.date ? day(group.date) : 'none'; });
-    return { listed: listed, items: items, groups: groups };
+    // the list tool pages its posts, the page is part of the window shown
+    var paging = listed && output.limit && output.total > output.limit ? { page: output.page, pages: Math.ceil(output.total / output.limit) } : null;
+    return { listed: listed, items: items, groups: groups, paging: paging };
   }
 
   function render() {
@@ -649,9 +652,9 @@ export const postsWidgetHtml = (frontendUrl: string) => `<!DOCTYPE html>
     var items = built.items;
     var groups = built.groups;
     var full = context.displayMode === 'fullscreen';
-    renderHead(listed, groups, items);
+    renderHead(listed, groups, items, built.paging);
     if (!groups.length) {
-      empty.textContent = listed ? (range() ? 'No posts between ' + range().split(' - ').join(' and ') : 'No posts in this period') : 'No posts were created';
+      empty.textContent = listed ? (output.total ? 'No posts on this page' : range() ? 'No posts between ' + range().split(' - ').join(' and ') : 'No posts in this period') : 'No posts were created';
       resize();
       return;
     }
