@@ -116,6 +116,18 @@
         "destructive_justification": "Overwrites the existing attachments of an unpublished draft or scheduled post, which changes what it will be published with; it does not delete posts or media files, change content, settings or dates, or publish immediately."
       }
     },
+    "postDateTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Moves an existing draft or scheduled post to a new publish date.",
+        "open_world_justification": "Only updates the date stored on an unpublished Postiz post and does not reach any external or publicly visible system.",
+        "destructive_justification": "Overwrites the publish date of an unpublished draft or scheduled post, which changes when it will be published; it does not delete posts, change content, settings or attachments, or publish immediately."
+      }
+    },
     "deletePostTool": {
       "annotations": {
         "readOnlyHint": false,
@@ -360,6 +372,14 @@
       "file_attachment_urls": null,
       "tools_triggered": "postsListTool, mediaListTool, postAttachmentsTool",
       "expected_output": "Calls postsListTool for the coming weeks, picks the matching LinkedIn draft (created by an earlier test case), calls mediaListTool to get the two most recent images, shows which post and which attachments it will have and asks for confirmation. After the user confirms, calls postAttachmentsTool with the post id and the two image paths. Returns the post id and confirms the attachments were replaced while the content, settings and date stayed the same. If no matching draft exists, it says so and does not create one.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Find an existing draft and move it to a new date.",
+      "user_prompt": "Find my Postiz LinkedIn draft with the text \"Testing the Postiz ChatGPT app\" and move it to next Monday at 10:00 UTC. Don't change anything else.",
+      "file_attachment_urls": null,
+      "tools_triggered": "postsListTool, postDateTool",
+      "expected_output": "Calls postsListTool for the coming weeks, picks the matching LinkedIn draft (created by an earlier test case), shows which post and its new date and time and asks for confirmation. After the user confirms, calls postDateTool with the post id and next Monday at 10:00 UTC. Returns the post id and the new publish date and confirms the post is still a draft with the same content, settings and attachments. If no matching draft exists, it says so and does not create one.",
       "expected_output_url": null
     },
     {

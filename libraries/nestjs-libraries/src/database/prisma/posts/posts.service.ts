@@ -1400,13 +1400,37 @@ export class PostsService {
     );
   }
 
-  private async updateUnpublishedPost(
+  // Move a not-yet-published post (scheduled or draft) to a new date, like
+  // dragging it on the calendar: content, settings and state stay, a scheduled
+  // post restarts its workflow for the new date and a draft stays a draft.
+  async updatePostDate(
     orgId: string,
     postId: string,
-    changes: { settings?: Record<string, any>; image?: MediaDto[] },
-    creationMethod: CreationMethod
+    date: string
   ): Promise<{ postId: string; publishDate: string }> {
-    // Ordered as post -> comments, root includes integration and tags.
+    const [root] = await this.getUnpublishedPost(orgId, postId);
+
+    const newDate = dayjs.utc(date);
+    if (!newDate.isValid()) {
+      throw new BadRequestException('Invalid date');
+    }
+
+    if (!newDate.isAfter(dayjs.utc())) {
+      throw new BadRequestException(
+        'The new date already passed, pass a date in the future'
+      );
+    }
+
+    await this.changeDate(orgId, root.id, newDate.toISOString(), 'update');
+
+    return {
+      postId: root.id,
+      publishDate: newDate.format('YYYY-MM-DDTHH:mm:ss'),
+    };
+  }
+
+  // Ordered as post -> comments, root includes integration and tags.
+  private async getUnpublishedPost(orgId: string, postId: string) {
     const ordered = await this.getPostsRecursively(postId, true, orgId, true);
 
     const [root] = ordered;
@@ -1434,6 +1458,18 @@ export class PostsService {
         'The publish time of this post already passed, it cannot be updated'
       );
     }
+
+    return ordered;
+  }
+
+  private async updateUnpublishedPost(
+    orgId: string,
+    postId: string,
+    changes: { settings?: Record<string, any>; image?: MediaDto[] },
+    creationMethod: CreationMethod
+  ): Promise<{ postId: string; publishDate: string }> {
+    const ordered = await this.getUnpublishedPost(orgId, postId);
+    const [root] = ordered;
 
     const integration = (root as any).integration;
 
