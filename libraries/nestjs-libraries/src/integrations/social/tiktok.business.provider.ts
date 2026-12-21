@@ -671,12 +671,12 @@ export class TiktokBusinessProvider
 
     // Random music wins over an explicitly selected track: the UI hides the
     // music selector while "add random music" is on, so a stale selection must
-    // not silently override it.
+    // not silently override it. Drafts always get a random track: TikTok
+    // rejects photo drafts without one, and the app replaces it with its own
+    // suggestion when the draft is opened.
     const musicId =
-      firstPost.settings.autoAddMusic === 'yes'
-        ? !isDraft
-          ? await this.pickRandomMusicId(accessToken, businessId)
-          : undefined
+      isDraft || firstPost.settings.autoAddMusic === 'yes'
+        ? await this.pickRandomMusicId(accessToken, businessId)
         : firstPost.settings.music?.id;
 
     return {
@@ -695,7 +695,12 @@ export class TiktokBusinessProvider
           firstPost.settings.brand_content_toggle
         ),
         ...(isDraft
-          ? { is_draft: true }
+          ? {
+              is_draft: true,
+              ...(musicId
+                ? { music_sound_info: { music_sound_id: musicId } }
+                : {}),
+            }
           : {
               privacy_level:
                 firstPost.settings.privacy_level || 'PUBLIC_TO_EVERYONE',
