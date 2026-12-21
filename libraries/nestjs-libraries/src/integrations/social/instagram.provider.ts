@@ -132,6 +132,14 @@ export class InstagramProvider
         value: string;
       }
     | undefined {
+    if (body.indexOf('2207099') > -1) {
+      return {
+        type: 'bad-body' as const,
+        value:
+          'Instagram does not accept an audio volume of 0, please raise the audio volume or remove the audio',
+      };
+    }
+
     if (body.indexOf('An unknown error occurred') > -1) {
       return {
         type: 'retry' as const,
