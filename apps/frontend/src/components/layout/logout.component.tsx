@@ -35,7 +35,7 @@ export const LogoutComponent: FC<{ isShort?: boolean }> = ({ isShort }) => {
     <>
       <div className="cursor-pointer" onClick={logout}>
         {isShort ? (
-          t('logout', 'Logout')
+          'Logout'
         ) : (
           <span className="text-red-400">
             {t('logout_from', 'Logout from')}
