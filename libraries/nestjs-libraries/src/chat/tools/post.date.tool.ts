@@ -34,7 +34,17 @@ If validation fails, the result contains output.errors describing what to fix; t
 `,
       inputSchema: z.object({
         id: z.string().describe('The "id" of the post to move'),
-        date: z.string().describe('The new date of the post in UTC time'),
+        date: z
+          .string()
+          .describe(
+            'The new date of the post, the local time in "timezone", or UTC time when no timezone is passed'
+          ),
+        timezone: z
+          .string()
+          .optional()
+          .describe(
+            'IANA timezone name the date is in, like America/New_York. Leave it out for UTC. When you pass it, pass the date without an offset (no Z or +hh:mm)'
+          ),
       }),
       outputSchema: z.object({
         output: z
@@ -54,7 +64,8 @@ If validation fails, the result contains output.errors describing what to fix; t
           const output = await this._postsService.updatePostDate(
             organizationId,
             inputData.id,
-            inputData.date
+            inputData.date,
+            inputData.timezone
           );
 
           return { output };

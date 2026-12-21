@@ -704,7 +704,12 @@ export class PublicIntegrationsController {
     @Body() body: UpdatePostDateDto
   ) {
     Sentry.metrics.count('public_api-request', 1);
-    return this._postsService.updatePostDate(org.id, id, body.date);
+    return this._postsService.updatePostDate(
+      org.id,
+      id,
+      body.date,
+      body.timezone
+    );
   }
 
   @Put('/posts/:id/status')
