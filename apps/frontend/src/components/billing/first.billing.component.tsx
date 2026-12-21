@@ -229,11 +229,14 @@ export const FirstBillingComponent = () => {
             <AttachToFeedbackIcon />
             <DeveloperIconComponent />
             {/*<NotificationComponent />*/}
-            <div className="hover:text-newTextColor">
-              {user?.tier.current === 'FREE' && (
-                <LogoutComponent isIcon={true} />
-              )}
-            </div>
+            {user?.tier.current === 'FREE' && (
+              <>
+                <div className="w-[1px] h-[20px] bg-blockSeparator" />
+                <div className="hover:text-newTextColor">
+                  <LogoutComponent isShort={true} />
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
