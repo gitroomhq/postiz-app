@@ -1183,5 +1183,9 @@
   "could_not_delete_account": "Hesabınız silinemedi",
   "go_to_dashboard": "Kontrol paneline git",
   "account_already_deleted": "Bu hesap zaten silindi.",
-  "reconnect_to_fix_note": "Gelecekteki gönderilerde bu sorunu gidermek için kanalı yeniden bağlamanız gerekiyor. Yeniden bağlamak için bu simgeye tıklayın."
+  "reconnect_to_fix_note": "Gelecekteki gönderilerde bu sorunu gidermek için kanalı yeniden bağlamanız gerekiyor. Yeniden bağlamak için bu simgeye tıklayın.",
+  "link_preview_cards": "Bağlantı önizleme kartları",
+  "auto_link_preview": "Otomatik bağlantı önizleme kartları",
+  "auto_link_preview_description": "Medya içermeyen Facebook ve LinkedIn gönderilerinde, gönderi metnindeki ilk bağlantı için bir önizleme kartı oluşturulur. Her kanal bu bağlantıyı “Bağlantı önizleme URL’si” ayarında gösterir. Bağlantıyı burada değiştirebilir veya kartın gösterilmemesi için alanı boş bırakabilirsiniz. Bu özellik düzenleyicide, herkese açık API aracılığıyla ve MCP üzerinden oluşturulan gönderiler için geçerlidir.",
+  "auto_link_preview_note": "Bu alan, gönderideki ilk bağlantıyla otomatik olarak doldurulur. Başka bir önizleme kartı göstermek için bağlantıyı değiştirin. Kartın gösterilmemesi için alanı boş bırakın."
 }

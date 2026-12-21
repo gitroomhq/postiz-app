@@ -1183,5 +1183,9 @@
   "could_not_delete_account": "No se pudo eliminar tu cuenta",
   "go_to_dashboard": "Ir al panel",
   "account_already_deleted": "Esta cuenta ya se ha eliminado.",
-  "reconnect_to_fix_note": "Para solucionar este problema en futuras publicaciones, es necesario volver a conectar el canal. Haz clic en este icono para volver a conectarlo."
+  "reconnect_to_fix_note": "Para solucionar este problema en futuras publicaciones, es necesario volver a conectar el canal. Haz clic en este icono para volver a conectarlo.",
+  "link_preview_cards": "Tarjetas de vista previa de enlaces",
+  "auto_link_preview": "Tarjetas automáticas de vista previa de enlaces",
+  "auto_link_preview_description": "Las publicaciones de Facebook y LinkedIn sin contenido multimedia muestran una tarjeta de vista previa del primer enlace del texto. Cada canal muestra ese enlace en el ajuste «URL de vista previa del enlace», donde puedes cambiarlo o borrarlo para que no se muestre ninguna tarjeta. Se aplica a las publicaciones creadas en el editor, mediante la API pública o mediante MCP.",
+  "auto_link_preview_note": "Este campo se rellena automáticamente con el primer enlace de la publicación. Cámbialo para mostrar otra tarjeta o bórralo para que no se muestre ninguna."
 }

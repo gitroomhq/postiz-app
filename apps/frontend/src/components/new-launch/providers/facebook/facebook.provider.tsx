@@ -17,6 +17,10 @@ import { useIntegration } from '@gitroom/frontend/components/launches/helpers/us
 import { FacebookPreview } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.preview';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useEffect } from 'react';
+import {
+  AutoLinkPreviewNote,
+  useAutoLinkPreviewUrl,
+} from '@gitroom/frontend/components/new-launch/providers/link.preview.card';
 
 const postType = [
   {
@@ -35,6 +39,7 @@ export const FacebookSettings = () => {
   const { value } = useIntegration();
   const postCurrentType = watch('post_type');
   const preset = watch('text_format_preset_id');
+  const autoLink = useAutoLinkPreviewUrl(postCurrentType !== 'story');
 
   // Facebook background presets only render on text-only Page posts (no media).
   const hasMedia = !!value?.some((p) => !!p.image?.length);
@@ -78,6 +83,7 @@ export const FacebookSettings = () => {
             )}
             {...register('url')}
           />
+          {autoLink && <AutoLinkPreviewNote />}
           <Input
             label={'Video Title (only for video Post)'}
             {...register('title')}

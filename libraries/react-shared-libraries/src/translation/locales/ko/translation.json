@@ -1183,5 +1183,9 @@
   "could_not_delete_account": "계정을 삭제하지 못했습니다.",
   "go_to_dashboard": "대시보드로 이동",
   "account_already_deleted": "이 계정은 이미 삭제되었습니다.",
-  "reconnect_to_fix_note": "앞으로 게시할 글에서 이 문제가 발생하지 않도록 하려면 채널을 다시 연결해야 합니다. 이 아이콘을 클릭하여 다시 연결하세요."
+  "reconnect_to_fix_note": "앞으로 게시할 글에서 이 문제가 발생하지 않도록 하려면 채널을 다시 연결해야 합니다. 이 아이콘을 클릭하여 다시 연결하세요.",
+  "link_preview_cards": "링크 미리보기 카드",
+  "auto_link_preview": "링크 미리보기 카드 자동 생성",
+  "auto_link_preview_description": "미디어가 없는 Facebook 및 LinkedIn 게시물에는 본문의 첫 번째 링크에 대한 미리보기 카드가 자동으로 추가됩니다. 각 채널의 ‘링크 미리보기 URL’ 설정에서 해당 링크를 확인하고 변경할 수 있습니다. 카드를 표시하지 않으려면 URL을 지우세요. 이 기능은 편집기, 공개 API 또는 MCP에서 만든 게시물에 적용됩니다.",
+  "auto_link_preview_note": "게시물 본문의 첫 번째 링크가 자동으로 입력됩니다. 다른 링크의 카드를 표시하려면 URL을 변경하고, 카드를 표시하지 않으려면 URL을 지우세요."
 }

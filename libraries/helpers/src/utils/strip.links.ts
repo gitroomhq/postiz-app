@@ -39,6 +39,11 @@ const bareDomain = new RegExp(
 export const urlRegex = () =>
   new RegExp(`(?:${schemeUrl.source})|(?:${bareDomain.source})`, 'gmiu');
 
+// the first http(s) link of the text, the one a link preview card is made from
+export function firstLink(text?: string | null): string {
+  return ((text || '').match(schemeUrl)?.[0] || '').replace(/&amp;/g, '&');
+}
+
 export function hasLinks(text?: string | null): boolean {
   return !!(text || '').match(urlRegex());
 }

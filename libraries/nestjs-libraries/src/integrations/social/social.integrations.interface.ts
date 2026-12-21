@@ -222,6 +222,9 @@ export interface SocialProvider
   refreshRepeat?: boolean;
   convertToJPEG?: boolean;
   stripLinks?: (settings?: any) => boolean;
+  // posts without media publish settings.url as a link preview card, so the
+  // organization's automatic link preview fills it from the post text
+  autoLinkPreview?: boolean;
   refreshCron?: boolean;
   // The token is never refreshed before an analytics / missing call: it
   // cannot be refreshed and does not expire on its stored expiration date,

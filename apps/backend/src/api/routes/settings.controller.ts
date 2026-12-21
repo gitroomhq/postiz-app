@@ -17,6 +17,7 @@ import { AddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/add.te
 import { AdminAddTeamMemberDto } from '@gitroom/nestjs-libraries/dtos/settings/admin.add.team.member.dto';
 import { UpdateTeamMemberRoleDto } from '@gitroom/nestjs-libraries/dtos/settings/update.team.member.role.dto';
 import { ShortlinkPreferenceDto } from '@gitroom/nestjs-libraries/dtos/settings/shortlink-preference.dto';
+import { AutoLinkPreviewDto } from '@gitroom/nestjs-libraries/dtos/settings/auto-link-preview.dto';
 import { ApiTags } from '@nestjs/swagger';
 import { AuthorizationActions, Sections } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 
@@ -105,6 +106,23 @@ export class SettingsController {
     return this._organizationService.updateShortlinkPreference(
       org.id,
       body.shortlink
+    );
+  }
+
+  @Get('/auto-link-preview')
+  async getAutoLinkPreview(@GetOrgFromRequest() org: Organization) {
+    return this._organizationService.getAutoLinkPreview(org.id);
+  }
+
+  @Post('/auto-link-preview')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
+  async updateAutoLinkPreview(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: AutoLinkPreviewDto
+  ) {
+    return this._organizationService.updateAutoLinkPreview(
+      org.id,
+      body.autoLinkPreview
     );
   }
 }

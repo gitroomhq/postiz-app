@@ -88,6 +88,7 @@ export class FacebookProvider extends SocialAbstract implements SocialProvider {
   optionalScopes = ['pages_manage_metadata', 'pages_messaging'];
   override maxConcurrentJob = 500; // Facebook has reasonable rate limits
   editor = 'normal' as const;
+  autoLinkPreview = true;
   maxLength() {
     return 63206;
   }

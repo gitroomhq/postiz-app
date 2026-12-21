@@ -1183,5 +1183,9 @@
   "could_not_delete_account": "Impossible de supprimer votre compte",
   "go_to_dashboard": "Accéder au tableau de bord",
   "account_already_deleted": "Ce compte a déjà été supprimé.",
-  "reconnect_to_fix_note": "Pour résoudre ce problème pour les prochaines publications, vous devez reconnecter le canal. Cliquez sur cette icône pour le reconnecter."
+  "reconnect_to_fix_note": "Pour résoudre ce problème pour les prochaines publications, vous devez reconnecter le canal. Cliquez sur cette icône pour le reconnecter.",
+  "link_preview_cards": "Cartes d’aperçu des liens",
+  "auto_link_preview": "Cartes d’aperçu automatiques des liens",
+  "auto_link_preview_description": "Dans les publications Facebook et LinkedIn sans média, une carte d’aperçu s’affiche pour le premier lien du texte. Pour chaque canal, ce lien apparaît dans le paramètre « URL de l’aperçu du lien », où vous pouvez le modifier ou l’effacer pour ne pas afficher de carte. Cette fonctionnalité s’applique aux publications créées dans l’éditeur, via l’API publique ou via MCP.",
+  "auto_link_preview_note": "Ce champ est renseigné automatiquement avec le premier lien de la publication. Modifiez-le pour afficher une autre carte ou effacez-le pour ne pas afficher de carte."
 }
