@@ -1170,7 +1170,7 @@
   "plan": "套餐",
   "auth_method": "身份验证方式",
   "send_deletion_link": "发送账号删除链接",
-  "send_deletion_link_confirm": "确认后，系统会向该用户的邮箱发送账号删除链接。链接有效期为 30 分钟。",
+  "send_deletion_link_confirm": "确认后，系统会向该用户的邮箱发送账号删除链接。链接有效期为 24 小时。",
   "yes_send_deletion_link": "是，发送账号删除链接",
   "could_not_send_deletion_link": "无法发送账号删除链接",
   "deletion_link_sent": "账号删除链接已发送至 {{email}}",

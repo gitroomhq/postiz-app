@@ -1170,7 +1170,7 @@
   "plan": "Formule d’abonnement",
   "auth_method": "Méthode d’authentification",
   "send_deletion_link": "Envoyer le lien de suppression",
-  "send_deletion_link_confirm": "Si vous confirmez, un lien de suppression sera envoyé à l’adresse e-mail de l’utilisateur. Ce lien est valable pendant 30 minutes.",
+  "send_deletion_link_confirm": "Si vous confirmez, un lien de suppression sera envoyé à l’adresse e-mail de l’utilisateur. Ce lien est valable pendant 24 heures.",
   "yes_send_deletion_link": "Oui, envoyer le lien de suppression",
   "could_not_send_deletion_link": "Impossible d’envoyer le lien de suppression",
   "deletion_link_sent": "Lien de suppression envoyé à {{email}}",

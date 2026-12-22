@@ -1170,7 +1170,7 @@
   "plan": "요금제",
   "auth_method": "인증 방식",
   "send_deletion_link": "계정 삭제 링크 보내기",
-  "send_deletion_link_confirm": "확인하면 사용자의 이메일 주소로 계정 삭제 링크가 전송됩니다. 링크는 30분 동안 유효합니다.",
+  "send_deletion_link_confirm": "확인하면 사용자의 이메일 주소로 계정 삭제 링크가 전송됩니다. 링크는 24시간 동안 유효합니다.",
   "yes_send_deletion_link": "예, 계정 삭제 링크 보내기",
   "could_not_send_deletion_link": "계정 삭제 링크를 보내지 못했습니다.",
   "deletion_link_sent": "{{email}} 주소로 계정 삭제 링크를 보냈습니다.",

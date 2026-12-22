@@ -1170,7 +1170,7 @@
   "plan": "Plan",
   "auth_method": "Kimlik doğrulama yöntemi",
   "send_deletion_link": "Silme bağlantısı gönder",
-  "send_deletion_link_confirm": "Onayladığınızda kullanıcının e-posta adresine bir silme bağlantısı gönderilir. Bağlantı 30 dakika boyunca geçerlidir.",
+  "send_deletion_link_confirm": "Onayladığınızda kullanıcının e-posta adresine bir silme bağlantısı gönderilir. Bağlantı 24 saat boyunca geçerlidir.",
   "yes_send_deletion_link": "Evet, silme bağlantısını gönder",
   "could_not_send_deletion_link": "Silme bağlantısı gönderilemedi",
   "deletion_link_sent": "Silme bağlantısı {{email}} adresine gönderildi",

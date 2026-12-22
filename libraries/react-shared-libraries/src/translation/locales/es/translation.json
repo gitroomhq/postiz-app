@@ -1170,7 +1170,7 @@
   "plan": "Plan",
   "auth_method": "Método de autenticación",
   "send_deletion_link": "Enviar enlace de eliminación",
-  "send_deletion_link_confirm": "Al confirmar, se enviará un enlace de eliminación a la dirección de correo electrónico del usuario. El enlace es válido durante 30 minutos.",
+  "send_deletion_link_confirm": "Al confirmar, se enviará un enlace de eliminación a la dirección de correo electrónico del usuario. El enlace es válido durante 24 horas.",
   "yes_send_deletion_link": "Sí, enviar el enlace de eliminación",
   "could_not_send_deletion_link": "No se pudo enviar el enlace de eliminación",
   "deletion_link_sent": "Enlace de eliminación enviado a {{email}}",

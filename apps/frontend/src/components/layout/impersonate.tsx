@@ -599,7 +599,7 @@ const ImpersonatedUser = () => {
       !(await deleteDialog(
         t(
           'send_deletion_link_confirm',
-          'Confirming sends the user a deletion link to their email address. The link is valid for 30 minutes.'
+          'Confirming sends the user a deletion link to their email address. The link is valid for 24 hours.'
         ),
         t('yes_send_deletion_link', 'Yes, send deletion link'),
         t('are_you_sure', 'Are you sure?'),

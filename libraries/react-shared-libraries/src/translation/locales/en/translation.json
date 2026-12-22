@@ -1172,7 +1172,7 @@
   "plan": "Plan",
   "auth_method": "Auth Method",
   "send_deletion_link": "Send Deletion Link",
-  "send_deletion_link_confirm": "Confirming sends the user a deletion link to their email address. The link is valid for 30 minutes.",
+  "send_deletion_link_confirm": "Confirming sends the user a deletion link to their email address. The link is valid for 24 hours.",
   "yes_send_deletion_link": "Yes, send deletion link",
   "could_not_send_deletion_link": "Could not send the deletion link",
   "deletion_link_sent": "Deletion link sent to {{email}}",
