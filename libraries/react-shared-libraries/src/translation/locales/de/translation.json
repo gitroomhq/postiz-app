@@ -1170,7 +1170,7 @@
   "plan": "Tarif",
   "auth_method": "Authentifizierungsmethode",
   "send_deletion_link": "Löschlink senden",
-  "send_deletion_link_confirm": "Wenn du bestätigst, wird ein Löschlink an die E-Mail-Adresse des Nutzers gesendet. Der Link ist 30 Minuten lang gültig.",
+  "send_deletion_link_confirm": "Wenn du bestätigst, wird ein Löschlink an die E-Mail-Adresse des Nutzers gesendet. Der Link ist 24 Stunden lang gültig.",
   "yes_send_deletion_link": "Ja, Löschlink senden",
   "could_not_send_deletion_link": "Der Löschlink konnte nicht gesendet werden",
   "deletion_link_sent": "Löschlink an {{email}} gesendet",

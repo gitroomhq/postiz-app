@@ -348,14 +348,14 @@ export class AuthService {
   }
 
   async sendDeletionLink(user: User) {
-    const expires = dayjs().add(30, 'minutes');
+    const expires = dayjs().add(24, 'hours');
     const token = AuthChecker.signJWT(
       {
         id: user.id,
         type: 'delete-account',
         expires: expires.toISOString(),
       },
-      { expiresIn: '30m' }
+      { expiresIn: '24h' }
     );
 
     const format = (timeZone: string) =>

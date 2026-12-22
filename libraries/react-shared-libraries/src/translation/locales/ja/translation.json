@@ -1170,7 +1170,7 @@
   "plan": "プラン",
   "auth_method": "認証方法",
   "send_deletion_link": "アカウント削除リンクを送信",
-  "send_deletion_link_confirm": "確定すると、ユーザーのメールアドレスにアカウント削除リンクが送信されます。リンクの有効期間は30分です。",
+  "send_deletion_link_confirm": "確定すると、ユーザーのメールアドレスにアカウント削除リンクが送信されます。リンクの有効期間は24時間です。",
   "yes_send_deletion_link": "はい、削除リンクを送信する",
   "could_not_send_deletion_link": "削除リンクを送信できませんでした",
   "deletion_link_sent": "{{email}} に削除リンクを送信しました",

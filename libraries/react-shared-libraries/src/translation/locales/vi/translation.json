@@ -1170,7 +1170,7 @@
   "plan": "Gói dịch vụ",
   "auth_method": "Phương thức xác thực",
   "send_deletion_link": "Gửi liên kết xóa tài khoản",
-  "send_deletion_link_confirm": "Khi bạn xác nhận, liên kết xóa tài khoản sẽ được gửi đến địa chỉ email của người dùng. Liên kết có hiệu lực trong 30 phút.",
+  "send_deletion_link_confirm": "Khi bạn xác nhận, liên kết xóa tài khoản sẽ được gửi đến địa chỉ email của người dùng. Liên kết có hiệu lực trong 24 giờ.",
   "yes_send_deletion_link": "Có, gửi liên kết xóa tài khoản",
   "could_not_send_deletion_link": "Không thể gửi liên kết xóa tài khoản",
   "deletion_link_sent": "Đã gửi liên kết xóa tài khoản đến {{email}}",
