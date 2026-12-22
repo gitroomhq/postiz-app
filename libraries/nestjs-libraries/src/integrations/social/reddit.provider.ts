@@ -62,6 +62,8 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
   name = 'Reddit';
   isBetweenSteps = false;
   scopes = ['read', 'identity', 'submit', 'flair', 'history'];
+  linkPreviewUrl = (settings?: any) =>
+    settings?.subreddit?.find((p: any) => p?.value?.type === 'link')?.value?.url;
   features: ProviderFeature[] = [
     {
       key: 'media_post_links',

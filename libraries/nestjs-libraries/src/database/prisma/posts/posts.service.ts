@@ -604,14 +604,16 @@ export class PostsService {
     image: string | null;
     integration?: { providerIdentifier: string } | null;
   }) {
-    const url = JSON.parse(post.settings || '{}')?.url;
-    if (
-      !url ||
-      JSON.parse(post.image || '[]').length ||
-      !this._integrationManager.getSocialIntegration(
-        post.integration?.providerIdentifier || ''
-      )?.autoLinkPreview
-    ) {
+    const provider = this._integrationManager.getSocialIntegration(
+      post.integration?.providerIdentifier || ''
+    );
+    const settings = JSON.parse(post.settings || '{}');
+    const url = provider?.linkPreviewUrl
+      ? provider.linkPreviewUrl(settings)
+      : provider?.autoLinkPreview
+      ? settings?.url
+      : undefined;
+    if (!url || JSON.parse(post.image || '[]').length) {
       return null;
     }
 
