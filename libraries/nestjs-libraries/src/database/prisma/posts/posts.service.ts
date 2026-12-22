@@ -635,7 +635,34 @@ export class PostsService {
   }
 
   async getPostsPage(orgId: string, query: GetPostsDto, pageSize: number) {
-    const all = await this._postRepository.getPosts(orgId, query);
+    const rows = await this._postRepository.getPosts(
+      orgId,
+      query,
+      !!query.includeAttachments
+    );
+    const all = !query.includeAttachments
+      ? rows
+      : rows.map(({ image, ...post }: any) => {
+          let attachments = [];
+          try {
+            attachments = JSON.parse(image || '[]');
+          } catch (err) {}
+          return {
+            ...post,
+            attachments: (Array.isArray(attachments) ? attachments : [])
+              .filter((a: any) => a?.path)
+              .map((a: any) => ({
+                ...(a.id ? { id: a.id } : {}),
+                path: a.path,
+                ...(a.alt ? { alt: a.alt } : {}),
+                ...(a.thumbnail ? { thumbnail: a.thumbnail } : {}),
+                ...(a.thumbnailTimestamp !== undefined &&
+                a.thumbnailTimestamp !== null
+                  ? { thumbnailTimestamp: a.thumbnailTimestamp }
+                  : {}),
+              })),
+          };
+        });
     if (query.page === undefined) {
       return { posts: all, total: all.length, hasMore: false };
     }
