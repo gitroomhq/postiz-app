@@ -52,6 +52,10 @@ import {
 import { AnalyticsData } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
+import {
+  fetchLinkPreview,
+  LinkPreview,
+} from '@gitroom/nestjs-libraries/openai/extract.content.service';
 import { RefreshToken } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
@@ -591,6 +595,39 @@ export class PostsService {
           )
         : []),
     ];
+  }
+
+  // the card of the public preview: read only for the link saved in the post,
+  // never a url its viewer chose, and cached as every view would fetch it
+  async getPreviewLinkCard(post: {
+    settings: string | null;
+    image: string | null;
+    integration?: { providerIdentifier: string } | null;
+  }) {
+    const url = JSON.parse(post.settings || '{}')?.url;
+    if (
+      !url ||
+      JSON.parse(post.image || '[]').length ||
+      !this._integrationManager.getSocialIntegration(
+        post.integration?.providerIdentifier || ''
+      )?.autoLinkPreview
+    ) {
+      return null;
+    }
+
+    const cached = await ioRedis.get(`link-preview:${url}`);
+    if (cached) {
+      return JSON.parse(cached) as LinkPreview | null;
+    }
+
+    const preview = await fetchLinkPreview(url);
+    await ioRedis.set(
+      `link-preview:${url}`,
+      JSON.stringify(preview),
+      'EX',
+      3600
+    );
+    return preview;
   }
 
   async getPosts(orgId: string, query: GetPostsDto) {

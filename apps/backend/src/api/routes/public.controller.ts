@@ -145,11 +145,17 @@ export class PublicController {
 
   @Get(`/posts/:id`)
   async getPreview(@Param('id') id: string) {
+    const posts = await this._postsService.getPostsRecursively(id, true);
+    // comments carry the same settings, the card belongs to the post
+    const linkPreview = posts.length
+      ? await this._postsService.getPreviewLinkCard(posts[0])
+      : null;
     // the batch only links the posts in the dashboard, it stays out of the
     // public preview
-    return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, automationId, ...p }) => ({
+    return posts.map(
+      ({ childrenPost, batchId, automationId, ...p }, index) => ({
         ...p,
+        ...(index === 0 && linkPreview?.title ? { linkPreview } : {}),
         ...(p.integration
           ? {
               integration: {
