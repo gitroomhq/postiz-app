@@ -136,11 +136,13 @@ export class ClippingService {
     }
   }
 
-  // The media service reads the file straight from our bucket, so it has to be
-  // there; the type is checked here because anything else would cost a job to be
-  // told so
-  private isLibraryVideo(url: string) {
-    return this.storage.isStoredUrl(url) && /\.(mp4|mov)$/i.test(url);
+  // The record says that the video is ours and whose it is, not the domain of its
+  // url: files keep the public domain the bucket had when they were uploaded. The
+  // type is checked here because anything else would cost a job to be told so
+  private async getLibraryVideo(org: string, url: string) {
+    return /\.(mp4|mov)$/i.test(url)
+      ? this._mediaService.getMediaByPath(org, url)
+      : null;
   }
 
   private signSource(url: string) {
@@ -180,8 +182,8 @@ export class ClippingService {
       throw new HttpException('Clipping is not available', 503);
     }
 
-    const media = await this._mediaService.getMediaByPath(org.id, body.url);
-    if (!media || !this.isLibraryVideo(media.path)) {
+    const media = await this.getLibraryVideo(org.id, body.url);
+    if (!media) {
       throw new HttpException(ONLY_LIBRARY_VIDEOS, 400);
     }
 
@@ -411,7 +413,7 @@ export class ClippingService {
       throw new ClippingStop('Clipping not found');
     }
 
-    if (!this.isLibraryVideo(clipping.url)) {
+    if (!(await this.getLibraryVideo(clipping.organizationId, clipping.url))) {
       throw new ClippingStop(ONLY_LIBRARY_VIDEOS);
     }
 
@@ -453,10 +455,6 @@ export class ClippingService {
       throw new ClippingStop('Clipping not found');
     }
 
-    if (!this.isLibraryVideo(clipping.url)) {
-      throw new ClippingStop(ONLY_LIBRARY_VIDEOS);
-    }
-
     const job = await this.ingest!.status(jobId);
     if (job.status === 'pending') {
       return { state: 'pending' };
@@ -490,7 +488,7 @@ export class ClippingService {
     }
 
     if (!result.audio) {
-      throw new ClippingStop('This video has no audio.');
+      throw new ClippingStop('This video could not be read.');
     }
 
     // Charged first and checked after: the clipping id is the id of the charge,
