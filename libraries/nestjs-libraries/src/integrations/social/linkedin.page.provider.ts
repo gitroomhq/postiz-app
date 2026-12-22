@@ -506,7 +506,9 @@ export class LinkedinPageProvider
     // so no timeIntervals is sent and elements come back without a timeRange.
     const shareStatsUrl = `https://api.linkedin.com/v2/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(
       `urn:li:organization:${integrationId}`
-    )}&shares=List(${encodeURIComponent(postId)})`;
+    )}&${
+      postId.startsWith('urn:li:ugcPost:') ? 'ugcPosts' : 'shares'
+    }=List(${encodeURIComponent(postId)})`;
 
     const { elements: shareElements }: { elements: PostShareStatElement[] } =
       await (
