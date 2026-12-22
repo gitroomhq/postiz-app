@@ -1178,7 +1178,7 @@
   "delete_account": "删除账号",
   "deletion_link_valid_until": "此账号删除链接在 {{date}} 前有效。如果链接已过期，你可以在应用的“设置”中自行删除账号，或联系支持团队获取新的账号删除链接。",
   "deletion_link_expired": "此账号删除链接已过期或无效。你可以在应用的“设置”中自行删除账号，或联系支持团队获取新的账号删除链接。",
-  "deletion_link_other_account": "此账号删除链接属于另一个账号。请登录你要删除的账号，然后重新打开此链接。",
+  "deletion_link_account": "要删除的账户：{{account}}",
   "account_deleted": "你的账号已删除。",
   "could_not_delete_account": "无法删除你的账号",
   "go_to_dashboard": "前往控制面板",

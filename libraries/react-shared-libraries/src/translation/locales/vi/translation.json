@@ -1178,7 +1178,7 @@
   "delete_account": "Xóa tài khoản",
   "deletion_link_valid_until": "Liên kết xóa tài khoản này có hiệu lực đến {{date}}. Nếu liên kết đã hết hạn, bạn có thể tự xóa tài khoản trong mục Cài đặt của ứng dụng hoặc liên hệ với bộ phận hỗ trợ để được cấp liên kết mới.",
   "deletion_link_expired": "Liên kết xóa tài khoản này đã hết hạn hoặc không hợp lệ. Bạn có thể tự xóa tài khoản trong mục Cài đặt của ứng dụng hoặc liên hệ với bộ phận hỗ trợ để được cấp liên kết mới.",
-  "deletion_link_other_account": "Liên kết xóa tài khoản này thuộc về một tài khoản khác. Hãy đăng nhập vào tài khoản bạn muốn xóa rồi mở lại liên kết.",
+  "deletion_link_account": "Tài khoản cần xóa: {{account}}",
   "account_deleted": "Tài khoản của bạn đã được xóa.",
   "could_not_delete_account": "Không thể xóa tài khoản của bạn",
   "go_to_dashboard": "Đi đến bảng điều khiển",

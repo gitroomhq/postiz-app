@@ -1178,7 +1178,7 @@
   "delete_account": "Elimina account",
   "deletion_link_valid_until": "Questo link di eliminazione è valido fino al {{date}}. Se è scaduto, puoi eliminare il tuo account direttamente dalle impostazioni dell’app oppure contattare l’assistenza per richiedere un nuovo link di eliminazione.",
   "deletion_link_expired": "Questo link di eliminazione è scaduto o non è valido. Puoi eliminare il tuo account direttamente dalle impostazioni dell’app oppure contattare l’assistenza per richiedere un nuovo link di eliminazione.",
-  "deletion_link_other_account": "Questo link di eliminazione è associato a un altro account. Accedi all’account che vuoi eliminare e apri di nuovo il link.",
+  "deletion_link_account": "Account da eliminare: {{account}}",
   "account_deleted": "Il tuo account è stato eliminato.",
   "could_not_delete_account": "Impossibile eliminare il tuo account",
   "go_to_dashboard": "Vai alla dashboard",

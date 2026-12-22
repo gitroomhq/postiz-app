@@ -1178,7 +1178,7 @@
   "delete_account": "Supprimer le compte",
   "deletion_link_valid_until": "Ce lien de suppression est valable jusqu’au {{date}}. S’il a expiré, vous pouvez supprimer vous-même votre compte depuis les paramètres de l’application ou contacter l’assistance pour obtenir un nouveau lien de suppression.",
   "deletion_link_expired": "Ce lien de suppression a expiré ou n’est pas valide. Vous pouvez supprimer vous-même votre compte depuis les paramètres de l’application ou contacter l’assistance pour obtenir un nouveau lien de suppression.",
-  "deletion_link_other_account": "Ce lien de suppression est associé à un autre compte. Connectez-vous au compte que vous souhaitez supprimer, puis ouvrez à nouveau le lien.",
+  "deletion_link_account": "Compte à supprimer : {{account}}",
   "account_deleted": "Votre compte a été supprimé.",
   "could_not_delete_account": "Impossible de supprimer votre compte",
   "go_to_dashboard": "Accéder au tableau de bord",
