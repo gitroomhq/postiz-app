@@ -163,7 +163,7 @@ export default async function Auth(
                       />
                       {!!p.linkPreview && (
                         <a
-                          href={JSON.parse(p.settings || '{}').url}
+                          href={p.linkPreview.url}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex flex-col max-w-[500px] rounded-[10px] overflow-hidden border border-newTableBorder"

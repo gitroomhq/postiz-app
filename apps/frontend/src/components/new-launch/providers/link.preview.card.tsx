@@ -33,7 +33,7 @@ const useLinkPreview = (url: string) => {
 
 export const LinkPreviewCard: FC<{
   url?: string;
-  variant?: 'facebook' | 'linkedin';
+  variant?: 'facebook' | 'linkedin' | 'reddit';
 }> = ({ url, variant = 'facebook' }) => {
   const [debouncedUrl] = useDebounce((url || '').trim(), 500);
   const isUrl = /^https?:\/\/\S+$/i.test(debouncedUrl);
@@ -47,6 +47,31 @@ export const LinkPreviewCard: FC<{
   try {
     domain = new URL(data.url || debouncedUrl).hostname.replace(/^www\./, '');
   } catch (err) {}
+
+  if (variant === 'reddit') {
+    return (
+      <a
+        href={debouncedUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="flex flex-col mb-[8px] rounded-[12px] overflow-hidden border border-borderLinkedin"
+      >
+        {!!data.image && (
+          <img
+            src={data.image}
+            alt={data.title}
+            className="w-full aspect-[1.91/1] object-cover"
+          />
+        )}
+        <div className="flex flex-col gap-[2px] px-[12px] py-[8px]">
+          <div className="text-[12px] text-textLinkedin">{domain}</div>
+          <div className="text-[14px] line-clamp-2">
+            {data.description || data.title}
+          </div>
+        </div>
+      </a>
+    );
+  }
 
   if (variant === 'linkedin') {
     return (
