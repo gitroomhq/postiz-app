@@ -109,16 +109,31 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
       ...(query.id ? { offset: query.id } : {}),
       allowed_updates: ['message', 'channel_post'],
     });
-    const isConnect = (text?: string) =>
-      text?.replace(/^\/connect@\w+ /, '/connect ') ===
-      `/connect ${query.word}`;
     //message.text is for groups, channel_post.text is for channels
-    const match = res.find(
-      (p) =>
-        (isConnect(p?.message?.text) && p?.message?.chat?.id) ||
-        (isConnect(p?.channel_post?.text) && p?.channel_post?.chat?.id)
-    );
-    if (!match && res.length) {
+    for (const p of res) {
+      const post = p?.message || p?.channel_post;
+      const [, word] = post?.text?.match(/^\/connect(?:@\w+)? (\w+)$/) || [];
+      if (!word || !post?.chat?.id) {
+        continue;
+      }
+      // every dialog reads the same updates, keep the pairing for the dialog that owns the word
+      await ioRedis.set(
+        `telegramPairMessage:${word}:${post.chat.id}`,
+        String(post.message_id),
+        'EX',
+        3600
+      );
+      // the first chat that posted the word keeps it
+      await ioRedis.set(
+        `telegramPair:${word}`,
+        String(post.chat.id),
+        'EX',
+        3600,
+        'NX'
+      );
+    }
+    const pairedChatId = await ioRedis.get(`telegramPair:${query.word}`);
+    if (!pairedChatId && res.length) {
       console.log(
         `Telegram connect: no match for ${query.word} in ${
           res.length
@@ -138,24 +153,20 @@ export class TelegramProvider extends SocialAbstract implements SocialProvider {
         )}`
       );
     }
-    // get correct chatId based on the channel type
-    const chatId = match?.message?.chat?.id || match?.channel_post?.chat?.id;
+    const chatId = pairedChatId ? Number(pairedChatId) : undefined;
+    const messageKey = `telegramPairMessage:${query.word}:${chatId}`;
+    // get the messageId of the message that triggered the connection
+    const connectMessageId = chatId
+      ? Number(await ioRedis.get(messageKey))
+      : undefined;
 
     // prevents the code from running while chatId is still undefined to avoid the error 'ETELEGRAM: 400 Bad Request: chat_id is empty'. the code would still work eventually but console spam is not pretty
-    if (chatId) {
-      await ioRedis.set(
-        `telegramPair:${query.word}`,
-        String(chatId),
-        'EX',
-        3600
-      );
+    if (chatId && connectMessageId) {
+      await ioRedis.del(messageKey);
       //get the numberic ID of the bot
       const botId = (await telegramBot.getMe()).id;
       // check if the bot is an admin in the chat
       const isAdmin = await this.botIsAdmin(chatId, botId);
-      // get the messageId of the message that triggered the connection
-      const connectMessageId =
-        match?.message?.message_id || match?.channel_post?.message_id;
 
       if (!isAdmin) {
         // alternatively you can replace this with a console.log if you do not want to inform the user of the bot's admin status
