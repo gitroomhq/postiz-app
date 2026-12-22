@@ -18,6 +18,13 @@ import { RenderPreviewDateClient } from '@gitroom/frontend/components/preview/re
 import { CreationMethodBadge } from '@gitroom/frontend/components/launches/creation.method.badge';
 
 dayjs.extend(utc);
+const linkDomain = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch (err) {
+    return '';
+  }
+};
 export const metadata: Metadata = {
   title: `${isGeneralServerSide() ? 'Postiz' : 'Gitroom'} Preview`,
   description: '',
@@ -154,6 +161,35 @@ export default async function Auth(
                         postId={p.id}
                         html={sanitizePostContent(p.content)}
                       />
+                      {!!p.linkPreview && (
+                        <a
+                          href={JSON.parse(p.settings || '{}').url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex flex-col max-w-[500px] rounded-[10px] overflow-hidden border border-newTableBorder"
+                        >
+                          {!!p.linkPreview.image && (
+                            <img
+                              src={p.linkPreview.image}
+                              alt={p.linkPreview.title}
+                              className="w-full aspect-[1.91/1] object-cover"
+                            />
+                          )}
+                          <div className="flex flex-col gap-[4px] px-[16px] py-[12px] bg-newBgColor">
+                            <div className="text-[12px] text-textItemBlur">
+                              {linkDomain(p.linkPreview.url)}
+                            </div>
+                            <div className="text-[14px] font-[600] line-clamp-2">
+                              {p.linkPreview.title}
+                            </div>
+                            {!!p.linkPreview.description && (
+                              <div className="text-[13px] text-textItemBlur line-clamp-2">
+                                {p.linkPreview.description}
+                              </div>
+                            )}
+                          </div>
+                        </a>
+                      )}
                       {!!JSON.parse(p?.image || '[]').length && (
                         <div className="flex w-full gap-[10px]">
                           {JSON.parse(p?.image || '[]').map((p: any) => (
