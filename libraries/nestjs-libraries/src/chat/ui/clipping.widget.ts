@@ -132,8 +132,6 @@ export const clippingWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
     var at = STEPS.map(function (p) { return p[0]; }).indexOf(status);
     steps.textContent = '';
     STEPS.forEach(function (p, index) {
-      // a video with captions never goes through transcribing
-      if (p[0] === 'transcribing' && status !== 'transcribing') return;
       var step = document.createElement('div');
       step.className = 'step' + (failed ? ' bad' : index < at || status === 'completed' ? ' done' : index === at ? ' now' : '');
       step.appendChild(document.createElement('i'));
@@ -203,7 +201,7 @@ export const clippingWidgetHtml = (backendUrl: string) => `<!DOCTYPE html>
   // message. A host that never answers it must not hold the message back
   function report(clipping) {
     var ready = (clipping.clips || []).filter(function (p) { return p.status === 'completed'; });
-    // Titles and errors come from somebody else's video, so neither is pushed to
+    // Titles and errors come from what is said in the video, so neither is pushed to
     // the model from here: it gets ids and urls, and a fixed sentence in the
     // user's name. clippingStatusTool has the texts, marked as untrusted
     var text = clipping.status === 'failed'

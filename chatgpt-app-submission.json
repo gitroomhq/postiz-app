@@ -4,7 +4,7 @@
   "app_info": {
     "display_name": "Postiz",
     "subtitle": "Schedule Social Media Posts",
-    "description": "Postiz helps users manage social media publishing from ChatGPT.  Users can:\n- Schedule social media posts to 28+ platforms including X, LinkedIn, LinkedIn Pages, Instagram, Facebook, Threads, YouTube, TikTok, Reddit, Pinterest, Bluesky, Mastodon, Google My Business, Discord, Slack, Telegram, Twitch, Kick, Lemmy, Farcaster, Nostr, VK, MeWe, Tumblr, Skool, Whop, Moltbook, Dribbble, Medium, Dev.to, Hashnode, WordPress, and ListMonk\n- List connected channels and groups\n- Get a link to connect a new channel\n- Inspect platform requirements\n- Upload or generate media\n- Turn long YouTube videos into short clips\n- Create drafts or scheduled posts\n- Update provider settings\n- Replace the attachments of a draft or scheduled post\n- Review upcoming posts\n- Delete posts.",
+    "description": "Postiz helps users manage social media publishing from ChatGPT.  Users can:\n- Schedule social media posts to 28+ platforms including X, LinkedIn, LinkedIn Pages, Instagram, Facebook, Threads, YouTube, TikTok, Reddit, Pinterest, Bluesky, Mastodon, Google My Business, Discord, Slack, Telegram, Twitch, Kick, Lemmy, Farcaster, Nostr, VK, MeWe, Tumblr, Skool, Whop, Moltbook, Dribbble, Medium, Dev.to, Hashnode, WordPress, and ListMonk\n- List connected channels and groups\n- Get a link to connect a new channel\n- Inspect platform requirements\n- Upload or generate media\n- Turn long videos from the media library into short clips\n- Create drafts or scheduled posts\n- Update provider settings\n- Replace the attachments of a draft or scheduled post\n- Review upcoming posts\n- Delete posts.",
     "category": "PRODUCTIVITY"
   },
   "tools": {
@@ -303,8 +303,8 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Starts a background clipping job that downloads a public YouTube video, renders short vertical clips with captions, consumes the user's clipping minutes, and saves every clip to the media library; when channels are passed it also creates draft posts.",
-        "open_world_justification": "Reads a public YouTube URL and calls external rendering and storage services to create media for the user's workspace.",
+        "read_only_justification": "Starts a background clipping job that takes a video from the user's media library, renders short vertical clips with captions, consumes the user's clipping minutes, and saves every clip to the media library; when channels are passed it also creates draft posts.",
+        "open_world_justification": "Calls external transcription, rendering and storage services to create media for the user's workspace.",
         "destructive_justification": "Does not delete or overwrite existing media or posts, revoke access, or publish content; any posts it creates are drafts only."
       }
     },

@@ -35,7 +35,8 @@ export class ClippingTool implements AgentToolInterface {
           },
         },
       },
-      description: `Turn a long YouTube video into short vertical clips with burned-in captions.
+      description: `Turn a long video from the media library into short vertical clips with burned-in captions.
+                    Only a video that is already in the media library can be clipped: find it with 'mediaListTool', or have the user upload the file first. Links to videos on other websites are not supported.
                     The best parts of the video are picked automatically, every clip is saved to the media library,
                     and when channels are passed a draft post is created for every clip on every channel (nothing is scheduled or published).
                     Before calling this tool, always ask the user how the horizontal video should fill the vertical clip, and wait for the answer:
@@ -47,7 +48,12 @@ export class ClippingTool implements AgentToolInterface {
                     Whenever the user asks how it is going, or when no such report arrived, call 'clippingStatusTool' with the clippingId to get the clips.
       `,
       inputSchema: z.object({
-        url: z.string().url().describe('URL of the YouTube video'),
+        url: z
+          .string()
+          .url()
+          .describe(
+            'Path of the video in the media library, as returned by mediaListTool or by an upload'
+          ),
         integrations: z
           .array(z.string())
           .max(20)

@@ -61,6 +61,22 @@ export class ClippingActivity {
     return this._clippingService.checkClipRender(clipId, jobId);
   }
 
+  @ActivityMethod()
+  async submitClippingRender({ clippingId }: { clippingId: string }) {
+    return this._clippingService.submitRender(clippingId);
+  }
+
+  @ActivityMethod()
+  async checkClippingRender({
+    clippingId,
+    jobId,
+  }: {
+    clippingId: string;
+    jobId: string;
+  }) {
+    return this._clippingService.checkRender(clippingId, jobId);
+  }
+
   // "customer" says the error was written for the customer to read
   @ActivityMethod()
   async failClip({

@@ -43,9 +43,6 @@ export class ClippingStop extends ApplicationFailure {
 export type ClippingJobState = 'pending' | 'retry' | 'done' | 'failed';
 
 const CREDITS_TYPE = 'clipping_minutes';
-// Oxylabs only cuts on whole seconds, so the window is fetched a little wider
-// and the clip job makes the exact cut inside it
-const WINDOW_PADDING = 2;
 const MIN_CLIP_SECONDS = 10;
 const MAX_CLIP_SECONDS = 90;
 // Longer than this no plan pays for, and the transcript stops fitting one prompt
@@ -57,6 +54,8 @@ const MAX_STARTS_PER_DAY = 20;
 // A workflow that died (terminated, a database outage outliving its retries)
 // leaves its record running forever; after this long it is closed and refunded
 const STALE_HOURS = 4;
+const ONLY_LIBRARY_VIDEOS =
+  'Only videos from your media library can be clipped, upload the video first and use the url of the uploaded file';
 // What the customer reads when the real reason is not theirs to fix. The reason
 // itself (a provider's answer, a stack) is only logged
 const SOMETHING_WENT_WRONG =
@@ -122,10 +121,8 @@ export class ClippingService {
 
   private failureMessage(failure?: ProcessorFailure | null) {
     switch (failure?.code) {
-      case 'SOURCE_UNAVAILABLE':
-        return 'This video is private, removed, or restricted by age or region, so it cannot be clipped.';
       case 'UNSUPPORTED_INPUT':
-        return 'This link is not a video that can be clipped. Live streams are not supported.';
+        return 'This file is not a video with sound, so it cannot be clipped.';
       default:
         // the message and the stderr tail can carry presigned urls, which are
         // as good as a key to the file for as long as they live
@@ -139,18 +136,15 @@ export class ClippingService {
     }
   }
 
-  // The media service only fetches from YouTube; anything else would cost a job
-  // to be told so
-  private isYoutubeUrl(url: string) {
-    try {
-      const { protocol, hostname } = new URL(url);
-      return (
-        ['http:', 'https:'].includes(protocol) &&
-        /(^|\.)(youtube\.com|youtu\.be)$/i.test(hostname)
-      );
-    } catch (err) {
-      return false;
-    }
+  // The media service reads the file straight from our bucket, so it has to be
+  // there; the type is checked here because anything else would cost a job to be
+  // told so
+  private isLibraryVideo(url: string) {
+    return this.storage.isStoredUrl(url) && /\.(mp4|mov)$/i.test(url);
+  }
+
+  private signSource(url: string) {
+    return this.storage.signDownloadUrl!(url.split('/').pop()!);
   }
 
   // Minutes the organization can still spend. An install without billing has no
@@ -186,8 +180,16 @@ export class ClippingService {
       throw new HttpException('Clipping is not available', 503);
     }
 
-    if (!this.isYoutubeUrl(body.url)) {
-      throw new HttpException('Only YouTube videos can be clipped', 400);
+    const media = await this._mediaService.getMediaByPath(org.id, body.url);
+    if (!media || !this.isLibraryVideo(media.path)) {
+      throw new HttpException(ONLY_LIBRARY_VIDEOS, 400);
+    }
+
+    if (media.status === 'processing') {
+      throw new HttpException(
+        'This video is still being processed, try again when it is ready',
+        400
+      );
     }
 
     if (org.isTrailing) {
@@ -227,7 +229,13 @@ export class ClippingService {
     }
 
     try {
-      return await this.createClipping(org.id, body, integrations, client);
+      return await this.createClipping(
+        org.id,
+        body,
+        media,
+        integrations,
+        client
+      );
     } finally {
       await ioRedis.del(`clippingStart:${org.id}`);
     }
@@ -236,6 +244,12 @@ export class ClippingService {
   private async createClipping(
     org: string,
     body: ClippingDto,
+    media: {
+      name: string;
+      originalName: string | null;
+      path: string;
+      thumbnail: string | null;
+    },
     integrations: string[],
     client: NonNullable<ReturnType<TemporalService['client']['getRawClient']>>
   ) {
@@ -265,14 +279,16 @@ export class ClippingService {
 
     const clipping = await this._clippingRepository.createClipping(
       org,
-      body.url,
+      media.path,
+      media.originalName || media.name,
+      media.thumbnail,
       body.clips || 5,
       body.fit || 'blur',
       integrations
     );
 
     try {
-      await client.workflow.start('clippingWorkflow', {
+      await client.workflow.start('clippingWorkflowV2', {
         workflowId: `clipping_${clipping.id}`,
         taskQueue: 'main',
         args: [{ clippingId: clipping.id }],
@@ -386,14 +402,17 @@ export class ClippingService {
     return this._clippingRepository.getClippings(org, page);
   }
 
-  // One job for the whole video: the captions when the video has them, the
-  // audio only when it does not, so most videos are analysed without a download.
-  // The remaining minutes are the duration limit, so a video that does not fit
-  // is refused before anything is paid for
+  // Only the audio is taken out of the video, for the transcriber. The remaining
+  // minutes are the duration limit, so a video that does not fit is refused
+  // before anything is paid for
   async submitAnalyse(clippingId: string) {
     const clipping = await this._clippingRepository.getClippingById(clippingId);
     if (!clipping) {
       throw new ClippingStop('Clipping not found');
+    }
+
+    if (!this.isLibraryVideo(clipping.url)) {
+      throw new ClippingStop(ONLY_LIBRARY_VIDEOS);
     }
 
     const minutes = Math.min(
@@ -406,38 +425,25 @@ export class ClippingService {
       );
     }
 
-    // the first answer had no captions that can be trusted (see checkAnalyse),
-    // so this time only the audio is asked for
-    const audioOnly = clipping.status === 'transcribing';
-    const keys = this.keys(clippingId);
     return this.ingest!.submit({
       version: 1,
       type: 'ingest',
       reference: clippingId,
-      source: { url: clipping.url, via: 'oxylabs' },
-      ...(audioOnly
-        ? {}
-        : {
-            transcript: {
-              url: await this.storage.signUploadUrl!(
-                keys.transcript,
-                'application/json'
-              ),
-              languages: ['en'],
-            },
-          }),
+      source: { url: await this.signSource(clipping.url), via: 'direct' },
       audio: {
-        url: await this.storage.signUploadUrl!(keys.audio, 'audio/ogg'),
-        unless_transcript: !audioOnly,
+        url: await this.storage.signUploadUrl!(
+          this.keys(clippingId).audio,
+          'audio/ogg'
+        ),
       },
       limits: { max_duration_seconds: minutes * 60 },
     });
   }
 
   // A video that can't be analysed stops the whole clipping, so this throws
-  // where the clip polls answer "failed". The minutes are charged here, as soon
-  // as the real duration is known and before any media is paid for;
-  // "transcribe" says the video had no captions and only the audio was stored
+  // where the render poll answers "failed". The minutes are charged here, as soon
+  // as the real duration is known and before anything else is paid for.
+  // "transcribe" is only read by clippingWorkflow, the first version
   async checkAnalyse(
     clippingId: string,
     jobId: string
@@ -445,6 +451,10 @@ export class ClippingService {
     const clipping = await this._clippingRepository.getClippingById(clippingId);
     if (!clipping) {
       throw new ClippingStop('Clipping not found');
+    }
+
+    if (!this.isLibraryVideo(clipping.url)) {
+      throw new ClippingStop(ONLY_LIBRARY_VIDEOS);
     }
 
     const job = await this.ingest!.status(jobId);
@@ -479,21 +489,8 @@ export class ClippingService {
       throw new ClippingStop(SOMETHING_WENT_WRONG);
     }
 
-    if (!result.transcript && !result.audio) {
-      throw new ClippingStop('This video has no captions and no audio.');
-    }
-
-    // Only YouTube's own captions are in the language that is spoken. An
-    // uploaded track can be a translation (English subtitles on a Spanish talk)
-    // and nothing in the answer tells the two apart, so the job is submitted
-    // again for the audio and the transcriber finds the language itself
-    if (result.transcript && result.transcript.origin !== 'auto_generated') {
-      await this._clippingRepository.updateClipping(
-        clipping.organizationId,
-        clippingId,
-        { status: 'transcribing' }
-      );
-      return { state: 'retry' };
+    if (!result.audio) {
+      throw new ClippingStop('This video has no audio.');
     }
 
     // Charged first and checked after: the clipping id is the id of the charge,
@@ -519,21 +516,16 @@ export class ClippingService {
       clipping.organizationId,
       clippingId,
       {
-        title: result.source?.title || clipping.url,
-        ...(result.source?.thumbnail_url
-          ? { thumbnail: result.source.thumbnail_url }
-          : {}),
-        // rounded up, the window of the last clip must reach the real end
         duration: Math.ceil(duration),
         creditsId: credits,
       }
     );
 
-    return { state: 'done', transcribe: !result.transcript };
+    return { state: 'done', transcribe: true };
   }
 
-  // The video has no captions: the transcriber fetches the audio itself and the
-  // answer is stored in the shape of the captions file
+  // The transcriber fetches the audio itself, and the answer is stored for the
+  // picking and for the captions
   async transcribe(clippingId: string) {
     const clipping = await this._clippingRepository.getClippingById(clippingId);
     if (!clipping) {
@@ -643,36 +635,11 @@ export class ClippingService {
     return created.map((clip) => clip.id);
   }
 
-  // Only the window of the clip is downloaded, never the whole video
-  async submitClipFetch(clipId: string) {
-    const clip = await this._clippingRepository.getClipById(clipId);
-    if (!clip) {
-      throw new ClippingStop('Clip not found');
-    }
-
-    const end = Math.ceil(clip.end) + WINDOW_PADDING;
-    return this.ingest!.submit({
-      version: 1,
-      type: 'ingest',
-      reference: clipId,
-      source: {
-        url: clip.clipping.url,
-        via: 'oxylabs',
-        // a crop keeps about a third of the width, so it needs the taller rendition to
-        // stay sharp; the whole picture scaled down does not
-        max_height: clip.clipping.fit === 'crop' ? 1080 : 720,
-        start_seconds: Math.max(0, Math.floor(clip.start) - WINDOW_PADDING),
-        end_seconds: clip.clipping.duration
-          ? Math.min(clip.clipping.duration, end)
-          : end,
-      },
-      video: {
-        url: await this.storage.signUploadUrl!(
-          this.clipKeys(clipId).source,
-          'video/mp4'
-        ),
-      },
-    });
+  // Only clippingWorkflow, the first version, asks for this: clips are cut out of
+  // the file in the media library now, so one that is still running stops here
+  // and is refunded
+  async submitClipFetch(clipId: string): Promise<string> {
+    throw new ClippingStop(ONLY_LIBRARY_VIDEOS);
   }
 
   // A clip that can't be fetched is recorded as failed and never throws, the
@@ -718,7 +685,7 @@ export class ClippingService {
     await this._clippingRepository.updateClip(clipId, {
       trimStart:
         result.source?.trim?.start_seconds ??
-        Math.max(0, Math.floor(clip.start) - WINDOW_PADDING),
+        Math.max(0, Math.floor(clip.start) - 2),
     });
     return { state: 'done' };
   }
@@ -841,10 +808,120 @@ export class ClippingService {
       return { state: 'failed' };
     }
 
-    const keys = this.clipKeys(clipId);
+    await this.saveClip(clip, !!rendered.thumbnail);
+    return { state: 'done' };
+  }
+
+  // Every clip of the video in one job, so the file is downloaded once. A retry
+  // only asks for the clips that did not make it the first time
+  async submitRender(clippingId: string) {
+    const clipping = await this._clippingRepository.getClippingById(clippingId);
+    if (!clipping) {
+      throw new ClippingStop('Clipping not found');
+    }
+
+    const clips = clipping.clips.filter((clip) => clip.status === 'pending');
+    const transcript = await this.getJson<ClippingTranscript>(
+      this.keys(clippingId).transcript
+    );
+    const words = transcript.words.filter((word) =>
+      clips.some((clip) => word.end > clip.start && word.start < clip.end)
+    );
+
+    return this.clipper!.submit({
+      version: 1,
+      type: 'clip',
+      reference: clippingId,
+      source: { url: await this.signSource(clipping.url) },
+      clips: await Promise.all(
+        clips.map(async (clip) => ({
+          reference: clip.id,
+          start_seconds: clip.start,
+          end_seconds: clip.end,
+          output: {
+            url: await this.storage.signUploadUrl!(
+              this.clipKeys(clip.id).output,
+              'video/mp4'
+            ),
+          },
+          thumbnail: {
+            url: await this.storage.signUploadUrl!(
+              this.clipKeys(clip.id).thumbnail,
+              'image/jpeg'
+            ),
+            timestamp_seconds: 0,
+          },
+        }))
+      ),
+      // without face tracking a centre crop can cut the speaker out, the whole
+      // picture over a blurred copy of itself never does, so blur is the default
+      frame: {
+        width: 1080,
+        height: 1920,
+        fit: clipping.fit === 'crop' ? 'crop' : 'blur',
+      },
+      ...(words.length ? { captions: { words } } : {}),
+    });
+  }
+
+  // A clip that can't be rendered is recorded as failed and never throws, the
+  // other clips of the video go on
+  async checkRender(
+    clippingId: string,
+    jobId: string
+  ): Promise<{ state: ClippingJobState }> {
+    const job = await this.clipper!.status(jobId);
+    if (job.status === 'pending') {
+      return { state: 'pending' };
+    }
+
+    if (job.status === 'failed') {
+      return { state: 'retry' };
+    }
+
+    const clipping = await this._clippingRepository.getClippingById(clippingId);
+    if (!clipping) {
+      return { state: 'failed' };
+    }
+
+    let retry = false;
+    // a retried poll skips the clips it already saved
+    for (const clip of clipping.clips.filter((p) => p.status === 'pending')) {
+      const rendered = job.result?.clips?.find((p) => p.reference === clip.id);
+      if (rendered?.status === 'completed') {
+        await this.saveClip({ ...clip, clipping }, !!rendered.thumbnail);
+        continue;
+      }
+
+      const failure = rendered?.failure || job.result?.failure;
+      if (failure?.retryable) {
+        retry = true;
+        continue;
+      }
+
+      if (!failure) {
+        console.error('Unexpected render result:', JSON.stringify(job.result));
+      }
+      await this.failClip(
+        clip.id,
+        failure
+          ? this.failureMessage(failure)
+          : 'The clip could not be rendered',
+        true
+      );
+    }
+
+    return { state: retry ? 'retry' : 'done' };
+  }
+
+  private async saveClip(
+    clip: NonNullable<Awaited<ReturnType<ClippingRepository['getClipById']>>>,
+    hasThumbnail: boolean
+  ) {
+    const keys = this.clipKeys(clip.id);
     const org = clip.clipping.organizationId;
     const path = this.storage.publicUrl!(keys.output);
-    const thumbnail = rendered.thumbnail
+    const thumbnail = hasThumbnail
       ? this.storage.publicUrl!(keys.thumbnail)
       : undefined;
 
@@ -861,7 +938,7 @@ export class ClippingService {
         )
       ).id;
     if (!clip.mediaId) {
-      await this._clippingRepository.updateClip(clipId, { mediaId });
+      await this._clippingRepository.updateClip(clip.id, { mediaId });
     }
 
     if (thumbnail) {
@@ -873,7 +950,7 @@ export class ClippingService {
       });
     }
 
-    await this._clippingRepository.updateClip(clipId, {
+    await this._clippingRepository.updateClip(clip.id, {
       status: 'completed',
       error: null,
       path,
@@ -881,7 +958,6 @@ export class ClippingService {
     });
 
     await this.removeFiles([keys.source, keys.words]);
-    return { state: 'done' };
   }
 
   // "customer" says the reason was written for the customer; anything else (a

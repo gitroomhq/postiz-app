@@ -15,6 +15,8 @@ export class ClippingRepository {
   createClipping(
     org: string,
     url: string,
+    title: string,
+    thumbnail: string | null,
     maxClips: number,
     fit: 'crop' | 'blur',
     integrations: string[]
@@ -23,6 +25,8 @@ export class ClippingRepository {
       data: {
         organizationId: org,
         url,
+        title,
+        thumbnail,
         maxClips,
         fit,
         integrations: JSON.stringify(integrations),
@@ -189,8 +193,6 @@ export class ClippingRepository {
     data: {
       status?: string;
       error?: string | null;
-      title?: string;
-      thumbnail?: string;
       duration?: number;
       creditsId?: string | null;
     }
