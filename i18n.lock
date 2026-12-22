@@ -1182,7 +1182,7 @@ checksums:
     delete_account: f5f7b88ff3122fb0d3a330e2b99d7e3d
     deletion_link_valid_until: 8c3752cbeffa2a24541a2ae3fe6a3013
     deletion_link_expired: 6e0191885e647c66fc7f8c711858ca13
-    deletion_link_other_account: 8c579a2f0f6575ce5c6259aea8421a3e
+    deletion_link_account: 8406284bc6233bea6fd09d6ee8f45685
     account_deleted: 8c8d944e07388c5877effdb2c2803dcf
     could_not_delete_account: e0cf62173369ac09e1515caa1a7cdaaf
     go_to_dashboard: c4b348a14f73861a0d68dead81d0ebbe

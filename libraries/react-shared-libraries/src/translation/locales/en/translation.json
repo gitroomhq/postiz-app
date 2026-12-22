@@ -1180,7 +1180,7 @@
   "delete_account": "Delete Account",
   "deletion_link_valid_until": "This deletion link is valid until {{date}}. If it has expired, you can delete your account yourself from Settings in the app, or contact support for a new deletion link.",
   "deletion_link_expired": "This deletion link has expired or is not valid. You can delete your account yourself from Settings in the app, or contact support for a new deletion link.",
-  "deletion_link_other_account": "This deletion link belongs to another account. Log in to the account you want to delete and open the link again.",
+  "deletion_link_account": "Account to delete: {{account}}",
   "account_deleted": "Your account has been deleted.",
   "could_not_delete_account": "Could not delete your account",
   "go_to_dashboard": "Go to dashboard",

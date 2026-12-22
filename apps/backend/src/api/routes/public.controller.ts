@@ -135,12 +135,14 @@ export class PublicController {
 
   // Sent by the page of a deletion link, also once the account is gone
   @Post('/delete-account-link')
-  async deletionLinkStatus(@Body() body: DeletionLinkDto) {
-    return {
-      deleted: await this._accountAuthService.isDeletionLinkAccountDeleted(
-        body.token
-      ),
-    };
+  deletionLinkStatus(@Body() body: DeletionLinkDto) {
+    return this._accountAuthService.getDeletionLink(body.token);
+  }
+
+  // The link is the proof, so the page works without signing in
+  @Post('/delete-account-link/delete')
+  async deleteAccountFromLink(@Body() body: DeletionLinkDto) {
+    await this._accountAuthService.deleteAccountFromLink(body.token);
   }
 
   @Get(`/posts/:id`)

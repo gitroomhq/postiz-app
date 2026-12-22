@@ -1178,7 +1178,7 @@
   "delete_account": "계정 삭제",
   "deletion_link_valid_until": "이 계정 삭제 링크는 {{date}}까지 유효합니다. 링크가 만료된 경우 앱의 설정에서 직접 계정을 삭제하거나 고객 지원팀에 새 계정 삭제 링크를 요청할 수 있습니다.",
   "deletion_link_expired": "이 계정 삭제 링크는 만료되었거나 유효하지 않습니다. 앱의 설정에서 직접 계정을 삭제하거나 고객 지원팀에 새 계정 삭제 링크를 요청할 수 있습니다.",
-  "deletion_link_other_account": "이 계정 삭제 링크는 다른 계정에 연결되어 있습니다. 삭제하려는 계정으로 로그인한 후 링크를 다시 열어 주세요.",
+  "deletion_link_account": "삭제할 계정: {{account}}",
   "account_deleted": "계정이 삭제되었습니다.",
   "could_not_delete_account": "계정을 삭제하지 못했습니다.",
   "go_to_dashboard": "대시보드로 이동",

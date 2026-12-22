@@ -1178,7 +1178,7 @@
   "delete_account": "Konto löschen",
   "deletion_link_valid_until": "Dieser Löschlink ist bis {{date}} gültig. Wenn er abgelaufen ist, kannst du dein Konto in den Einstellungen der App selbst löschen oder den Support um einen neuen Löschlink bitten.",
   "deletion_link_expired": "Dieser Löschlink ist abgelaufen oder ungültig. Du kannst dein Konto in den Einstellungen der App selbst löschen oder den Support um einen neuen Löschlink bitten.",
-  "deletion_link_other_account": "Dieser Löschlink gehört zu einem anderen Konto. Melde dich bei dem Konto an, das du löschen möchtest, und öffne den Link erneut.",
+  "deletion_link_account": "Zu löschendes Konto: {{account}}",
   "account_deleted": "Dein Konto wurde gelöscht.",
   "could_not_delete_account": "Dein Konto konnte nicht gelöscht werden",
   "go_to_dashboard": "Zum Dashboard",

@@ -33,12 +33,11 @@ export const useDeleteAccountInfo = () => {
   });
 };
 
-export const useConfirmDeleteAccount = () => {
+// The page of a deletion link has the info without signing in
+export const useDeleteAccountConfirm = () => {
   const t = useT();
-  const { mutate } = useDeleteAccountInfo();
 
-  return useCallback(async () => {
-    const info = await mutate();
+  return useCallback((info?: Partial<DeleteAccountInfo>) => {
     const message =
       info?.hasSubscription && info?.hasAdditionalMembers
         ? t(
@@ -65,6 +64,13 @@ export const useConfirmDeleteAccount = () => {
       t('yes_delete_my_account', 'Yes, delete my account')
     );
   }, []);
+};
+
+export const useConfirmDeleteAccount = () => {
+  const { mutate } = useDeleteAccountInfo();
+  const confirm = useDeleteAccountConfirm();
+
+  return useCallback(async () => confirm(await mutate()), [confirm]);
 };
 
 const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {

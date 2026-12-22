@@ -3,31 +3,59 @@
 import { FC, useCallback, useEffect, useState } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
-import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { LoadingComponent } from '@gitroom/frontend/components/layout/loading';
-import { setCookie } from '@gitroom/frontend/components/layout/layout.context';
 import { Button } from '@gitroom/react/form/button';
-import { useConfirmDeleteAccount } from '@gitroom/frontend/components/settings/delete-account.component';
+import { useDeleteAccountConfirm } from '@gitroom/frontend/components/settings/delete-account.component';
 
-// Mounted only for a signed-in visitor: the confirmation loads the account info
-const DeleteAccountLinkButton: FC<{
-  token: string;
-  onDeleted: () => void;
-  onError: (message: string) => void;
-}> = ({ token, onDeleted, onError }) => {
+interface DeletionLink {
+  deleted: boolean;
+  valid: boolean;
+  expires?: string;
+  email?: string;
+  providerName?: string;
+  hasSubscription?: boolean;
+  hasAdditionalMembers?: boolean;
+}
+
+// Opened from the deletion link email without signing in: the link is the
+// proof, and it is checked again on delete
+export const DeleteAccountLink: FC<{ token: string; logged: boolean }> = ({
+  token,
+  logged,
+}) => {
   const fetch = useFetch();
   const t = useT();
-  const { isSecured } = useVariables();
-  const confirmDelete = useConfirmDeleteAccount();
+  const confirmDelete = useDeleteAccountConfirm();
+  const [link, setLink] = useState<DeletionLink>();
   const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState('');
+  const [state, setState] = useState<
+    'loading' | 'confirm' | 'expired' | 'deleted' | 'already_deleted' | 'error'
+  >('loading');
+
+  useEffect(() => {
+    (async () => {
+      const response = await fetch('/public/delete-account-link', {
+        method: 'POST',
+        body: JSON.stringify({ token }),
+      });
+      const data: DeletionLink = response.ok
+        ? await response.json()
+        : { deleted: false, valid: false };
+      setLink(data);
+      setState(
+        data.deleted ? 'already_deleted' : data.valid ? 'confirm' : 'expired'
+      );
+    })();
+  }, [token]);
 
   const deleteAccount = useCallback(async () => {
-    if (!(await confirmDelete())) {
+    if (!(await confirmDelete(link))) {
       return;
     }
 
     setDeleting(true);
-    const response = await fetch('/user/delete-account-link', {
+    const response = await fetch('/public/delete-account-link/delete', {
       method: 'POST',
       body: JSON.stringify({ token }),
     });
@@ -37,81 +65,27 @@ const DeleteAccountLinkButton: FC<{
         message: '',
       }));
       setDeleting(false);
-      onError(message);
+      setError(message);
+      setState('error');
       return;
     }
 
-    if (!isSecured) {
-      setCookie('auth', '', -10);
-    }
-    onDeleted();
-  }, [token, isSecured]);
-
-  return (
-    <Button
-      onClick={deleteAccount}
-      loading={deleting}
-      className="!bg-red-700 rounded-[4px]"
-    >
-      {t('delete_account', 'Delete Account')}
-    </Button>
-  );
-};
-
-// Opened from the deletion link email, the link is checked again on delete
-export const DeleteAccountLink: FC<{ token: string; logged: boolean }> = ({
-  token,
-  logged,
-}) => {
-  const fetch = useFetch();
-  const t = useT();
-  const [expires, setExpires] = useState('');
-  const [error, setError] = useState('');
-  const [state, setState] = useState<
-    | 'loading'
-    | 'confirm'
-    | 'expired'
-    | 'other_account'
-    | 'deleted'
-    | 'already_deleted'
-    | 'error'
-  >('loading');
-
-  useEffect(() => {
-    (async () => {
-      const status = await fetch('/public/delete-account-link', {
-        method: 'POST',
-        body: JSON.stringify({ token }),
-      });
-      if (status.ok && (await status.json()).deleted) {
-        setState('already_deleted');
-        return;
-      }
-
-      if (!logged) {
-        window.location.href = `/auth/login?returnUrl=${encodeURIComponent(
-          window.location.href
-        )}`;
-        return;
-      }
-
-      const response = await fetch('/user/delete-account-link/check', {
-        method: 'POST',
-        body: JSON.stringify({ token }),
-      });
-      const data = response.ok ? await response.json() : {};
-      if (data.valid) {
-        setExpires(data.expires);
-        setState('confirm');
-        return;
-      }
-      setState(data.reason === 'other_account' ? 'other_account' : 'expired');
-    })();
-  }, [token, logged]);
+    setState('deleted');
+  }, [token, link]);
 
   if (state === 'loading') {
     return <LoadingComponent />;
   }
+
+  const methods: Record<string, string> = {
+    LOCAL: t('auth_method_local', 'Email and password'),
+    GITHUB: t('auth_method_github', 'GitHub'),
+    GOOGLE: t('auth_method_google', 'Google'),
+    APPLE: t('auth_method_apple', 'Apple'),
+    FARCASTER: t('auth_method_farcaster', 'Farcaster'),
+    WALLET: t('auth_method_wallet', 'Wallet'),
+    GENERIC: t('auth_method_generic', 'Single sign-on'),
+  };
 
   const expiredText = t(
     'deletion_link_expired',
@@ -123,12 +97,22 @@ export const DeleteAccountLink: FC<{ token: string; logged: boolean }> = ({
       <div className="flex flex-col items-center gap-[16px] max-w-[420px] p-[24px] rounded-[12px] bg-newBgColorInner border border-newTableBorder text-center">
         {state === 'confirm' && (
           <>
+            <div className="text-[14px] font-[600]">
+              {t('deletion_link_account', 'Account to delete: {{account}}', {
+                account: `${link?.email}${
+                  link?.providerName && methods[link.providerName]
+                    ? ` (${methods[link.providerName]})`
+                    : ''
+                }`,
+                interpolation: { escapeValue: false },
+              })}
+            </div>
             <div className="text-[14px]">
               {t(
                 'deletion_link_valid_until',
                 'This deletion link is valid until {{date}}. If it has expired, you can delete your account yourself from Settings in the app, or contact support for a new deletion link.',
                 {
-                  date: new Date(expires).toLocaleString(undefined, {
+                  date: new Date(link?.expires!).toLocaleString(undefined, {
                     dateStyle: 'medium',
                     timeStyle: 'short',
                   }),
@@ -136,14 +120,13 @@ export const DeleteAccountLink: FC<{ token: string; logged: boolean }> = ({
                 }
               )}
             </div>
-            <DeleteAccountLinkButton
-              token={token}
-              onDeleted={() => setState('deleted')}
-              onError={(message) => {
-                setError(message);
-                setState('error');
-              }}
-            />
+            <Button
+              onClick={deleteAccount}
+              loading={deleting}
+              className="!bg-red-700 rounded-[4px]"
+            >
+              {t('delete_account', 'Delete Account')}
+            </Button>
           </>
         )}
         {state === 'already_deleted' && (
@@ -159,32 +142,26 @@ export const DeleteAccountLink: FC<{ token: string; logged: boolean }> = ({
             {t('account_deleted', 'Your account has been deleted.')}
           </div>
         )}
-        {state !== 'confirm' &&
-          state !== 'deleted' &&
-          state !== 'already_deleted' && (
-            <>
-              <div className="text-[14px]">
-                {state === 'other_account'
-                  ? t(
-                      'deletion_link_other_account',
-                      'This deletion link belongs to another account. Log in to the account you want to delete and open the link again.'
-                    )
-                  : state === 'error'
-                  ? error ||
-                    t(
-                      'could_not_delete_account',
-                      'Could not delete your account'
-                    )
-                  : expiredText}
-              </div>
-              <Button
-                onClick={() => (window.location.href = '/')}
-                className="rounded-[4px]"
-              >
-                {t('go_to_dashboard', 'Go to dashboard')}
-              </Button>
-            </>
-          )}
+        {(state === 'expired' || state === 'error') && (
+          <>
+            <div className="text-[14px]">
+              {state === 'error'
+                ? error ||
+                  t('could_not_delete_account', 'Could not delete your account')
+                : expiredText}
+            </div>
+            <Button
+              onClick={() =>
+                (window.location.href = logged ? '/' : '/auth/login')
+              }
+              className="rounded-[4px]"
+            >
+              {logged
+                ? t('go_to_dashboard', 'Go to dashboard')
+                : t('sign_in', 'Sign In')}
+            </Button>
+          </>
+        )}
       </div>
     </div>
   );

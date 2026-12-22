@@ -1178,7 +1178,7 @@
   "delete_account": "Hesabı sil",
   "deletion_link_valid_until": "Bu silme bağlantısı {{date}} tarihine kadar geçerlidir. Bağlantının süresi dolduysa uygulamadaki Ayarlar bölümünden hesabınızı kendiniz silebilir veya yeni bir silme bağlantısı istemek için destek ekibiyle iletişime geçebilirsiniz.",
   "deletion_link_expired": "Bu silme bağlantısının süresi dolmuş veya bağlantı geçersiz. Uygulamadaki Ayarlar bölümünden hesabınızı kendiniz silebilir veya yeni bir silme bağlantısı istemek için destek ekibiyle iletişime geçebilirsiniz.",
-  "deletion_link_other_account": "Bu silme bağlantısı başka bir hesaba ait. Silmek istediğiniz hesaba giriş yapın ve bağlantıyı yeniden açın.",
+  "deletion_link_account": "Silinecek hesap: {{account}}",
   "account_deleted": "Hesabınız silindi.",
   "could_not_delete_account": "Hesabınız silinemedi",
   "go_to_dashboard": "Kontrol paneline git",

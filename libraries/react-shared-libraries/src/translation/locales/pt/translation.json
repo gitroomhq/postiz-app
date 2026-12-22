@@ -1178,7 +1178,7 @@
   "delete_account": "Excluir conta",
   "deletion_link_valid_until": "Este link de exclusão é válido até {{date}}. Se tiver expirado, você pode excluir sua conta nas Configurações do aplicativo ou solicitar um novo link de exclusão ao suporte.",
   "deletion_link_expired": "Este link de exclusão expirou ou é inválido. Você pode excluir sua conta nas Configurações do aplicativo ou solicitar um novo link de exclusão ao suporte.",
-  "deletion_link_other_account": "Este link de exclusão pertence a outra conta. Entre na conta que deseja excluir e abra o link novamente.",
+  "deletion_link_account": "Conta a excluir: {{account}}",
   "account_deleted": "Sua conta foi excluída.",
   "could_not_delete_account": "Não foi possível excluir sua conta",
   "go_to_dashboard": "Ir para o painel",
