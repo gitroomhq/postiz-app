@@ -1187,5 +1187,6 @@
   "link_preview_cards": "Schede di anteprima dei link",
   "auto_link_preview": "Schede di anteprima automatiche per i link",
   "auto_link_preview_description": "Nei post di Facebook e LinkedIn senza contenuti multimediali viene generata una scheda di anteprima per il primo link presente nel testo. Per ogni canale, il link è visibile nell'impostazione «URL di anteprima del link», dove puoi modificarlo o cancellarlo per non mostrare alcuna scheda. Si applica ai post creati nell'editor, tramite l'API pubblica o tramite MCP.",
-  "auto_link_preview_note": "Il campo viene compilato automaticamente con il primo link del post. Modifica il link per mostrare un'altra scheda di anteprima o cancellalo per non mostrarne alcuna."
+  "auto_link_preview_note": "Il campo viene compilato automaticamente con il primo link del post. Modifica il link per mostrare un'altra scheda di anteprima o cancellalo per non mostrarne alcuna.",
+  "sign_in_failed_try_again": "Non è stato possibile effettuare l'accesso. L'accesso potrebbe essere scaduto o essere proseguito in un altro browser. Riprova."
 }

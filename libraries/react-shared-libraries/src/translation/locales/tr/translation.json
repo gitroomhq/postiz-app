@@ -1187,5 +1187,6 @@
   "link_preview_cards": "Bağlantı önizleme kartları",
   "auto_link_preview": "Otomatik bağlantı önizleme kartları",
   "auto_link_preview_description": "Medya içermeyen Facebook ve LinkedIn gönderilerinde, gönderi metnindeki ilk bağlantı için bir önizleme kartı oluşturulur. Her kanal bu bağlantıyı “Bağlantı önizleme URL’si” ayarında gösterir. Bağlantıyı burada değiştirebilir veya kartın gösterilmemesi için alanı boş bırakabilirsiniz. Bu özellik düzenleyicide, herkese açık API aracılığıyla ve MCP üzerinden oluşturulan gönderiler için geçerlidir.",
-  "auto_link_preview_note": "Bu alan, gönderideki ilk bağlantıyla otomatik olarak doldurulur. Başka bir önizleme kartı göstermek için bağlantıyı değiştirin. Kartın gösterilmemesi için alanı boş bırakın."
+  "auto_link_preview_note": "Bu alan, gönderideki ilk bağlantıyla otomatik olarak doldurulur. Başka bir önizleme kartı göstermek için bağlantıyı değiştirin. Kartın gösterilmemesi için alanı boş bırakın.",
+  "sign_in_failed_try_again": "Oturumunuz açılamadı. Oturum açma işleminin süresi dolmuş veya işlem başka bir tarayıcıda devam etmiş olabilir. Lütfen tekrar deneyin."
 }

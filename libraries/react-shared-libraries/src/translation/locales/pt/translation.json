@@ -1187,5 +1187,6 @@
   "link_preview_cards": "Cartões de prévia de links",
   "auto_link_preview": "Cartões automáticos de prévia de links",
   "auto_link_preview_description": "Publicações sem mídia no Facebook e no LinkedIn recebem um cartão de prévia para o primeiro link no texto. Cada canal exibe esse link na configuração «URL da prévia do link», onde você pode alterá-lo ou apagar o conteúdo do campo para não exibir nenhum cartão. Isso se aplica a publicações criadas no editor, pela API pública ou pelo MCP.",
-  "auto_link_preview_note": "O campo é preenchido automaticamente com o primeiro link da publicação. Altere o link para exibir outro cartão ou apague o conteúdo do campo para não exibir nenhum cartão."
+  "auto_link_preview_note": "O campo é preenchido automaticamente com o primeiro link da publicação. Altere o link para exibir outro cartão ou apague o conteúdo do campo para não exibir nenhum cartão.",
+  "sign_in_failed_try_again": "Não foi possível iniciar sua sessão. O login pode ter expirado ou continuado em outro navegador. Tente novamente."
 }

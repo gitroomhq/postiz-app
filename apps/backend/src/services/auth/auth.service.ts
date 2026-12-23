@@ -200,7 +200,7 @@ export class AuthService {
     );
     const providerUser = await providerInstance.getUser(providerToken);
 
-    if (!providerUser) {
+    if (!providerUser || !providerUser.id) {
       throw new Error('Invalid provider token');
     }
 
@@ -559,14 +559,15 @@ export class AuthService {
       !redirectUri?.endsWith('/auth/oauth-mobile-callback') &&
       (!state || state !== stateCookie)
     ) {
-      throw new Error('Invalid state');
+      // the callback opened in another browser, or too late
+      throw new HttpException('Sign-in expired, please sign in again', 400);
     }
 
     const providerInstance = this._providerManager.getProvider(provider);
     const token = await providerInstance.getToken(code, redirectUri);
-    const user = await providerInstance.getUser(token);
-    if (!user) {
-      throw new Error('Invalid user');
+    const user = !!token && (await providerInstance.getUser(token));
+    if (!user || !user.id) {
+      throw new HttpException('Sign-in expired, please sign in again', 400);
     }
     const checkExists = await this._userService.getUserByProvider(
       user.id,

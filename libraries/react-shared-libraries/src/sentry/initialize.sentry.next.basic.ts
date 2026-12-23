@@ -18,6 +18,10 @@ export const initializeSentryBasic = (environment: string, dsn: string, extensio
     /^MetaMask extension not found$/i,
     /^undefined is not an object \(evaluating '\w+\.progress'\)$/i,
     /^Cannot read properties of undefined \(reading 'progress'\)$/i,
+    // the Solana mobile adapter never awaits its connect, so it can't be caught
+    /^Found no installed wallet that supports the mobile wallet protocol\.$/i,
+    // injected executors/*.js script, not ours
+    /^Cannot read properties of undefined \(reading 'M_ID'\)$/i,
   ];
 
   // Browser wallet extensions (Phantom, MetaMask, etc.) reject with a plain

@@ -1187,5 +1187,6 @@
   "link_preview_cards": "Thẻ xem trước liên kết",
   "auto_link_preview": "Tự động tạo thẻ xem trước liên kết",
   "auto_link_preview_description": "Đối với bài đăng trên Facebook và LinkedIn không có tệp đa phương tiện, thẻ xem trước sẽ được tạo cho liên kết đầu tiên trong nội dung bài đăng. Trên mỗi kênh, liên kết này hiển thị trong mục cài đặt “URL xem trước liên kết”. Bạn có thể thay đổi URL hoặc xóa URL để không hiển thị thẻ. Tính năng này áp dụng cho các bài đăng được tạo trong trình soạn thảo hoặc thông qua API công khai hay MCP.",
-  "auto_link_preview_note": "URL được tự động điền bằng liên kết đầu tiên trong bài đăng. Hãy thay đổi URL để hiển thị thẻ khác hoặc xóa URL để không hiển thị thẻ."
+  "auto_link_preview_note": "URL được tự động điền bằng liên kết đầu tiên trong bài đăng. Hãy thay đổi URL để hiển thị thẻ khác hoặc xóa URL để không hiển thị thẻ.",
+  "sign_in_failed_try_again": "Không thể đăng nhập. Phiên đăng nhập có thể đã hết hạn hoặc tiếp tục trong một trình duyệt khác. Vui lòng thử lại."
 }

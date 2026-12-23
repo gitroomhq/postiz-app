@@ -43,34 +43,60 @@ type Inputs = {
   provider: string;
 };
 export function Register() {
+  const t = useT();
   const getQuery = useSearchParams();
   const fetch = useFetch();
   const [provider] = useState(getQuery?.get('provider')?.toUpperCase());
   const [code, setCode] = useState(getQuery?.get('code') || '');
   const [state] = useState(getQuery?.get('state') || '');
   const [show, setShow] = useState(false);
+  const [failed, setFailed] = useState(false);
   useEffect(() => {
     if (provider && code) {
       load();
     }
   }, []);
   const load = useCallback(async () => {
-    const { token } = await (
-      await fetch(`/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`, {
-        method: 'POST',
-        body: JSON.stringify({
-          code,
-          state,
-        }),
-      })
-    ).json();
-    if (token) {
-      setCode(token);
-      setShow(true);
+    try {
+      const response = await fetch(
+        `/auth/oauth/${provider?.toUpperCase() || 'LOCAL'}/exists`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            code,
+            state,
+          }),
+        }
+      );
+      if (!response.ok) {
+        setFailed(true);
+        return;
+      }
+      const { token } = await response.json();
+      if (token) {
+        setCode(token);
+        setShow(true);
+      }
+    } catch (err) {
+      setFailed(true);
     }
   }, [provider, code]);
   if (!code && !provider) {
     return <RegisterAfter token="" provider="LOCAL" />;
+  }
+  if (failed) {
+    return (
+      <div className="text-center">
+        {t(
+          'sign_in_failed_try_again',
+          'We could not sign you in. The sign-in may have expired or continued in another browser. Please try again.'
+        )}
+        <br />
+        <Link className="underline hover:font-bold" href="/auth/login">
+          {t('sign_in', 'Sign In')}
+        </Link>
+      </div>
+    );
   }
   if (!show) {
     return <LoadingComponent />;

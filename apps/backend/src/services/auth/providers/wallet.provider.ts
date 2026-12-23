@@ -2,7 +2,6 @@ import {
   AuthProvider,
   AuthProviderAbstract,
 } from '@gitroom/backend/services/auth/providers.interface';
-import { randomBytes } from 'crypto';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import bs58 from 'bs58';
 import nacl from 'tweetnacl';
@@ -29,15 +28,16 @@ function hexToUint8Array(hex) {
 
 @AuthProvider({ provider: 'WALLET' })
 export class WalletProvider extends AuthProviderAbstract {
-  async generateLink(params: { publicKey: string }) {
+  // the wallet signs the state nonce, which pairs with the oauth_state cookie
+  // set by /auth/oauth/WALLET and lives as long as it
+  async generateLink(params: { publicKey: string; state: string }) {
     if (!params.publicKey) {
       return;
     }
 
-    const challenge = randomBytes(32).toString('hex');
-    await ioRedis.set(`wallet:${params.publicKey}`, challenge, 'EX', 60);
+    await ioRedis.set(`wallet:${params.publicKey}`, params.state, 'EX', 600);
 
-    return challenge;
+    return params.state;
   }
 
   async getToken(code: string, _redirectUri?: string) {
@@ -67,20 +67,19 @@ export class WalletProvider extends AuthProviderAbstract {
       return '';
     }
 
-    return code;
+    await ioRedis.del(`wallet:${publicKey}`);
+
+    return publicKey;
   }
 
-  async getUser(providerToken: string) {
-    if ((await this.getToken(providerToken)) === '') {
+  // the public key comes from getToken, which checked the signature
+  async getUser(publicKey: string) {
+    if (bs58.decodeUnsafe(publicKey)?.length !== 32) {
       return {
         id: '',
         email: '',
       };
     }
-
-    const { publicKey } = JSON.parse(
-      Buffer.from(providerToken, 'base64').toString()
-    );
 
     return {
       id: String(`wallet_${publicKey}`),
