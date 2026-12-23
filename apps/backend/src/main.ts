@@ -20,6 +20,7 @@ import { HttpExceptionFilter } from '@gitroom/nestjs-libraries/services/exceptio
 import { ConfigurationChecker } from '@gitroom/helpers/configuration/configuration.checker';
 import { startMcp } from '@gitroom/nestjs-libraries/chat/start.mcp';
 import { trustedOrigins } from '@gitroom/backend/services/auth/auth.middleware';
+import { hasMoreArrayItemsThan } from '@gitroom/helpers/utils/array.items.limit';
 
 async function start() {
   const app = await NestFactory.create(AppModule, {
@@ -70,6 +71,15 @@ async function start() {
 
   app.use(['/copilot/{*splat}', '/posts'], (req: any, res: any, next: any) => {
     json({ limit: '50mb' })(req, res, next);
+  });
+
+  // Refused before CopilotKit validates it, see MAX_REQUEST_ARRAY_ITEMS.
+  // Attachments are strings and don't count.
+  app.use('/copilot/{*splat}', (req: any, res: any, next: any) => {
+    if (hasMoreArrayItemsThan(req.body)) {
+      return res.status(413).json({ message: 'Too many items in the request' });
+    }
+    next();
   });
 
   // Meta delivers many comments in one automation webhook: the bytes are
