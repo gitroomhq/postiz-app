@@ -198,6 +198,15 @@ export class PostsService {
     return this._postRepository.getPostTimeline(postId, orgId);
   }
 
+  // Whether the post is on a channel of one of these providers
+  async isPostOfProviders(orgId: string, postId: string, providers: string[]) {
+    const post = await this._postRepository.getPostTimeline(postId, orgId);
+    return (
+      !!post?.integration &&
+      providers.includes(post.integration.providerIdentifier)
+    );
+  }
+
   async updateReleaseId(orgId: string, postId: string, releaseId: string) {
     const post = await this._postRepository.getPostById(postId, orgId);
 
@@ -636,11 +645,17 @@ export class PostsService {
     return this._postRepository.getPosts(orgId, query);
   }
 
-  async getPostsPage(orgId: string, query: GetPostsDto, pageSize: number) {
+  async getPostsPage(
+    orgId: string,
+    query: GetPostsDto,
+    pageSize: number,
+    providers?: string[]
+  ) {
     const rows = await this._postRepository.getPosts(
       orgId,
       query,
-      !!query.includeAttachments
+      !!query.includeAttachments,
+      providers
     );
     const all = !query.includeAttachments
       ? rows

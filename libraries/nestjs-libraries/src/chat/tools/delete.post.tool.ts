@@ -4,14 +4,16 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 
 @Injectable()
 export class DeletePostTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'deletePostTool';
+  perPlatform = true;
   optionalOnSelfHosted = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'deletePostTool',
       mcp: {
@@ -47,6 +49,17 @@ If the post cannot be deleted, the result contains output.errors explaining why.
         const organizationId = JSON.parse(
           (context?.requestContext as any)?.get('organization') as string
         ).id;
+
+        if (
+          platform &&
+          !(await this._postsService.isPostOfProviders(
+            organizationId,
+            inputData.id,
+            platform.providers
+          ))
+        ) {
+          return { output: { errors: 'Post not found' } };
+        }
 
         const [post] = await this._postsService.getPostsRecursively(
           inputData.id,

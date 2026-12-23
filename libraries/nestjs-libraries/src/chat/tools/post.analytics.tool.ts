@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { ANALYTICS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/analytics.widget';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -14,9 +15,10 @@ dayjs.extend(utc);
 export class PostAnalyticsTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'postAnalyticsTool';
+  perPlatform = true;
   optionalOnSelfHosted = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'postAnalyticsTool',
       mcp: {
@@ -137,6 +139,17 @@ If the post is published but Postiz does not know its id on the platform, the re
         const organizationId = JSON.parse(
           (context?.requestContext as any)?.get('organization') as string
         ).id;
+
+        if (
+          platform &&
+          !(await this._postsService.isPostOfProviders(
+            organizationId,
+            inputData.id,
+            platform.providers
+          ))
+        ) {
+          return { output: { errors: 'Post not found' } };
+        }
 
         const [analytics, post] = await Promise.all([
           this._postsService.checkPostAnalytics(

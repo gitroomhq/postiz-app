@@ -7,7 +7,11 @@ import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/po
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { Integration } from '@prisma/client';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { POSTS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -70,8 +74,9 @@ export class IntegrationSchedulePostTool implements AgentToolInterface {
     private _integrationService: IntegrationService
   ) {}
   name = 'integrationSchedulePostTool';
+  perPlatform = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'schedulePostTool',
       mcp: {
@@ -205,16 +210,29 @@ If validation fails, the result contains output.errors describing what to fix; t
         const finalOutput = [];
 
         const integrations = {} as Record<string, Integration>;
-        for (const platform of inputData.socialPost) {
-          integrations[platform.integrationId] =
+        for (const post of inputData.socialPost) {
+          integrations[post.integrationId] =
             await this._integrationService.getIntegrationById(
               organizationId,
-              platform.integrationId
+              post.integrationId
             );
+
+          if (
+            !onPlatform(
+              platform,
+              integrations[post.integrationId]?.providerIdentifier
+            )
+          ) {
+            return {
+              output: {
+                errors: `Integration with id ${post.integrationId} not found`,
+              },
+            };
+          }
 
           // Same server-side validation as the dashboard / public API
           // (settings DTO + media checkValidity + empty / too-long content).
-          const settings = platform.settings.reduce(
+          const settings = post.settings.reduce(
             (acc: AllProvidersSettings, s: { key: string; value: any }) => ({
               ...acc,
               [s.key]: s.value,
@@ -226,9 +244,9 @@ If validation fails, the result contains output.errors describing what to fix; t
             organizationId,
             [
               {
-                integration: { id: platform.integrationId },
+                integration: { id: post.integrationId },
                 settings,
-                value: platform.postsAndComments.map((p: any) => ({
+                value: post.postsAndComments.map((p: any) => ({
                   content: p.content,
                   image: (p.attachments || []).map(toMedia),
                 })),
@@ -244,7 +262,7 @@ If validation fails, the result contains output.errors describing what to fix; t
             };
           }
 
-          if (platform.type !== 'draft') {
+          if (post.type !== 'draft') {
             if (!validation.valid) {
               return {
                 output: {
@@ -289,15 +307,17 @@ If validation fails, the result contains output.errors describing what to fix; t
               {
                 integration,
                 group: makeId(10),
-                settings: post.settings.reduce(
-                  (acc: AllProvidersSettings, s: { key: string; value: any }) => ({
-                    ...acc,
-                    [s.key]: s.value,
-                  }),
-                  {
-                    __type: integration.providerIdentifier,
-                  } as AllProvidersSettings
-                ),
+                settings: {
+                  ...post.settings.reduce(
+                    (acc: AllProvidersSettings, s: { key: string; value: any }) => ({
+                      ...acc,
+                      [s.key]: s.value,
+                    }),
+                    {} as AllProvidersSettings
+                  ),
+                  // always the channel's own, whatever the caller passed
+                  __type: integration.providerIdentifier,
+                } as AllProvidersSettings,
                 value: post.postsAndComments.map((p: any) => ({
                   content: p.content,
                   id: makeId(10),

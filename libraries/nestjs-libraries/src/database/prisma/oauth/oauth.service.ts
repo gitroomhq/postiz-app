@@ -10,6 +10,7 @@ import { createHash } from 'crypto';
 import { OAuthApp } from '@prisma/client';
 import type { SelfHostedInstance } from '@gitroom/nestjs-libraries/chat/mcp.relay.service';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
+import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 
 const openAiOAuthClientId = () =>
   process.env.OPENAI_OAUTH_CLIENT_ID?.trim();
@@ -87,7 +88,8 @@ const browserSchemes = [
 export class OAuthService {
   constructor(
     private _oauthRepository: OAuthRepository,
-    private _mediaService: MediaService
+    private _mediaService: MediaService,
+    private _integrationManager: IntegrationManager
   ) {}
 
   async getApp(orgId: string) {
@@ -323,6 +325,33 @@ export class OAuthService {
     ].join(' ');
   }
 
+  // The platform of a single-platform MCP endpoint (RFC 8707 resource, for
+  // example <backend>/mcp-oauth-dynamic-linkedin), which its token is limited
+  // to. An endpoint that doesn't exist is refused, never read as no limit
+  resourcePlatform(resource?: string) {
+    let path: string;
+    try {
+      path = new URL(resource!).pathname;
+    } catch {
+      return undefined;
+    }
+
+    const [, identifier] =
+      path.match(/\/mcp-oauth-(?:dynamic|claude)-([^/]*)\/*$/i) || [];
+    if (identifier === undefined) {
+      return undefined;
+    }
+
+    const platform = this._integrationManager
+      .getPlatforms()
+      .find((p) => p.identifier === identifier.toLowerCase());
+    if (!platform) {
+      throw new HttpException('Invalid resource', HttpStatus.BAD_REQUEST);
+    }
+
+    return platform;
+  }
+
   // Only MCP connections can be relayed to an instance: dynamically registered
   // clients (registration is only advertised to MCP clients), the ChatGPT app,
   // or a client asking for one of the /mcp-oauth resources (RFC 8707). Apps
@@ -332,7 +361,8 @@ export class OAuthService {
     app: Pick<OAuthApp, 'clientId' | 'dynamic'>,
     resource?: string
   ) {
-    if (!selfHostedRelayEnabled()) {
+    // an instance can't limit a connection to a platform
+    if (!selfHostedRelayEnabled() || this.resourcePlatform(resource)) {
       return false;
     }
     if (app.dynamic || app.clientId === openAiOAuthClientId()) {
@@ -467,7 +497,8 @@ export class OAuthService {
       codeChallenge?: string;
       codeChallengeMethod?: string;
       redirectUri?: string;
-    }
+    },
+    platform?: string
   ) {
     const code = makeSecureId(32);
     const encryptedCode = AuthService.fixedEncryption(code);
@@ -482,6 +513,7 @@ export class OAuthService {
       codeChallenge: pkce?.codeChallenge,
       codeChallengeMethod: pkce?.codeChallengeMethod,
       redirectUri: pkce?.redirectUri,
+      platform,
     });
 
     return code;
@@ -843,8 +875,17 @@ export class OAuthService {
     return { ...authorization, role: membership.role };
   }
 
-  async getOrgByOAuthToken(token: string) {
-    return this.findActiveAuthorization(AuthService.fixedEncryption(token));
+  // A token limited to a platform only opens the MCP endpoints of that
+  // platform: not the full ones, and not the public API
+  async getOrgByOAuthToken(token: string, platform?: string) {
+    const authorization = await this.findActiveAuthorization(
+      AuthService.fixedEncryption(token)
+    );
+    if (authorization?.platform && authorization.platform !== platform) {
+      return null;
+    }
+
+    return authorization;
   }
 
   async getUserInfo(authorization?: string) {
@@ -870,7 +911,9 @@ export class OAuthService {
       return this.getSelfHostedUserInfo(token);
     }
 
-    const authorizationRecord = await this.getOrgByOAuthToken(token);
+    const authorizationRecord = await this.findActiveAuthorization(
+      AuthService.fixedEncryption(token)
+    );
     if (!authorizationRecord) {
       throw new HttpException(
         { error: 'invalid_token', error_description: 'Token is invalid or revoked' },

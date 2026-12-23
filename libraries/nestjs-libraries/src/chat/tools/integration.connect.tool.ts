@@ -3,8 +3,14 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { HttpException, Injectable } from '@nestjs/common';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
-import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  IntegrationManager,
+  SocialPlatform,
+} from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
 
 @Injectable()
 export class IntegrationConnectTool implements AgentToolInterface {
@@ -13,9 +19,21 @@ export class IntegrationConnectTool implements AgentToolInterface {
     private _integrationManager: IntegrationManager
   ) {}
   name = 'integrationConnectTool';
+  perPlatform = true;
   optionalOnSelfHosted = true;
 
-  run() {
+  // a platform can have no provider that connects with a link
+  available(platform?: SocialPlatform) {
+    return !platform || !!this.linkable(platform).length;
+  }
+
+  private linkable(platform?: SocialPlatform) {
+    return this._integrationManager
+      .getLinkableSocialsIntegrations()
+      .filter((p) => onPlatform(platform, p));
+  }
+
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'integrationConnectTool',
       mcp: {
@@ -40,9 +58,7 @@ If the URL cannot be created, the result contains output.errors explaining why.
         platform: z
           .string()
           .describe(
-            `platform identifier (${this._integrationManager
-              .getLinkableSocialsIntegrations()
-              .join(', ')})`
+            `platform identifier (${this.linkable(platform).join(', ')})`
           ),
         redirectUrl: z
           .string()
@@ -69,6 +85,10 @@ If the URL cannot be created, the result contains output.errors explaining why.
         const organizationId = JSON.parse(
           (context?.requestContext as any)?.get('organization') as string
         ).id;
+
+        if (!onPlatform(platform, inputData.platform)) {
+          return { output: { errors: 'Integration not allowed' } };
+        }
 
         try {
           return {

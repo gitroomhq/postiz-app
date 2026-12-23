@@ -5,16 +5,21 @@ import { Injectable } from '@nestjs/common';
 import {
   IntegrationManager,
   socialIntegrationList,
+  SocialPlatform,
 } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { getValidationSchemas } from '@gitroom/nestjs-libraries/chat/validation.schemas.helper';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
 
 @Injectable()
 export class IntegrationValidationTool implements AgentToolInterface {
   constructor(private _integrationManager: IntegrationManager) {}
   name = 'integrationSchema';
+  perPlatform = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'integrationSchema',
       description: `Everytime we want to schedule a social media post, we need to understand the schema of the integration.
@@ -40,6 +45,7 @@ export class IntegrationValidationTool implements AgentToolInterface {
           .string()
           .describe(
             `platform identifier (${socialIntegrationList
+              .filter((p) => onPlatform(platform, p.identifier))
               .map((p) => p.identifier)
               .join(', ')})`
           ),
@@ -85,7 +91,9 @@ export class IntegrationValidationTool implements AgentToolInterface {
       execute: async (inputData, context) => {
         checkAuth(inputData, context);
         const integration = socialIntegrationList.find(
-          (p) => p.identifier === inputData.platform
+          (p) =>
+            p.identifier === inputData.platform &&
+            onPlatform(platform, p.identifier)
         )!;
 
         if (!integration) {

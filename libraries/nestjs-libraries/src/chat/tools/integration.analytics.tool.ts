@@ -3,16 +3,21 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { ANALYTICS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/analytics.widget';
 
 @Injectable()
 export class IntegrationAnalyticsTool implements AgentToolInterface {
   constructor(private _integrationService: IntegrationService) {}
   name = 'integrationAnalyticsTool';
+  perPlatform = true;
   optionalOnSelfHosted = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'integrationAnalyticsTool',
       mcp: {
@@ -122,6 +127,21 @@ If the channel is not found, the result contains output.errors.
         const org = JSON.parse(
           (context?.requestContext as any)?.get('organization') as string
         );
+
+        if (
+          platform &&
+          !onPlatform(
+            platform,
+            (
+              await this._integrationService.getIntegrationById(
+                org.id,
+                inputData.id
+              )
+            )?.providerIdentifier
+          )
+        ) {
+          return { output: { errors: 'Invalid integration' } };
+        }
 
         try {
           const analytics = await this._integrationService.checkAnalytics(

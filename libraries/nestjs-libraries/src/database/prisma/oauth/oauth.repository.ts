@@ -166,6 +166,7 @@ export class OAuthRepository {
     codeChallenge?: string;
     codeChallengeMethod?: string;
     redirectUri?: string;
+    platform?: string;
   }) {
     return this._oauthAuth.model.oAuthAuthorization.upsert({
       where: {
@@ -184,6 +185,7 @@ export class OAuthRepository {
         codeChallenge: data.codeChallenge || null,
         codeChallengeMethod: data.codeChallengeMethod || null,
         redirectUri: data.redirectUri || null,
+        platform: data.platform || null,
       },
       update: {
         authorizationCode: data.authorizationCode,
@@ -191,6 +193,7 @@ export class OAuthRepository {
         codeChallenge: data.codeChallenge || null,
         codeChallengeMethod: data.codeChallengeMethod || null,
         redirectUri: data.redirectUri || null,
+        platform: data.platform || null,
         accessToken: null,
         revokedAt: null,
       },

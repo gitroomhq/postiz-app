@@ -1161,6 +1161,16 @@ export class IntegrationService {
       return;
     }
 
+    // the plug comes from the settings of the post: it has to be one of the
+    // platform the post was published on
+    if (
+      !this._integrationManager
+        .getInternalPlugs(originalIntegration.providerIdentifier)
+        .internalPlugs.some((p: any) => p.identifier === data.plugName)
+    ) {
+      return;
+    }
+
     const getAllInternalPlugs = this._integrationManager
       .getInternalPlugs(getIntegration.providerIdentifier)
       .internalPlugs.find((p: any) => p.identifier === data.plugName);

@@ -4,14 +4,16 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 
 @Injectable()
 export class PostDateTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'postDateTool';
+  perPlatform = true;
   optionalOnSelfHosted = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'postDateTool',
       mcp: {
@@ -59,6 +61,17 @@ If validation fails, the result contains output.errors describing what to fix; t
         const organizationId = JSON.parse(
           (context?.requestContext as any)?.get('organization') as string
         ).id;
+
+        if (
+          platform &&
+          !(await this._postsService.isPostOfProviders(
+            organizationId,
+            inputData.id,
+            platform.providers
+          ))
+        ) {
+          return { output: { errors: 'Post not found' } };
+        }
 
         try {
           const output = await this._postsService.updatePostDate(

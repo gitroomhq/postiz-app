@@ -79,6 +79,14 @@ export const socialIntegrationList: Array<SocialAbstract & SocialProvider> = [
   // new MastodonCustomProvider(),
 ];
 
+// A platform and the providers of its channels, LinkedIn: linkedin and
+// linkedin-page
+export interface SocialPlatform {
+  identifier: string;
+  name: string;
+  providers: string[];
+}
+
 @Injectable()
 export class IntegrationManager {
   // Both are env-driven so cloud and self-hosted instances can differ:
@@ -263,6 +271,29 @@ export class IntegrationManager {
 
   getAllowedSocialsIntegrations() {
     return socialIntegrationList.map((p) => p.identifier);
+  }
+
+  // The providers grouped by platform: the part before the dash, the same one
+  // that names the task queue of a post
+  getPlatforms(): SocialPlatform[] {
+    return socialIntegrationList.reduce((all, current) => {
+      const identifier = current.identifier.split('-')[0].toLowerCase();
+      const platform = all.find((p) => p.identifier === identifier);
+      if (platform) {
+        platform.providers.push(current.identifier);
+        return all;
+      }
+
+      return [
+        ...all,
+        {
+          identifier,
+          // some names carry the login type on a second line
+          name: current.name.split('\n')[0],
+          providers: [current.identifier],
+        },
+      ];
+    }, [] as SocialPlatform[]);
   }
 
   // Providers that connect with a plain redirect to the platform - nothing to

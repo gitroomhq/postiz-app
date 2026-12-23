@@ -15,6 +15,7 @@ import { CLIPPING_WIDGET_URI, clippingWidgetHtml } from '@gitroom/nestjs-librari
 import { ANALYTICS_WIDGET_URI, analyticsWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/analytics.widget';
 import { POSTS_WIDGET_URI, postsWidgetHtml } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
+import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { McpRelayService } from '@gitroom/nestjs-libraries/chat/mcp.relay.service';
 const fixAcceptHeader = (req: Request) => {
   const value = 'application/json, text/event-stream';
@@ -62,10 +63,15 @@ export const startMcp = async (app: INestApplication) => {
   const oauthService = app.get(OAuthService, { strict: false });
   const loadToolsService = app.get(LoadToolsService, { strict: false });
   const mcpRelayService = app.get(McpRelayService, { strict: false });
+  const integrationManager = app.get(IntegrationManager, { strict: false });
 
-  const resolveAuth = async (token: string) => {
+  // platform: the one of a single-platform endpoint, see oauthResources
+  const resolveAuth = async (token: string, platform?: string) => {
     if (token.startsWith('pos_')) {
-      const authorization = await oauthService.getOrgByOAuthToken(token);
+      const authorization = await oauthService.getOrgByOAuthToken(
+        token,
+        platform
+      );
       if (!authorization) return null;
       return authorization.organization;
     }
@@ -331,7 +337,7 @@ export const startMcp = async (app: INestApplication) => {
   // Every OAuth-protected MCP path is its own RFC 9728 protected resource
   // (the token endpoint ignores the RFC 8707 resource param, so the issuers
   // above cover all of them)
-  const createResourceMiddleware = (mcpPath: string, authorizationServer: string) =>
+  const createResourceMiddleware = (mcpPath: string, authorizationServer: string, platform?: string) =>
     createOAuthMiddleware({
       oauth: {
         resource: new URL(mcpPath, process.env.NEXT_PUBLIC_BACKEND_URL!).toString(),
@@ -340,7 +346,7 @@ export const startMcp = async (app: INestApplication) => {
         validateToken: async (token: string) => {
           const org = token.startsWith('psh_')
             ? await resolveSelfHosted(token)
-            : await resolveAuth(token);
+            : await resolveAuth(token, platform);
           if (!org) {
             return { valid: false, error: 'invalid_token', errorDescription: 'Invalid API Key or OAuth token' };
           }
@@ -356,6 +362,7 @@ export const startMcp = async (app: INestApplication) => {
       middleware: ReturnType<typeof createOAuthMiddleware>;
       mcpServer: MCPServer;
       selfHostedServer?: MCPServer;
+      platform?: string;
     }
   > = {
     // ChatGPT app submission (pre-defined client credentials, no DCR)
@@ -368,6 +375,44 @@ export const startMcp = async (app: INestApplication) => {
     // directory-reviewed, so they get the full toolset (media generation included)
     '/mcp-oauth-dynamic': { middleware: createResourceMiddleware('/mcp-oauth-dynamic', '/mcp-oauth-dynamic'), mcpServer: oauthServer, selfHostedServer },
   };
+
+  // The same two endpoints for every platform (/mcp-oauth-dynamic-linkedin,
+  // /mcp-oauth-claude-linkedin): scheduling and analytics of its channels only.
+  // The tools are built for the platform, and one that can't be limited to it
+  // (media generation, clipping) is left out, so both serve the same tools.
+  // No self-hosted server: an instance can't limit a connection to a platform
+  for (const platform of integrationManager.getPlatforms()) {
+    const platformServer = new MCPServer({
+      name: `Postiz MCP - ${platform.name}`,
+      version: '1.0.0',
+      protocolVersion: '2026-07-28',
+      tools: {
+        ...(await loadToolsService.loadTools(false, platform)),
+        ...(await loadToolsService.loadTools(true, platform)),
+      },
+      appResources: claudeAppResources,
+      resources: withOpenAiMeta(claudeAppResources),
+    });
+
+    // Its own issuer: clients register once per issuer, and a client holds one
+    // token per organization, so connecting a second platform with the same
+    // registration would disconnect the first one
+    const issuerPath = `/mcp-oauth-dynamic-${platform.identifier}`;
+    authorizationServers[issuerPath] = {
+      issuer: new URL(issuerPath, process.env.NEXT_PUBLIC_BACKEND_URL!).toString(),
+      registration: true,
+      refresh: false,
+    };
+
+    for (const path of ['/mcp-oauth-dynamic', '/mcp-oauth-claude']) {
+      const mcpPath = `${path}-${platform.identifier}`;
+      oauthResources[mcpPath] = {
+        middleware: createResourceMiddleware(mcpPath, issuerPath, platform.identifier),
+        mcpServer: platformServer,
+        platform: platform.identifier,
+      };
+    }
+  }
 
   if (process.env.OPENAI_APP_CHALLANGE) {
     app.use('/.well-known/openai-apps-challenge', (req: Request, res: Response) => {
@@ -457,9 +502,11 @@ export const startMcp = async (app: INestApplication) => {
       return;
     }
 
-    // baseUrl is the mount path that matched, e.g. /mcp-oauth-claude
-    const { middleware, mcpServer, selfHostedServer } = oauthResources[req.baseUrl];
-    const url = new URL(req.baseUrl, process.env.NEXT_PUBLIC_BACKEND_URL);
+    // baseUrl is the mount path that matched, e.g. /mcp-oauth-claude (Express
+    // matches any letter case)
+    const mcpPath = req.baseUrl.toLowerCase();
+    const { middleware, mcpServer, selfHostedServer, platform } = oauthResources[mcpPath];
+    const url = new URL(mcpPath, process.env.NEXT_PUBLIC_BACKEND_URL);
 
     const result = await middleware(req, res, url);
     if (!result.proceed) return;
@@ -468,7 +515,7 @@ export const startMcp = async (app: INestApplication) => {
     // a self-hosted connection has no organization here
     const selfHosted = token!.startsWith('psh_');
     const relay = selfHosted ? await resolveSelfHosted(token!) : undefined;
-    const auth = selfHosted ? undefined : await resolveAuth(token!);
+    const auth = selfHosted ? undefined : await resolveAuth(token!, platform);
     if (!auth && !(relay && selfHostedServer)) {
       res.status(401).json({ error: 'invalid_token', error_description: 'Could not resolve organization' });
       return;

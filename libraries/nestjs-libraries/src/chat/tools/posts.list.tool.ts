@@ -3,7 +3,11 @@ import { createTool } from '@mastra/core/tools';
 import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { POSTS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/posts.widget';
 import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
@@ -22,8 +26,9 @@ const parseSettings = (settings: string | null) => {
 export class PostsListTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'postsListTool';
+  perPlatform = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'postsListTool',
       mcp: {
@@ -145,7 +150,8 @@ Pass "includeAttachments": true to also get each post's "attachments" (media alr
               page: inputData.page || 0,
               includeAttachments: inputData.includeAttachments,
             } as any,
-            50
+            50,
+            platform?.providers
           );
 
         return {

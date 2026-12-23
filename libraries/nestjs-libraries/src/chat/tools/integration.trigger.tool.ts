@@ -5,11 +5,15 @@ import { Injectable } from '@nestjs/common';
 import {
   IntegrationManager,
   socialIntegrationList,
+  SocialPlatform,
 } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { RefreshToken } from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { timer } from '@gitroom/helpers/utils/timer';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
 
 @Injectable()
@@ -20,8 +24,9 @@ export class IntegrationTriggerTool implements AgentToolInterface {
     private _refreshIntegrationService: RefreshIntegrationService
   ) {}
   name = 'triggerTool';
+  perPlatform = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'triggerTool',
       description: `Use this to call a provider helper function (a methodName from the integrationSchema callable tools) that fetches provider-specific data needed for settings, like ids or search results.
@@ -69,7 +74,10 @@ export class IntegrationTriggerTool implements AgentToolInterface {
             inputData.integrationId
           );
 
-        if (!getIntegration) {
+        if (
+          !getIntegration ||
+          !onPlatform(platform, getIntegration.providerIdentifier)
+        ) {
           throw new Error(
             'Integration not found, use integrationList to get a valid integration id'
           );

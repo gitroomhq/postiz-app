@@ -5,23 +5,35 @@ import { createTool } from '@mastra/core/tools';
 import { Injectable } from '@nestjs/common';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import z from 'zod';
-import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import {
+  checkAuth,
+  onPlatform,
+} from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 
 @Injectable()
 export class IntegrationListTool implements AgentToolInterface {
   constructor(private _integrationService: IntegrationService) {}
   name = 'integrationList';
+  perPlatform = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'integrationList',
-      description: `This tool list available integrations to schedule posts to. Optionally pass a group id (from the groupList tool) to only list integrations belonging to that group. When reconnectSuggested is true the channel still works, but reconnecting it adds features released after it was connected: tell the user to open the Postiz calendar and click the reconnect marker on the channel's avatar to see what it adds`,
+      description: `This tool list available integrations to schedule posts to. ${
+        // the endpoints of a single platform have no groupList tool
+        platform
+          ? ''
+          : 'Optionally pass a group id (from the groupList tool) to only list integrations belonging to that group. '
+      }When reconnectSuggested is true the channel still works, but reconnecting it adds features released after it was connected: tell the user to open the Postiz calendar and click the reconnect marker on the channel's avatar to see what it adds`,
       inputSchema: z.object({
         group: z
           .string()
           .optional()
           .describe(
-            'Optional group (customer) id from the groupList tool to filter the integrations'
+            platform
+              ? 'Optional group (customer) id to filter the integrations'
+              : 'Optional group (customer) id from the groupList tool to filter the integrations'
           ),
       }),
       mcp: {
@@ -58,6 +70,7 @@ export class IntegrationListTool implements AgentToolInterface {
           output: (
             await this._integrationService.getIntegrationsList(organizationId)
           )
+            .filter((p) => onPlatform(platform, p.providerIdentifier))
             .filter((p) => !inputData.group || p.customer?.id === inputData.group)
             .map((p) => ({
               name: p.customName || p.name,

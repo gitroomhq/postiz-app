@@ -72,6 +72,7 @@ export class OAuthController {
         redirectUrl: app.redirectUrl,
       },
       state: query.state,
+      platform: this._oauthService.resourcePlatform(query.resource)?.name,
       selfHosted,
       selfHostedEmail:
         selfHosted && this._oauthService.selfHostedRequiresEmail(app),
@@ -252,7 +253,8 @@ export class OAuthAuthorizedController {
         codeChallenge: body.code_challenge,
         codeChallengeMethod: body.code_challenge_method,
         redirectUri: body.redirect_uri,
-      })
+      }),
+      this._oauthService.resourcePlatform(body.resource)?.identifier
     );
 
     const redirectUrl = new URL(redirectTarget);

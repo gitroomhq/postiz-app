@@ -1823,6 +1823,7 @@ model OAuthAuthorization {
   codeChallenge       String?
   codeChallengeMethod String?
   redirectUri         String?
+  platform            String?
   revokedAt           DateTime?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
