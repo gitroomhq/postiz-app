@@ -81,7 +81,21 @@ export class BillingController {
   @Post('/apply-discount')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async applyDiscount(@GetOrgFromRequest() org: Organization) {
-    await (await this.provider(org)).applyDiscount(org);
+    try {
+      const applied = await (await this.provider(org)).applyDiscount(org);
+      console.log('billing_apply_discount', {
+        organization_id: org.id,
+        applied: !!applied,
+      });
+      return { applied: !!applied };
+    } catch (err) {
+      console.error(
+        'billing_apply_discount_failed',
+        { organization_id: org.id },
+        err
+      );
+      throw err;
+    }
   }
 
   @Post('/finish-trial')
