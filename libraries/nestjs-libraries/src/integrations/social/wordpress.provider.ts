@@ -239,6 +239,11 @@ export class WordpressProvider
   @Tool({
     description: 'Get list of post types',
     dataSchema: [],
+    mcp: {
+      title: 'List Post Types',
+      name: 'postTypesList',
+      description: 'List the types of content the WordPress site can publish',
+    },
   })
   async postTypes(token: string) {
     const postTypes = await this.wpGet(token, '/wp-json/wp/v2/types');
@@ -267,6 +272,10 @@ export class WordpressProvider
   @Tool({
     description: 'Get list of categories',
     dataSchema: [],
+    mcp: {
+      title: 'List Categories',
+      description: 'List the categories of the WordPress site a post can have',
+    },
   })
   async categoriesList(token: string) {
     const categories = await this.wpGet(
@@ -285,6 +294,10 @@ export class WordpressProvider
   @Tool({
     description: 'Get list of tags',
     dataSchema: [],
+    mcp: {
+      title: 'List Tags',
+      description: 'List the tags of the WordPress site a post can have',
+    },
   })
   async tagsList(token: string) {
     const tags = await this.wpGet(token, '/wp-json/wp/v2/tags?per_page=100');

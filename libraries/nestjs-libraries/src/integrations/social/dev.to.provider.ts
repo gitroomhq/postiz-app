@@ -96,7 +96,15 @@ export class DevToProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'Tag list', dataSchema: [] })
+  @Tool({
+    description: 'Tag list',
+    dataSchema: [],
+    mcp: {
+      title: 'List Tags',
+      name: 'tagsList',
+      description: 'List the DEV tags an article can have',
+    },
+  })
   async tags(token: string) {
     const tags = await (
       await fetch('https://dev.to/api/tags?per_page=1000&page=1', {
@@ -109,7 +117,16 @@ export class DevToProvider extends SocialAbstract implements SocialProvider {
     return tags.map((p: any) => ({ value: p.id, label: p.name }));
   }
 
-  @Tool({ description: 'Organization list', dataSchema: [] })
+  @Tool({
+    description: 'Organization list',
+    dataSchema: [],
+    mcp: {
+      title: 'List Organizations',
+      name: 'organizationsList',
+      description:
+        'List the DEV organizations the user published articles under, to publish an article for one of them',
+    },
+  })
   async organizations(token: string) {
     const orgs = await (
       await fetch('https://dev.to/api/articles/me/all?per_page=1000', {

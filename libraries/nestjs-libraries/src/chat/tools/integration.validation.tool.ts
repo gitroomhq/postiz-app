@@ -22,7 +22,11 @@ export class IntegrationValidationTool implements AgentToolInterface {
   run(platform?: SocialPlatform) {
     return createTool({
       id: 'integrationSchema',
-      description: `Everytime we want to schedule a social media post, we need to understand the schema of the integration.
+      description: platform
+        ? `Use this before scheduling a post, to get the rules, the maximum length and the settings of a ${platform.name} channel.
+         When a setting needs an id, or the post should tag someone, 'tools' names the tools that look it up.
+        `
+        : `Everytime we want to schedule a social media post, we need to understand the schema of the integration.
          This tool helps us get the schema of the integration.
          Sometimes we might get a schema back the requires some id, for that, you can get information from 'tools'
          And use the triggerTool function.
@@ -59,7 +63,16 @@ export class IntegrationValidationTool implements AgentToolInterface {
           settings: z
             .any()
             .describe('List of settings need to be passed to schedule a post'),
-          tools: z
+          tools: platform
+            ? z
+                .array(
+                  z.object({
+                    name: z.string().describe('Name of the tool'),
+                    description: z.string().describe('Description of the tool'),
+                  })
+                )
+                .describe('The tools that look up the ids some settings need')
+            : z
             .array(
               z.object({
                 description: z.string().describe('Description of the tool'),
@@ -114,7 +127,12 @@ export class IntegrationValidationTool implements AgentToolInterface {
             rules: rules[integration.identifier],
             maxLength,
             settings: !schemas ? 'No additional settings required' : schemas,
-            tools: tools[integration.identifier],
+            tools: platform
+              ? this._integrationManager
+                  .getPlatformTools(platform)
+                  .filter((p) => p.providers.includes(integration.identifier))
+                  .map(({ name, description }) => ({ name, description }))
+              : tools[integration.identifier],
           },
         };
       },

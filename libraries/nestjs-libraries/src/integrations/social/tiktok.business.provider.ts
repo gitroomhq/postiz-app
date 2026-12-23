@@ -868,6 +868,10 @@ export class TiktokBusinessProvider
           'Genre to filter the tracks by (for example POP, ROCK, ELECTRONIC), leave empty for all genres',
       },
     ],
+    mcp: {
+      title: 'List Trending Music',
+      optional: ['genre'],
+    },
   })
   async musicSearch(accessToken: string, data: { genre?: string }, id: string) {
     const music = await (
@@ -934,6 +938,9 @@ export class TiktokBusinessProvider
         description: 'Search query for the location',
       },
     ],
+    mcp: {
+      title: 'Search Locations',
+    },
   })
   async locationSearch(accessToken: string, data: { q: string }, id: string) {
     if (!data?.q) {

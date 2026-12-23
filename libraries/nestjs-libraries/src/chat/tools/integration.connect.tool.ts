@@ -5,6 +5,7 @@ import { HttpException, Injectable } from '@nestjs/common';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import {
   IntegrationManager,
+  socialIntegrationList,
   SocialPlatform,
 } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import {
@@ -34,6 +35,15 @@ export class IntegrationConnectTool implements AgentToolInterface {
   }
 
   run(platform?: SocialPlatform) {
+    const multiple = platform
+      ? socialIntegrationList
+          .filter(
+            (p) => p.multiAdd && this.linkable(platform).includes(p.identifier)
+          )
+          .map((p) => p.identifier)
+          .join(', ')
+      : 'Facebook, Instagram, LinkedIn Page and Google My Business';
+
     return createTool({
       id: 'integrationConnectTool',
       mcp: {
@@ -46,10 +56,18 @@ export class IntegrationConnectTool implements AgentToolInterface {
         },
       },
       description: `
-Use this when the user wants to add (connect) a new social media channel to Postiz: an account, a profile, a page or a business page, for example a Facebook Page, a LinkedIn Page or Google My Business.
+${
+  platform
+    ? `Use this when the user wants to add (connect) a new ${platform.name} channel to Postiz.`
+    : 'Use this when the user wants to add (connect) a new social media channel to Postiz: an account, a profile, a page or a business page, for example a Facebook Page, a LinkedIn Page or Google My Business.'
+}
 It returns the URL of a Postiz page. The user opens it in a browser, reads what connecting the channel means, and continues to the platform to sign in and approve the access.
 The channel is added only after the user completes that page, and is listed with the other integrations afterwards. The URL works for one hour.
-For Facebook, Instagram, LinkedIn Page and Google My Business, set allowMultiple to true when the user wants to add several pages, accounts or locations with one sign-in: they can then pick more than one there, up to the channels left in the plan, so list the integrations afterwards to see which were added. Without it one is picked.
+${
+  multiple
+    ? `For ${multiple}, set allowMultiple to true when the user wants to add several pages, accounts or locations with one sign-in: they can then pick more than one there, up to the channels left in the plan, so list the integrations afterwards to see which were added. Without it one is picked.`
+    : 'One sign-in adds one channel.'
+}
 With a redirectUrl the browser is sent to that address once the channel is connected, or with the reason when connecting fails, and the Postiz page names that website before the user continues. Without it a user who is signed in to Postiz lands on their calendar, and anyone else sees a confirmation that the channel is connected.
 It cannot reconnect or refresh an existing channel. Platforms that need an API key, an instance URL, a wallet or the browser extension are added from the Postiz dashboard instead.
 If the URL cannot be created, the result contains output.errors explaining why.
@@ -70,7 +88,11 @@ If the URL cannot be created, the result contains output.errors explaining why.
           .boolean()
           .optional()
           .describe(
-            'Lets one sign-in add several pages, accounts or locations (Facebook, Instagram, LinkedIn Page, Google My Business). Other platforms ignore it. Defaults to false.'
+            platform
+              ? multiple
+                ? `Lets one sign-in add several pages, accounts or locations (${multiple}). Defaults to false.`
+                : 'Has no effect here, leave it out'
+              : 'Lets one sign-in add several pages, accounts or locations (Facebook, Instagram, LinkedIn Page, Google My Business). Other platforms ignore it. Defaults to false.'
           ),
       }),
       outputSchema: z.object({

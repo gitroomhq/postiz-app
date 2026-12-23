@@ -168,12 +168,56 @@ export class IntegrationManager {
     return socialIntegrationList.reduce(
       (all, current) => ({
         ...all,
-        [current.identifier]:
+        // mcp is for getPlatformTools, not for the readers of this list
+        [current.identifier]: (
           Reflect.getMetadata('custom:tool', current.constructor.prototype) ||
-          [],
+          []
+        ).map(({ mcp, ...tool }: any) => tool),
       }),
       {}
     );
+  }
+
+  // The @Tool methods of a platform, each one as a tool of its own. providers
+  // are the ones that have it: instagram-standalone can't search audio
+  getPlatformTools(platform: SocialPlatform) {
+    return socialIntegrationList
+      .filter((p) => platform.providers.includes(p.identifier))
+      .reduce(
+        (all, current) => {
+          for (const { mcp, ...tool } of Reflect.getMetadata(
+            'custom:tool',
+            current.constructor.prototype
+          ) || []) {
+            const name = mcp.name || tool.methodName;
+            const exists = all.find(
+              (p) => p.name === name && p.methodName === tool.methodName
+            );
+            if (exists) {
+              exists.providers.push(current.identifier);
+              continue;
+            }
+
+            all.push({
+              ...tool,
+              ...mcp,
+              name,
+              providers: [current.identifier],
+            });
+          }
+
+          return all;
+        },
+        [] as {
+          name: string;
+          title: string;
+          description: string;
+          dataSchema: { key: string; type: string; description: string }[];
+          methodName: string;
+          optional?: string[];
+          providers: string[];
+        }[]
+      );
   }
 
   // POST /integrations/function runs a provider method by name with the

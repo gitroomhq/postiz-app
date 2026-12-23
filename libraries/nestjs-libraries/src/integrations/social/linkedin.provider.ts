@@ -1316,6 +1316,10 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     dataSchema: [
       { key: 'query', type: 'string', description: 'Company page vanity name' },
     ],
+    mcp: {
+      title: 'Find a Company Page to Mention',
+      name: 'findCompanyPageToMention',
+    },
   })
   override async mention(token: string, data: { query: string }) {
     const { elements } = await (

@@ -98,11 +98,11 @@ export class IntegrationSchedulePostTool implements AgentToolInterface {
 Use this when the user wants to create a draft, scheduled, or immediate social media post on their connected channels, based on the integrationSchema tool.
 Examples of the input shape:
 
-A single LinkedIn post with one comment
+A single ${platform?.name || 'LinkedIn'} post with one comment
 - socialPost array length will be one
 - postsAndComments array length will be two (one for the post, one for the comment)
 
-20 Facebook posts each on individual days without comments
+20 ${platform?.name || 'Facebook'} posts each on individual days without comments
 - socialPost array length will be 20
 - postsAndComments array length will be one
 
@@ -120,7 +120,9 @@ If validation fails, the result contains output.errors describing what to fix; t
               isPremium: z
                 .boolean()
                 .describe(
-                  "If the integration is X, return if it's premium or not"
+                  platform
+                    ? `Whether the ${platform.name} account is a premium one, false if you don't know`
+                    : "If the integration is X, return if it's premium or not"
                 ),
               date: z.string().describe('The date of the post in UTC time'),
               shortLink: z

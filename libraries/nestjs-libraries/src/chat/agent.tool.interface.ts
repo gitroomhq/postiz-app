@@ -16,5 +16,7 @@ export interface AgentToolInterface {
   // platform and must refuse the channels and posts of any other one (see
   // onPlatform). A tool without it is left out of those endpoints
   perPlatform?: boolean;
+  // tools that exist only on the endpoints of a single platform, by name
+  platformTools?(platform: SocialPlatform): Record<string, ToolReturn>;
   run(platform?: SocialPlatform): ToolReturn;
 }

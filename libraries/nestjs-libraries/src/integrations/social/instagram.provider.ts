@@ -1633,6 +1633,10 @@ export class InstagramProvider
         description: 'Either "music" or "original_sound", defaults to "music"',
       },
     ],
+    mcp: {
+      title: 'Search Audio',
+      optional: ['q', 'type'],
+    },
   })
   async audioSearch(
     token: string,
@@ -2045,6 +2049,10 @@ export class InstagramProvider
     dataSchema: [
       { key: 'query', type: 'string', description: 'Exact Instagram username' },
     ],
+    mcp: {
+      title: 'Find an Account to Mention',
+      name: 'findAccountToMention',
+    },
   })
   override async mention(token: string, data: { query: string }, id: string) {
     const [accessToken] = token.split('___');

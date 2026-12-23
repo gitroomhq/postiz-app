@@ -169,7 +169,16 @@ export class MeweProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'Groups', dataSchema: [] })
+  @Tool({
+    description: 'Groups',
+    dataSchema: [],
+    mcp: {
+      title: 'List Groups',
+      name: 'groupsList',
+      description:
+        'List the MeWe groups of the user a post can be published to',
+    },
+  })
   async groups(
     accessToken: string,
     params: any,

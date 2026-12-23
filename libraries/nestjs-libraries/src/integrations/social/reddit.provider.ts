@@ -841,6 +841,12 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
         description: 'Search subreddit by string',
       },
     ],
+    mcp: {
+      title: 'Search Subreddits',
+      name: 'subredditsSearch',
+      description:
+        'Search by name the public subreddits a post can be published to',
+    },
   })
   async subreddits(accessToken: string, data: any) {
     // A pasted "r/name" or reddit.com/r/name URL: search by the name alone (the
@@ -951,6 +957,12 @@ export class RedditProvider extends SocialAbstract implements SocialProvider {
           'Search flairs and restrictions by subreddit key should be "/r/[name]"',
       },
     ],
+    mcp: {
+      title: 'Get Subreddit Rules',
+      name: 'subredditRestrictions',
+      description:
+        'Get the flairs of a subreddit, whether one is required, and the kinds of posts it allows',
+    },
   })
   async restrictions(accessToken: string, data: { subreddit: string }) {
     const {

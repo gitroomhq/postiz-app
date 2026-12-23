@@ -114,12 +114,28 @@ export class HashnodeProvider extends SocialAbstract implements SocialProvider {
     return tags.map((tag) => ({ value: tag.objectID, label: tag.name }));
   }
 
-  @Tool({ description: 'Tags', dataSchema: [] })
+  @Tool({
+    description: 'Tags',
+    dataSchema: [],
+    mcp: {
+      title: 'List Tags',
+      description: 'List the Hashnode tags an article can have',
+    },
+  })
   tagsList() {
     return tags;
   }
 
-  @Tool({ description: 'Publications', dataSchema: [] })
+  @Tool({
+    description: 'Publications',
+    dataSchema: [],
+    mcp: {
+      title: 'List Publications',
+      name: 'publicationsList',
+      description:
+        'List the Hashnode publications of the user an article can be published to',
+    },
+  })
   async publications(accessToken: string) {
     const {
       data: {

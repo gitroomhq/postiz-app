@@ -25,14 +25,15 @@ export class LoadToolsService {
 
   // With a platform: only the tools that can be limited to it, limited to it
   async loadTools(mcpOnly = false, platform?: SocialPlatform) {
+    const tools = toolList
+      .map(
+        (p) => this._moduleRef.get(p, { strict: false }) as AgentToolInterface
+      )
+      .filter((p) => !!p.mcpOnly === mcpOnly);
+
     return (
       await Promise.all<{ name: string; tool: any }>(
-        toolList
-          .map(
-            (p) =>
-              this._moduleRef.get(p, { strict: false }) as AgentToolInterface
-          )
-          .filter((p) => !!p.mcpOnly === mcpOnly)
+        tools
           .filter((p) => !platform || p.perPlatform)
           .filter((p) => !p.available || p.available(platform))
           .map(async (p) => ({
@@ -45,7 +46,12 @@ export class LoadToolsService {
         ...all,
         [current.name]: current.tool,
       }),
-      {} as Record<string, any>
+      (platform
+        ? Object.assign(
+            {},
+            ...tools.map((p) => p.platformTools?.(platform) || {})
+          )
+        : {}) as Record<string, any>
     );
   }
 

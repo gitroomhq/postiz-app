@@ -475,6 +475,12 @@ export class LemmyProvider extends SocialAbstract implements SocialProvider {
         description: 'Keyword to search for',
       },
     ],
+    mcp: {
+      title: 'Search Communities',
+      name: 'communitiesSearch',
+      description:
+        'Search by keyword the Lemmy communities a post can be published to',
+    },
   })
   async subreddits(
     accessToken: string,

@@ -340,6 +340,12 @@ export class FarcasterProvider
   @Tool({
     description: 'Search channels',
     dataSchema: [{ key: 'word', type: 'string', description: 'Search word' }],
+    mcp: {
+      title: 'Search Channels',
+      name: 'channelsSearch',
+      description:
+        'Search the Farcaster channels a cast can be posted to',
+    },
   })
   async subreddits(
     accessToken: string,
