@@ -30,7 +30,13 @@ export class PostAttachmentsTool implements AgentToolInterface {
           openWorldHint: false,
         },
       },
-      description: `
+      description: platform
+        ? `Replaces the attachments (media) of an existing ${platform.name} post (scheduled or draft) that was not published yet, by the "id" of the post.
+Only the attachments change - the content, the settings and the publish date stay exactly as they are.
+The list replaces all the existing attachments: anything that is not in it is removed, and an empty list removes all of them.
+Only the attachments of the main post are changed, the attachments of its comments stay as they are.
+If validation fails, the result contains output.errors describing what is wrong.`
+        : `
 Replace the attachments (media) of an existing post (scheduled or draft) that was NOT published yet.
 Only the attachments change - the content, the settings and the publish date stay exactly as they are.
 Find the post first (list your posts) and pass its "id" here.
@@ -45,7 +51,9 @@ If validation fails, the result contains output.errors describing what to fix; t
         attachments: z
           .array(attachment)
           .describe(
-            'The full new list of media of the post, an empty list removes all of it: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
+            platform
+              ? 'The full new list of media of the post, an empty list removes all of it: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
+              : 'The full new list of media of the post, an empty list removes all of it: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
           ),
       }),
       outputSchema: z.object({

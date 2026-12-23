@@ -94,15 +94,30 @@ export class IntegrationSchedulePostTool implements AgentToolInterface {
           },
         },
       },
-      description: `
-Use this when the user wants to create a draft, scheduled, or immediate social media post on their connected channels, based on the integrationSchema tool.
+      description: platform
+        ? `Creates draft, scheduled or immediate posts on the connected ${platform.name} channels.
 Examples of the input shape:
 
-A single ${platform?.name || 'LinkedIn'} post with one comment
+A single ${platform.name} post with one comment
 - socialPost array length will be one
 - postsAndComments array length will be two (one for the post, one for the comment)
 
-20 ${platform?.name || 'Facebook'} posts each on individual days without comments
+20 ${platform.name} posts each on individual days without comments
+- socialPost array length will be 20
+- postsAndComments array length will be one
+
+The settings of each post follow the settings schema of its channel. Existing posts are not updated or deleted.
+On success, each item in output contains a previewUrl, a page that shows the post.
+If validation fails, the result contains output.errors describing what is wrong.`
+        : `
+Use this when the user wants to create a draft, scheduled, or immediate social media post on their connected channels, based on the integrationSchema tool.
+Examples of the input shape:
+
+A single LinkedIn post with one comment
+- socialPost array length will be one
+- postsAndComments array length will be two (one for the post, one for the comment)
+
+20 Facebook posts each on individual days without comments
 - socialPost array length will be 20
 - postsAndComments array length will be one
 
@@ -121,19 +136,23 @@ If validation fails, the result contains output.errors describing what to fix; t
                 .boolean()
                 .describe(
                   platform
-                    ? `Whether the ${platform.name} account is a premium one, false if you don't know`
+                    ? `Whether the ${platform.name} account is a premium one, false when unknown`
                     : "If the integration is X, return if it's premium or not"
                 ),
               date: z.string().describe('The date of the post in UTC time'),
               shortLink: z
                 .boolean()
                 .describe(
-                  'If the post has a link inside, we can ask the user if they want to add a short link'
+                  platform
+                    ? 'Whether the links inside the post are shortened'
+                    : 'If the post has a link inside, we can ask the user if they want to add a short link'
                 ),
               type: z
                 .enum(['draft', 'schedule', 'now'])
                 .describe(
-                  'The type of the post, if we pass now, we should pass the current date also'
+                  platform
+                    ? 'draft, schedule, or now to publish immediately, with the current date as the date'
+                    : 'The type of the post, if we pass now, we should pass the current date also'
                 ),
               postsAndComments: z
                 .array(
@@ -141,12 +160,16 @@ If validation fails, the result contains output.errors describing what to fix; t
                     content: z
                       .string()
                       .describe(
-                        "The content of the post, HTML, Each line must be wrapped in <p> here is the possible tags: h1, h2, h3, u, strong, li, ul, p (you can't have u and strong together), img (<img src=\"...\">) only when the integration rules say pictures go inside the content, and span only for a mention in the exact format given by a mention tool from the integrationSchema tools"
+                        platform
+                          ? 'The content of the post in HTML, with each line wrapped in <p>. Supported tags: h1, h2, h3, u, strong, li, ul, p (u and strong cannot be combined), img (<img src="...">) for channels whose rules say pictures go inside the content, and span only for a mention, in the exact format given by the mention lookup of the channel'
+                          : "The content of the post, HTML, Each line must be wrapped in <p> here is the possible tags: h1, h2, h3, u, strong, li, ul, p (you can't have u and strong together), img (<img src=\"...\">) only when the integration rules say pictures go inside the content, and span only for a mention in the exact format given by a mention tool from the integrationSchema tools"
                       ),
                     attachments: z
                       .array(attachment)
                       .describe(
-                        'The media of the post: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
+                        platform
+                          ? 'The media of the post: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
+                          : 'The media of the post: either an uploaded media URL string, or { path, alt?, thumbnail?, thumbnailTimestamp? } where path is the uploaded media URL, alt is its alt text, thumbnail is the path of an uploaded jpeg/png (returned by uploadFromUrlTool) used as the video thumbnail / cover, and thumbnailTimestamp is the video frame to use as the cover, in milliseconds'
                       ),
                   })
                 )
@@ -162,12 +185,16 @@ If validation fails, the result contains output.errors describing what to fix; t
                     value: z
                       .any()
                       .describe(
-                        'Value of the key, always prefer the id then label if possible. When the settings schema says a field is an id, pass the id returned by the channel tools, never the display label'
+                        platform
+                          ? 'Value of the key. A field the settings schema describes as an id takes the id, not the display label'
+                          : 'Value of the key, always prefer the id then label if possible. When the settings schema says a field is an id, pass the id returned by the channel tools, never the display label'
                       ),
                   })
                 )
                 .describe(
-                  'This relies on the integrationSchema tool to get the settings [input:settings]'
+                  platform
+                    ? 'The settings of the channel, as described by its settings schema'
+                    : 'This relies on the integrationSchema tool to get the settings [input:settings]'
                 ),
             })
           )
@@ -182,7 +209,9 @@ If validation fails, the result contains output.errors describing what to fix; t
               previewUrl: z
                 .string()
                 .describe(
-                  'Public preview page of the created post, share it with the user'
+                  platform
+                    ? 'Public preview page of the created post'
+                    : 'Public preview page of the created post, share it with the user'
                 ),
               integrationName: z.string().optional(),
               platform: z.string().optional(),

@@ -217,7 +217,7 @@ export class WhopProvider extends SocialAbstract implements SocialProvider {
         {
           key: 'id',
           type: 'string',
-          description: 'The id of the company, from the companiesList tool',
+          description: 'The id of the company',
         },
       ],
     },

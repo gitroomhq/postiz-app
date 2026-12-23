@@ -35,7 +35,13 @@ export class IntegrationAnalyticsTool implements AgentToolInterface {
           },
         },
       },
-      description: `
+      description: platform
+        ? `Returns the analytics of one ${platform.name} channel (integration) for the last days, for example followers, impressions and engagement, by the "id" of the channel.
+The metrics differ per channel type - each one has a "label" and a list of data points.
+The data is loaded from ${platform.name} and kept for up to an hour, so calling again within the hour returns the same numbers.
+An empty list means there are no analytics for this channel or period, or the channel has to be reconnected.
+If the channel is not found, the result contains output.errors.`
+        : `
 Get the analytics of one channel (integration) for the last days, for example followers, impressions and engagement (the same data as the "Channel Analytics" API endpoint).
 Pass the channel "id" from the integrationList tool.
 The metrics differ per platform - each one has a "label" and a list of data points.

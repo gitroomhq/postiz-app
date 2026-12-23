@@ -23,9 +23,7 @@ export class IntegrationValidationTool implements AgentToolInterface {
     return createTool({
       id: 'integrationSchema',
       description: platform
-        ? `Use this before scheduling a post, to get the rules, the maximum length and the settings of a ${platform.name} channel.
-         When a setting needs an id, or the post should tag someone, 'tools' names the tools that look it up.
-        `
+        ? `Returns the rules, the maximum length and the settings schema of a ${platform.name} channel, which a post has to follow. 'tools' lists the lookups that return the ids some settings and mentions need.`
         : `Everytime we want to schedule a social media post, we need to understand the schema of the integration.
          This tool helps us get the schema of the integration.
          Sometimes we might get a schema back the requires some id, for that, you can get information from 'tools'
@@ -44,7 +42,11 @@ export class IntegrationValidationTool implements AgentToolInterface {
       inputSchema: z.object({
         isPremium: z
           .boolean()
-          .describe('is this the user premium? if not, set to false'),
+          .describe(
+            platform
+              ? `Whether the ${platform.name} account is a premium one, false when unknown`
+              : 'is this the user premium? if not, set to false'
+          ),
         platform: z
           .string()
           .describe(

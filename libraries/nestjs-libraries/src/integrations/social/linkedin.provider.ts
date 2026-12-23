@@ -1319,6 +1319,8 @@ export class LinkedinProvider extends SocialAbstract implements SocialProvider {
     mcp: {
       title: 'Find a Company Page to Mention',
       name: 'findCompanyPageToMention',
+      description:
+        'Find a company page to tag by its exact vanity name (the part after linkedin.com/company/). In the post content a mention is written as <span data-mention-id="{id}" data-mention-label="{label}">@{label}</span>',
     },
   })
   override async mention(token: string, data: { query: string }) {

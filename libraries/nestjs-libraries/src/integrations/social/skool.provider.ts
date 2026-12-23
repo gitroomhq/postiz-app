@@ -175,7 +175,7 @@ export class SkoolProvider extends SocialAbstract implements SocialProvider {
         {
           key: 'id',
           type: 'string',
-          description: 'The id of the group, from the groupsList tool',
+          description: 'The id of the group',
         },
       ],
     },

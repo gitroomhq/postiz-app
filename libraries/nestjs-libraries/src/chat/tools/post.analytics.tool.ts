@@ -36,7 +36,12 @@ export class PostAnalyticsTool implements AgentToolInterface {
           },
         },
       },
-      description: `
+      description: platform
+        ? `Returns the analytics of one published ${platform.name} post, for example views, likes and comments, by the "id" of the post. A post created for several channels has a separate id on each channel.
+Each metric has a "label" and a list of data points.
+An empty list means the post was not published yet, has no analytics for this period, or the channel has to be reconnected.
+If the post is not found, or is published but Postiz does not know its id on ${platform.name}, the result contains output.errors.`
+        : `
 Get the analytics of one published post, for example views, likes and comments (the same data as the "Post Analytics" API endpoint).
 Find the post first (list your posts) and pass its "id" here - a post created for several channels has a separate id on each channel.
 The metrics differ per platform - each one has a "label" and a list of data points.

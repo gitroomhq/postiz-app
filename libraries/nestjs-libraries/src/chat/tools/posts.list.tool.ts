@@ -46,7 +46,13 @@ export class PostsListTool implements AgentToolInterface {
           },
         },
       },
-      description: `
+      description: platform
+        ? `Lists the organization's ${platform.name} posts whose publish date is between two dates, whatever their state (scheduled, draft, published, errored), ordered by publish date.
+"startDate" and "endDate" are required (UTC).
+Results are paged, 50 posts per page: "total" is the number of posts in the window, "hasMore" tells if there are more pages and "page" selects one (the first page is 0). The posts widget shows the posts of one page.
+Each item has an "id", its publish date, state, error (for errored posts), note (for published posts, something worth knowing about them), content, channel and current provider settings.
+With "includeAttachments": true each post also has its "attachments" (media already uploaded to Postiz). Their "path", "alt", "thumbnail" and "thumbnailTimestamp" values are accepted as the attachments of a new post, without uploading the media again.`
+        : `
 List the organization's posts scheduled to be published between two dates (the same data as the "List Posts" API endpoint).
 Returns the posts in the window whatever their state (scheduled, draft, published, errored), ordered by publish date.
 "startDate" and "endDate" are required (UTC) - prefer a narrow window (days or weeks) over a wide one.
@@ -76,7 +82,9 @@ Pass "includeAttachments": true to also get each post's "attachments" (media alr
           .boolean()
           .optional()
           .describe(
-            'Set to true to include the attachments of each post (needed to duplicate or mirror a post with its media)'
+            platform
+              ? 'True to include the attachments of each post'
+              : 'Set to true to include the attachments of each post (needed to duplicate or mirror a post with its media)'
           ),
       }),
       outputSchema: z.object({
@@ -124,7 +132,9 @@ Pass "includeAttachments": true to also get each post's "attachments" (media alr
                 )
                 .optional()
                 .describe(
-                  'Only present when "includeAttachments" is true - pass the "path", "alt", "thumbnail" and "thumbnailTimestamp" values to integrationSchedulePostTool to reuse the media'
+                  platform
+                    ? 'Only present when "includeAttachments" is true'
+                    : 'Only present when "includeAttachments" is true - pass the "path", "alt", "thumbnail" and "thumbnailTimestamp" values to integrationSchedulePostTool to reuse the media'
                 ),
             })
           ),

@@ -121,7 +121,7 @@ export class IntegrationTriggerTool implements AgentToolInterface {
           inputSchema: z.object({
             integrationId: z
               .string()
-              .describe('The id of the channel, from the integrationList tool'),
+              .describe('The id of the channel'),
             ...current.dataSchema.reduce(
               (fields, p) => ({
                 ...fields,

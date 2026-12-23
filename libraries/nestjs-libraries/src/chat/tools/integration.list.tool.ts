@@ -20,12 +20,9 @@ export class IntegrationListTool implements AgentToolInterface {
   run(platform?: SocialPlatform) {
     return createTool({
       id: 'integrationList',
-      description: `This tool list available integrations to schedule posts to. ${
-        // the endpoints of a single platform have no groupList tool
-        platform
-          ? ''
-          : 'Optionally pass a group id (from the groupList tool) to only list integrations belonging to that group. '
-      }When reconnectSuggested is true the channel still works, but reconnecting it adds features released after it was connected: tell the user to open the Postiz calendar and click the reconnect marker on the channel's avatar to see what it adds`,
+      description: platform
+        ? `Lists the ${platform.name} channels connected to Postiz that posts can be scheduled to. reconnectSuggested is true for a channel that still works but gets features released after it was connected once it is reconnected, from the reconnect marker on its avatar in the Postiz calendar.`
+        : `This tool list available integrations to schedule posts to. Optionally pass a group id (from the groupList tool) to only list integrations belonging to that group. When reconnectSuggested is true the channel still works, but reconnecting it adds features released after it was connected: tell the user to open the Postiz calendar and click the reconnect marker on the channel's avatar to see what it adds`,
       inputSchema: z.object({
         group: z
           .string()
