@@ -1033,7 +1033,9 @@ export class IntegrationService {
           'EX',
           !process.env.NODE_ENV || process.env.NODE_ENV === 'development'
             ? 1
-            : 3600
+            : // an empty result can be a failed request, don't keep it for long
+              (analytics.length && integrationProvider.analyticsCache?.()) ||
+                3600
         );
         return analytics;
       } catch (e) {

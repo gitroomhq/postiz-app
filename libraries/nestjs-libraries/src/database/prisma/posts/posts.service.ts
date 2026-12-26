@@ -403,9 +403,9 @@ export class PostsService {
       }
     }
 
-    const getIntegrationData = await ioRedis.get(
-      `integration:${orgId}:${post.id}:${date}`
-    );
+    // A recurring or rescheduled post publishes again under the same id
+    const cacheKey = `integration:${orgId}:${post.id}:${post.releaseId}:${date}`;
+    const getIntegrationData = await ioRedis.get(cacheKey);
     if (getIntegrationData) {
       return JSON.parse(getIntegrationData);
     }
@@ -423,12 +423,17 @@ export class PostsService {
         )
       );
       await ioRedis.set(
-        `integration:${orgId}:${post.id}:${date}`,
+        cacheKey,
         JSON.stringify(loadAnalytics),
         'EX',
         !process.env.NODE_ENV || process.env.NODE_ENV === 'development'
           ? 1
-          : 3600
+          : // an empty result can be a failed request, don't keep it for long
+            (loadAnalytics.length &&
+              integrationProvider.analyticsCache?.(
+                post.publishedAt || post.publishDate
+              )) ||
+              3600
       );
       return loadAnalytics;
     } catch (e) {

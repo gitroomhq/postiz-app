@@ -1623,6 +1623,17 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     return process.env.DISABLE_X_ANALYTICS ? [] : [7, 30, 90];
   }
 
+  // X bills every post it returns once per UTC day, so only a cache longer
+  // than a day saves requests. Posts get most of their numbers in the first
+  // two days, they stay fresh until then.
+  analyticsCache(publishDate?: Date) {
+    if (!publishDate) {
+      return 3 * 24 * 3600;
+    }
+
+    return dayjs().diff(publishDate, 'day') >= 2 ? 7 * 24 * 3600 : 3600;
+  }
+
   async analytics(
     id: string,
     accessToken: string,
