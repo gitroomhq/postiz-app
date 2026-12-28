@@ -24,6 +24,7 @@ import { CustomerModal } from '@gitroom/frontend/components/launches/customer.mo
 import { Integration } from '@prisma/client';
 import { SettingsModal } from '@gitroom/frontend/components/launches/settings.modal';
 import { CustomVariables } from '@gitroom/frontend/components/launches/add.provider.component';
+import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
 import { useRouter } from 'next/navigation';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
@@ -144,6 +145,12 @@ export const Menu: FC<{
   const findIntegration: any = useMemo(() => {
     return integrations.find((integration) => integration.id === id);
   }, [integrations, id]);
+  const web3Reconnect =
+    !findIntegration?.refreshNeeded &&
+    web3List.some(
+      (item) =>
+        item.identifier === findIntegration?.identifier && !!item.reconnect
+    );
   const changeShow: MouseEventHandler<HTMLDivElement> = useCallback(
     (e) => {
       e.stopPropagation();
@@ -538,10 +545,14 @@ export const Menu: FC<{
                 </div>
               </div>
             )}
-          {!!findIntegration?.isCustomFields && (
+          {(!!findIntegration?.isCustomFields || web3Reconnect) && (
             <div
               className="flex gap-[12px] items-center py-[8px] px-[10px]"
-              onClick={updateCredentials}
+              onClick={
+                web3Reconnect
+                  ? refreshChannel(findIntegration)
+                  : updateCredentials
+              }
             >
               <div>
                 <svg
