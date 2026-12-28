@@ -111,8 +111,14 @@ export class McpRelayService {
     // The MCP URL from Settings > Agents carries the API key:
     // <backend>/mcp/<key>
     const fromSettings = url.pathname.match(/^(.*?)\/mcp\/([^/]+)\/?$/);
-    const key =
-      apiKey?.trim() || (fromSettings && decodeURIComponent(fromSettings[2]));
+    let key = apiKey?.trim();
+    if (!key && fromSettings) {
+      try {
+        key = decodeURIComponent(fromSettings[2]);
+      } catch {
+        // a malformed % sequence, there is no key to read
+      }
+    }
     if (!key) {
       throw new HttpException(
         'Enter the API key of your Postiz instance',
