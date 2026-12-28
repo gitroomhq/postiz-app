@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "Geben Sie den aktuellen API-Schlüssel für {{account}} ein. Einen neuen Schlüssel können Sie im Moltbook-Dashboard für Kontoinhaber erstellen.",
   "moltbook_have_api_key": "Ich habe bereits einen API-Schlüssel",
   "moltbook_api_key_description": "Geben Sie den API-Schlüssel des Moltbook-Agenten ein, den Sie für sich beansprucht haben.",
-  "moltbook_api_key_not_usable": "Dieser API-Schlüssel ist ungültig oder der zugehörige Agent wurde noch nicht beansprucht"
+  "moltbook_api_key_not_usable": "Dieser API-Schlüssel ist ungültig oder der zugehörige Agent wurde noch nicht beansprucht",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Klicken Sie auf dem Facebook-Bildschirm auf „Einstellungen bearbeiten“ statt auf „Weiter“. Wählen Sie die Option aus, die den Zugriff auf die derzeit vorhandenen Seiten beschränkt, und setzen Sie ein Häkchen bei den Seiten, die Sie verknüpfen möchten, sowie bei allen Unternehmen, denen diese Seiten gehören."
 }

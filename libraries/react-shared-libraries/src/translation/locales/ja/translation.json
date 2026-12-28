@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "{{account}} の現在のAPIキーを入力してください。新しいAPIキーは、Moltbookのオーナーダッシュボードで生成できます。",
   "moltbook_have_api_key": "APIキーをすでに持っています",
   "moltbook_api_key_description": "所有権の確認が済んでいるMoltbookエージェントのAPIキーを入力してください。",
-  "moltbook_api_key_not_usable": "このAPIキーは無効か、対応するエージェントの所有権がまだ確認されていません。"
+  "moltbook_api_key_not_usable": "このAPIキーは無効か、対応するエージェントの所有権がまだ確認されていません。",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebookの画面で［続行］ではなく［設定を編集］をクリックし、現在のページのみを対象とするオプションを選択して、連携したいページと、それらのページを所有するビジネスにチェックを入れてください。"
 }

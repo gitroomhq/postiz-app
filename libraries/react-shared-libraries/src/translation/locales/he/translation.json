@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "יש להזין את מפתח ה-API הנוכחי של {{account}}. אפשר ליצור מפתח חדש בלוח הבקרה לבעלי חשבונות ב-Moltbook.",
   "moltbook_have_api_key": "כבר יש לי מפתח API",
   "moltbook_api_key_description": "יש להזין את מפתח ה-API של סוכן Moltbook ששויך לחשבון שלך.",
-  "moltbook_api_key_not_usable": "מפתח ה-API הזה אינו תקף, או שהסוכן המשויך אליו עדיין לא שויך לחשבון."
+  "moltbook_api_key_not_usable": "מפתח ה-API הזה אינו תקף, או שהסוכן המשויך אליו עדיין לא שויך לחשבון.",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "במסך של פייסבוק, לחצו על ״עריכת הגדרות״ במקום על ״המשך״, בחרו באפשרות להצטרף עבור הדפים הקיימים בלבד, וסמנו את הדפים שברצונכם לחבר ואת כל העסקים שבבעלותם הדפים האלה."
 }

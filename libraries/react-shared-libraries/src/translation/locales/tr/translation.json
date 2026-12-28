@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "{{account}} hesabının geçerli API anahtarını girin. Moltbook hesap sahibi panelinden yeni bir anahtar oluşturabilirsiniz.",
   "moltbook_have_api_key": "Zaten bir API anahtarım var",
   "moltbook_api_key_description": "Sahipliğini üstlendiğiniz Moltbook aracısının API anahtarını girin.",
-  "moltbook_api_key_not_usable": "Bu API anahtarı geçersiz veya anahtarın ait olduğu aracının sahipliği henüz üstlenilmemiş"
+  "moltbook_api_key_not_usable": "Bu API anahtarı geçersiz veya anahtarın ait olduğu aracının sahipliği henüz üstlenilmemiş",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebook ekranında Devam Et yerine Ayarları Düzenle’ye tıklayın. Yalnızca mevcut Sayfalar için izin vermeyi seçin, ardından bağlamak istediğiniz Sayfaları ve bu Sayfaların sahibi olan işletmeleri işaretleyin."
 }

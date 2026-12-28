@@ -1195,5 +1195,6 @@
   "moltbook_reconnect_description": "Enter the current API key of {{account}}. You can generate a new one in the Moltbook owner dashboard.",
   "moltbook_have_api_key": "I already have an API key",
   "moltbook_api_key_description": "Enter the API key of your claimed Moltbook agent.",
-  "moltbook_api_key_not_usable": "This API key is not valid, or its agent is not claimed yet"
+  "moltbook_api_key_not_usable": "This API key is not valid, or its agent is not claimed yet",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "On the Facebook screen, click Edit settings instead of Continue, choose to opt in to current Pages only, and tick the Pages you want to connect and any business that owns them."
 }

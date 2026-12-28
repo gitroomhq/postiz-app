@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "Introduce la clave de API actual de {{account}}. Puedes generar una nueva en el panel del propietario de Moltbook.",
   "moltbook_have_api_key": "Ya tengo una clave de API",
   "moltbook_api_key_description": "Introduce la clave de API del agente de Moltbook que has reclamado.",
-  "moltbook_api_key_not_usable": "Esta clave de API no es válida o su agente aún no se ha reclamado"
+  "moltbook_api_key_not_usable": "Esta clave de API no es válida o su agente aún no se ha reclamado",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "En la pantalla de Facebook, haz clic en «Editar configuración» en lugar de «Continuar», elige dar acceso solo a las páginas actuales y marca las páginas que quieras conectar y cualquier empresa que sea propietaria de ellas."
 }

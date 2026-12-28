@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "Inserisci la chiave API attuale di {{account}}. Puoi generarne una nuova dal pannello di controllo del proprietario su Moltbook.",
   "moltbook_have_api_key": "Ho già una chiave API",
   "moltbook_api_key_description": "Inserisci la chiave API dell’agente Moltbook che hai rivendicato.",
-  "moltbook_api_key_not_usable": "Questa chiave API non è valida oppure l’agente associato non è ancora stato rivendicato"
+  "moltbook_api_key_not_usable": "Questa chiave API non è valida oppure l’agente associato non è ancora stato rivendicato",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Nella schermata di Facebook, fai clic su «Modifica impostazioni» anziché su «Continua», scegli di autorizzare solo le Pagine attuali e seleziona le caselle relative alle Pagine che vuoi collegare e alle eventuali aziende che ne sono proprietarie."
 }
