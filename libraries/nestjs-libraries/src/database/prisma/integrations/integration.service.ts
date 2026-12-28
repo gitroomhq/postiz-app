@@ -5,6 +5,7 @@ import {
   Inject,
   Injectable,
 } from '@nestjs/common';
+import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
 import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import {
@@ -49,7 +50,8 @@ export class IntegrationService {
     @Inject(forwardRef(() => RefreshIntegrationService))
     private _refreshIntegrationService: RefreshIntegrationService,
     private _temporalService: TemporalService,
-    private _encryptionService: EncryptionService
+    private _encryptionService: EncryptionService,
+    private _mediaRepository: MediaRepository
   ) {}
 
   async changeActiveCron(orgId: string) {
@@ -123,14 +125,24 @@ export class IntegrationService {
     rootInternalId?: string,
     expectedRootInternalId?: string | null
   ) {
+    // a refresh passes the picture the channel already has, a connect can pass
+    // a stored file of another organization and needs its own copy
+    const keepPicture =
+      !!picture &&
+      (picture.indexOf('imagedelivery.net') > -1 ||
+        (expectedRootInternalId !== undefined &&
+          this.storage.isStoredUrl(picture)));
     const uploadedPicture = picture
-      ? picture?.indexOf('imagedelivery.net') > -1
+      ? keepPicture
         ? picture
         : await this.storage.uploadSimple(picture).catch((err) => {
             console.log('Failed to upload profile picture:', picture, err);
             return undefined;
           })
       : undefined;
+    if (uploadedPicture && !keepPicture) {
+      await this._mediaRepository.saveHiddenFile(org, uploadedPicture);
+    }
 
     return this._integrationRepository.createOrUpdateIntegration(
       additionalSettings,
@@ -694,6 +706,10 @@ export class IntegrationService {
 
     if (!saved) {
       throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
+    }
+
+    if (saved.picture) {
+      await this._mediaRepository.saveHiddenFile(org, saved.picture);
     }
 
     return { success: true };

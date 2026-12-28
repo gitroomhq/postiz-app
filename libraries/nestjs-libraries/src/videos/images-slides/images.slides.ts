@@ -88,7 +88,8 @@ export class ImagesSlides extends VideoAbstract<ImagesSlidesParams> {
 
   async process(
     output: 'vertical' | 'horizontal',
-    customParams: ImagesSlidesParams
+    customParams: ImagesSlidesParams,
+    onStoredFile?: (path: string) => Promise<void>
   ): Promise<URL> {
     if (
       !this.slideshow ||
@@ -124,7 +125,9 @@ export class ImagesSlides extends VideoAbstract<ImagesSlidesParams> {
 
             // the processor only fetches from the bucket, so the generated
             // image is copied there first
-            return this.storage.uploadSimple(url);
+            const path = await this.storage.uploadSimple(url);
+            await onStoredFile?.(path);
+            return path;
           })(),
           (async () => {
             const response = await limit(() =>
@@ -164,6 +167,8 @@ export class ImagesSlides extends VideoAbstract<ImagesSlidesParams> {
               encoding: '',
             });
 
+            await onStoredFile?.(path);
+
             return { path, len: await getAudioDuration(buffer) };
           })(),
         ]);
@@ -198,6 +203,7 @@ export class ImagesSlides extends VideoAbstract<ImagesSlidesParams> {
     });
 
     const outputKey = `${makeId(10)}.mp4`;
+    await onStoredFile?.(this.storage.publicUrl(outputKey));
     const jobId = await this.slideshow.submit({
       version: 1,
       type: 'slideshow',

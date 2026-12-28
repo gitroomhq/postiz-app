@@ -729,6 +729,7 @@ export class PostsService {
   async updateMedia(id: string, imagesList: any[], convertToJPEG = false) {
     try {
       let imageUpdateNeeded = false;
+      const convertedPaths: string[] = [];
       const getImageList = await Promise.all(
         (
           await Promise.all(
@@ -804,6 +805,7 @@ export class PostsService {
                 originalname: '',
                 encoding: '',
               });
+              convertedPaths.push(path);
 
               return {
                 ...m,
@@ -828,10 +830,13 @@ export class PostsService {
       );
 
       if (imageUpdateNeeded) {
-        await this._postRepository.updateImages(
+        const { organizationId: org } = await this._postRepository.updateImages(
           id,
           JSON.stringify(getImageList)
         );
+        for (const path of convertedPaths) {
+          await this._mediaService.saveHiddenFile(org, path);
+        }
       }
 
       return getImageList;

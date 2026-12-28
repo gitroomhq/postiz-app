@@ -34,6 +34,34 @@ export class MediaRepository {
     });
   }
 
+  // A stored file that never shows in the media library (a thumbnail, a channel
+  // picture): the row, deleted from the start, only says whose file it is, so it
+  // is removed with the account. Never throws, the file itself is already in use
+  async saveHiddenFile(org: string, filePath: string) {
+    try {
+      await this._media.model.media.create({
+        data: {
+          organization: { connect: { id: org } },
+          name: filePath.split('/').pop()!,
+          path: filePath,
+          deletedAt: new Date(),
+        },
+        select: { id: true },
+      });
+    } catch (err) {
+      console.error(`Could not save the owner of ${filePath}:`, err);
+    }
+  }
+
+  // The files of a deleted organization are removed once, one that is written
+  // later has to be removed by whoever wrote it
+  async isAccountDeleted(id: string) {
+    return !!(await this._media.model.media.findFirst({
+      where: { id, organization: { deletedAt: { not: null } } },
+      select: { id: true },
+    }));
+  }
+
   startProcessing(org: string, id: string) {
     return this._media.model.media.update({
       where: { id, organizationId: org },
@@ -151,6 +179,13 @@ export class MediaRepository {
     return this._media.model.media.findMany({
       where: { id: { in: ids }, organizationId: org },
       select: { id: true, path: true },
+    });
+  }
+
+  getOrganizationMediaByPaths(org: string, paths: string[]) {
+    return this._media.model.media.findMany({
+      where: { organizationId: org, path: { in: paths } },
+      select: { path: true },
     });
   }
 
