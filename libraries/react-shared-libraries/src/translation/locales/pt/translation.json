@@ -1195,5 +1195,11 @@
   "moltbook_have_api_key": "Já tenho uma chave de API",
   "moltbook_api_key_description": "Insira a chave de API do agente do Moltbook que você reivindicou.",
   "moltbook_api_key_not_usable": "Esta chave de API é inválida ou o agente associado a ela ainda não foi reivindicado",
-  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Na tela do Facebook, clique em Editar configurações em vez de Continuar, escolha a opção de permitir o acesso apenas às Páginas atuais e marque as Páginas que deseja conectar, bem como todas as empresas proprietárias dessas Páginas."
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Na tela do Facebook, clique em Editar configurações em vez de Continuar, escolha a opção de permitir o acesso apenas às Páginas atuais e marque as Páginas que deseja conectar, bem como todas as empresas proprietárias dessas Páginas.",
+  "channel_reconnected": "Canal reconectado",
+  "enable": "Ativar",
+  "not_now": "Agora não",
+  "channel_reconnected_enable": "O canal está desativado. Deseja ativá-lo agora?",
+  "channel_reconnected_limit": "O canal continua desativado porque você atingiu o limite de canais do seu plano. Para ativá-lo, desative outro canal ou mude para um plano superior.",
+  "channel_enable_failed": "Não foi possível ativar o canal"
 }

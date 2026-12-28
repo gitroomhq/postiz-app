@@ -1195,5 +1195,11 @@
   "moltbook_have_api_key": "Ich habe bereits einen API-Schlüssel",
   "moltbook_api_key_description": "Geben Sie den API-Schlüssel des Moltbook-Agenten ein, den Sie für sich beansprucht haben.",
   "moltbook_api_key_not_usable": "Dieser API-Schlüssel ist ungültig oder der zugehörige Agent wurde noch nicht beansprucht",
-  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Klicken Sie auf dem Facebook-Bildschirm auf „Einstellungen bearbeiten“ statt auf „Weiter“. Wählen Sie die Option aus, die den Zugriff auf die derzeit vorhandenen Seiten beschränkt, und setzen Sie ein Häkchen bei den Seiten, die Sie verknüpfen möchten, sowie bei allen Unternehmen, denen diese Seiten gehören."
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Klicken Sie auf dem Facebook-Bildschirm auf „Einstellungen bearbeiten“ statt auf „Weiter“. Wählen Sie die Option aus, die den Zugriff auf die derzeit vorhandenen Seiten beschränkt, und setzen Sie ein Häkchen bei den Seiten, die Sie verknüpfen möchten, sowie bei allen Unternehmen, denen diese Seiten gehören.",
+  "channel_reconnected": "Kanal erneut verbunden",
+  "enable": "Aktivieren",
+  "not_now": "Nicht jetzt",
+  "channel_reconnected_enable": "Der Kanal ist derzeit deaktiviert. Möchtest du ihn jetzt aktivieren?",
+  "channel_reconnected_limit": "Der Kanal bleibt deaktiviert, weil die maximale Anzahl an Kanälen in deinem Tarif erreicht ist. Um ihn zu aktivieren, deaktiviere einen anderen Kanal oder wechsle zu einem höheren Tarif.",
+  "channel_enable_failed": "Der Kanal konnte nicht aktiviert werden"
 }

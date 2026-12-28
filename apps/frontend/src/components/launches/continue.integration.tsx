@@ -218,6 +218,7 @@ export const ContinueIntegration: FC<{
       const {
         inBetweenSteps,
         id,
+        disabled,
         onboarding: resOnboarding,
         pages,
         returnURL,
@@ -271,7 +272,7 @@ export const ContinueIntegration: FC<{
       navigateOrShow(
         `/launches?added=${provider}&msg=Channel Updated${
           onboarding ? '&onboarding=true' : ''
-        }`,
+        }${disabled && !returnURL ? `&reconnected=${id}` : ''}`,
         returnURL,
         'Channel Updated'
       );

@@ -1199,3 +1199,9 @@ checksums:
     moltbook_api_key_description: cab3050edc9adfa736335b6105b20802
     moltbook_api_key_not_usable: 195ce3c12c14e60f550582f2aea39f8f
     on_the_facebook_screen_click_edit_settings_and_tick_your_pages: ea54f62c04987735ebcbc450b52f9ae3
+    channel_reconnected: cbba7c21966c511882583e86174e7bae
+    enable: 463972a7a95f50f3105d09b92508f2cd
+    not_now: e25303a722815bc94d86bdcffd0fd7d1
+    channel_reconnected_enable: 6d1e2f8157b95cef534c2a8d5f8a8b93
+    channel_reconnected_limit: 2e2c42f8b74ed1d2cf6f9de7cca2042c
+    channel_enable_failed: 395fa96ea8dc6a0363b0255d1d3ffbf7

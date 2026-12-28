@@ -1197,5 +1197,11 @@
   "moltbook_have_api_key": "I already have an API key",
   "moltbook_api_key_description": "Enter the API key of your claimed Moltbook agent.",
   "moltbook_api_key_not_usable": "This API key is not valid, or its agent is not claimed yet",
-  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "On the Facebook screen, click Edit settings instead of Continue, choose to opt in to current Pages only, and tick the Pages you want to connect and any business that owns them."
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "On the Facebook screen, click Edit settings instead of Continue, choose to opt in to current Pages only, and tick the Pages you want to connect and any business that owns them.",
+  "channel_reconnected": "Channel reconnected",
+  "enable": "Enable",
+  "not_now": "Not now",
+  "channel_reconnected_enable": "It's currently disabled, enable it now?",
+  "channel_reconnected_limit": "It's still disabled because your plan's channel limit is reached. To enable it, disable another channel or upgrade your plan.",
+  "channel_enable_failed": "Could not enable the channel"
 }

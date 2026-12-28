@@ -1195,5 +1195,11 @@
   "moltbook_have_api_key": "Zaten bir API anahtarım var",
   "moltbook_api_key_description": "Sahipliğini üstlendiğiniz Moltbook aracısının API anahtarını girin.",
   "moltbook_api_key_not_usable": "Bu API anahtarı geçersiz veya anahtarın ait olduğu aracının sahipliği henüz üstlenilmemiş",
-  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebook ekranında Devam Et yerine Ayarları Düzenle’ye tıklayın. Yalnızca mevcut Sayfalar için izin vermeyi seçin, ardından bağlamak istediğiniz Sayfaları ve bu Sayfaların sahibi olan işletmeleri işaretleyin."
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebook ekranında Devam Et yerine Ayarları Düzenle’ye tıklayın. Yalnızca mevcut Sayfalar için izin vermeyi seçin, ardından bağlamak istediğiniz Sayfaları ve bu Sayfaların sahibi olan işletmeleri işaretleyin.",
+  "channel_reconnected": "Kanal yeniden bağlandı",
+  "enable": "Etkinleştir",
+  "not_now": "Şimdi değil",
+  "channel_reconnected_enable": "Kanal şu anda devre dışı. Şimdi etkinleştirmek ister misiniz?",
+  "channel_reconnected_limit": "Planınızın kanal sınırına ulaştığınız için kanal hâlâ devre dışı. Bu kanalı etkinleştirmek için başka bir kanalı devre dışı bırakın veya planınızı yükseltin.",
+  "channel_enable_failed": "Kanal etkinleştirilemedi"
 }

@@ -1195,5 +1195,11 @@
   "moltbook_have_api_key": "APIキーをすでに持っています",
   "moltbook_api_key_description": "所有権の確認が済んでいるMoltbookエージェントのAPIキーを入力してください。",
   "moltbook_api_key_not_usable": "このAPIキーは無効か、対応するエージェントの所有権がまだ確認されていません。",
-  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebookの画面で［続行］ではなく［設定を編集］をクリックし、現在のページのみを対象とするオプションを選択して、連携したいページと、それらのページを所有するビジネスにチェックを入れてください。"
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebookの画面で［続行］ではなく［設定を編集］をクリックし、現在のページのみを対象とするオプションを選択して、連携したいページと、それらのページを所有するビジネスにチェックを入れてください。",
+  "channel_reconnected": "チャンネルが再接続されました",
+  "enable": "有効にする",
+  "not_now": "今はしない",
+  "channel_reconnected_enable": "このチャンネルは現在無効です。今すぐ有効にしますか？",
+  "channel_reconnected_limit": "ご利用のプランで許可されているチャンネル数の上限に達しているため、このチャンネルは無効のままです。有効にするには、別のチャンネルを無効にするか、プランをアップグレードしてください。",
+  "channel_enable_failed": "チャンネルを有効にできませんでした"
 }
