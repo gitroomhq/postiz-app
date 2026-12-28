@@ -1048,6 +1048,13 @@ export class IntegrationService {
     return [];
   }
 
+  // Analytics loaded before a reconnect can be empty or miss metrics
+  async clearAnalyticsCache(org: string, integration: string, days: number[]) {
+    await Promise.all(
+      days.map((day) => ioRedis.del(`integration:${org}:${integration}:${day}`))
+    );
+  }
+
   // Each metric's value for the whole period (the sum of its points, their
   // average or the latest one, as the provider says), and the same value one
   // period earlier when it was loaded
