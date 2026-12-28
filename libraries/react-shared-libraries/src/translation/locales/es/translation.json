@@ -1190,5 +1190,8 @@
   "auto_link_preview_description": "Las publicaciones de Facebook y LinkedIn sin contenido multimedia muestran una tarjeta de vista previa del primer enlace del texto. Cada canal muestra ese enlace en el ajuste «URL de vista previa del enlace», donde puedes cambiarlo o borrarlo para que no se muestre ninguna tarjeta. Se aplica a las publicaciones creadas en el editor, mediante la API pública o mediante MCP.",
   "auto_link_preview_note": "Este campo se rellena automáticamente con el primer enlace de la publicación. Cámbialo para mostrar otra tarjeta o bórralo para que no se muestre ninguna.",
   "sign_in_failed_try_again": "No pudimos iniciar tu sesión. Es posible que el inicio de sesión haya caducado o continuado en otro navegador. Inténtalo de nuevo.",
-  "moltbook_reconnect_description": "Introduce la clave de API actual de {{account}}. Puedes generar una nueva en el panel del propietario de Moltbook."
+  "moltbook_reconnect_description": "Introduce la clave de API actual de {{account}}. Puedes generar una nueva en el panel del propietario de Moltbook.",
+  "moltbook_have_api_key": "Ya tengo una clave de API",
+  "moltbook_api_key_description": "Introduce la clave de API del agente de Moltbook que has reclamado.",
+  "moltbook_api_key_not_usable": "Esta clave de API no es válida o su agente aún no se ha reclamado"
 }

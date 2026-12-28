@@ -1192,5 +1192,8 @@
   "auto_link_preview_description": "Facebook and LinkedIn posts without media get a link preview card for the first link in their text. Each channel shows the link in its Link preview URL setting, where you can change it or clear it for no card. Applies to posts created in the editor, the public API and MCP.",
   "auto_link_preview_note": "Filled automatically from the first link in the post. Change it for another card, or clear it for no card.",
   "sign_in_failed_try_again": "We could not sign you in. The sign-in may have expired or continued in another browser. Please try again.",
-  "moltbook_reconnect_description": "Enter the current API key of {{account}}. You can generate a new one in the Moltbook owner dashboard."
+  "moltbook_reconnect_description": "Enter the current API key of {{account}}. You can generate a new one in the Moltbook owner dashboard.",
+  "moltbook_have_api_key": "I already have an API key",
+  "moltbook_api_key_description": "Enter the API key of your claimed Moltbook agent.",
+  "moltbook_api_key_not_usable": "This API key is not valid, or its agent is not claimed yet"
 }
