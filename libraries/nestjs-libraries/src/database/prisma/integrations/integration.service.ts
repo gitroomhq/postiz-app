@@ -125,26 +125,33 @@ export class IntegrationService {
     rootInternalId?: string,
     expectedRootInternalId?: string | null
   ) {
-    // a refresh passes the picture the channel already has, a connect can pass
-    // a stored file of another organization and needs its own copy
+    // a refresh passes the picture the channel had when it was read, the
+    // channel keeps the one it has now. A connect can pass a stored file of
+    // another organization and needs its own copy
+    const isRefresh = expectedRootInternalId !== undefined;
     const keepPicture =
       !!picture &&
-      (picture.indexOf('imagedelivery.net') > -1 ||
-        (expectedRootInternalId !== undefined &&
-          this.storage.isStoredUrl(picture)));
-    const uploadedPicture = picture
-      ? keepPicture
-        ? picture
-        : await this.storage.uploadSimple(picture).catch((err) => {
-            console.log('Failed to upload profile picture:', picture, err);
-            return undefined;
-          })
-      : undefined;
+      picture.indexOf('imagedelivery.net') > -1 &&
+      !this.storage.isStoredUrl(picture);
+    const uploadedPicture =
+      picture && !(isRefresh && this.storage.isStoredUrl(picture))
+        ? keepPicture
+          ? picture
+          : await this.storage.uploadSimple(picture).catch((err) => {
+              console.log('Failed to upload profile picture:', picture, err);
+              return undefined;
+            })
+        : undefined;
     if (uploadedPicture && !keepPicture) {
       await this._mediaRepository.saveHiddenFile(org, uploadedPicture);
     }
+    const previous = uploadedPicture
+      ? await this._integrationRepository
+          .getChannelPicture(org, internalId)
+          .catch(() => null)
+      : null;
 
-    return this._integrationRepository.createOrUpdateIntegration(
+    const saved = await this._integrationRepository.createOrUpdateIntegration(
       additionalSettings,
       oneTimeToken,
       org,
@@ -164,6 +171,47 @@ export class IntegrationService {
       rootInternalId,
       expectedRootInternalId
     );
+    await this.removeChannelPicture(org, previous);
+
+    return saved;
+  }
+
+  // The stored picture of a channel that was deleted or got another one. Never
+  // throws, the channel itself is already saved
+  private async removeChannelPicture(
+    org: string,
+    channel: Pick<Integration, 'picture' | 'providerIdentifier'> | null
+  ) {
+    const picture = channel?.picture;
+    // a link with imagedelivery.net was kept as it was sent, it is not our copy
+    if (
+      !picture ||
+      !this.storage.isStoredUrl(picture) ||
+      picture.indexOf('imagedelivery.net') > -1
+    ) {
+      return;
+    }
+
+    try {
+      // a picture the user can change is a link the user sent, the file can
+      // belong to the media library or to someone else
+      if (
+        this._integrationManager.getSocialIntegration(
+          channel.providerIdentifier
+        )?.changeProfilePicture ||
+        (await this._integrationRepository.isPictureInUse(org, picture))
+      ) {
+        return;
+      }
+
+      await this.storage.removeFile(picture);
+      await this._integrationRepository.clearPictureOfDeletedChannels(
+        org,
+        picture
+      );
+    } catch (err) {
+      console.error(`Could not remove the channel picture ${picture}:`, err);
+    }
   }
 
   saveScopes(org: string, id: string, scopes: string[]) {
@@ -612,7 +660,10 @@ export class IntegrationService {
   }
 
   async deleteChannel(org: string, id: string) {
-    return this._integrationRepository.deleteChannel(org, id);
+    const deleted = await this._integrationRepository.deleteChannel(org, id);
+    await this.removeChannelPicture(org, deleted);
+
+    return { id: deleted.id };
   }
 
   async disableIntegrations(org: string, totalChannels: number) {
@@ -690,6 +741,9 @@ export class IntegrationService {
       );
     }
 
+    const previous = await this._integrationRepository
+      .getChannelPicture(org, String(getIntegrationInformation.id))
+      .catch(() => null);
     const saved = await this._integrationRepository.updateIntegration(
       id,
       {
@@ -710,6 +764,9 @@ export class IntegrationService {
 
     if (saved.picture) {
       await this._mediaRepository.saveHiddenFile(org, saved.picture);
+      // the picture of the login, and of the channel when it was reconnected
+      await this.removeChannelPicture(org, getIntegration);
+      await this.removeChannelPicture(org, previous);
     }
 
     return { success: true };
