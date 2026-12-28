@@ -1190,5 +1190,8 @@
   "auto_link_preview_description": "未附加媒体的 Facebook 和 LinkedIn 帖子会根据正文中的第一个链接生成预览卡片。每个渠道都会在「链接预览网址」设置中显示该链接。你可以更换链接，也可以清空该设置以不显示卡片。此功能适用于通过编辑器、公共 API 和 MCP 创建的帖子。",
   "auto_link_preview_note": "默认填入帖子中的第一个链接。更换链接可显示另一张预览卡片，清空后则不显示卡片。",
   "sign_in_failed_try_again": "无法登录。登录可能已过期，或已在其他浏览器中继续。请重试。",
-  "moltbook_reconnect_description": "请输入 {{account}} 当前的 API 密钥。你可以在 Moltbook 所有者控制面板中生成新的 API 密钥。"
+  "moltbook_reconnect_description": "请输入 {{account}} 当前的 API 密钥。你可以在 Moltbook 所有者控制面板中生成新的 API 密钥。",
+  "moltbook_have_api_key": "我已有 API 密钥",
+  "moltbook_api_key_description": "请输入您已认领的 Moltbook 智能体的 API 密钥。",
+  "moltbook_api_key_not_usable": "此 API 密钥无效，或其对应的智能体尚未被认领。"
 }

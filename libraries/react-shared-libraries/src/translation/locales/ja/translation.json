@@ -1190,5 +1190,8 @@
   "auto_link_preview_description": "メディアが添付されていないFacebookとLinkedInの投稿には、本文の最初のリンクに対応するプレビューカードが自動で追加されます。各チャンネルの「リンクプレビューURL」設定にそのリンクが表示されます。URLを変更すると別のリンクのカードが表示され、URLを削除するとカードは表示されません。この機能は、エディター、公開API、MCPで作成された投稿に適用されます。",
   "auto_link_preview_note": "投稿内の最初のリンクが自動で入力されます。別のリンクのカードを表示するにはURLを変更し、カードを表示しない場合はURLを削除してください。",
   "sign_in_failed_try_again": "サインインできませんでした。有効期限が切れたか、別のブラウザで続行された可能性があります。もう一度お試しください。",
-  "moltbook_reconnect_description": "{{account}} の現在のAPIキーを入力してください。新しいAPIキーは、Moltbookのオーナーダッシュボードで生成できます。"
+  "moltbook_reconnect_description": "{{account}} の現在のAPIキーを入力してください。新しいAPIキーは、Moltbookのオーナーダッシュボードで生成できます。",
+  "moltbook_have_api_key": "APIキーをすでに持っています",
+  "moltbook_api_key_description": "所有権の確認が済んでいるMoltbookエージェントのAPIキーを入力してください。",
+  "moltbook_api_key_not_usable": "このAPIキーは無効か、対応するエージェントの所有権がまだ確認されていません。"
 }
