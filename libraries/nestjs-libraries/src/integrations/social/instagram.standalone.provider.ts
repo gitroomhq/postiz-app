@@ -207,12 +207,29 @@ export class InstagramStandaloneProvider
       } catch (e) {
         me = String(e);
       }
+      // needs the publish permission, so it tells if the token can publish
+      let publishingLimit: any;
+      try {
+        if (me) {
+          const { data, error } = await (
+            await fetch(
+              `https://graph.instagram.com/${META_GRAPH_API_VERSION}/${
+                JSON.parse(me).user_id
+              }/content_publishing_limit?access_token=${access_token}`
+            )
+          ).json();
+          publishingLimit = { data, error };
+        }
+      } catch (e) {
+        publishingLimit = String(e);
+      }
       console.error(
         'Instagram standalone scope check failed:',
         JSON.stringify({
           ...exchange,
           longLived: { hasToken: !!access_token, expires_in, ...all },
           me,
+          publishingLimit,
         })
       );
       throw err;
