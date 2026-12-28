@@ -346,7 +346,9 @@ export class IntegrationRepository {
       },
     });
 
-    return count ? { id: existing ? existing.id : id } : null;
+    return count
+      ? { id: existing ? existing.id : id, picture: params.picture }
+      : null;
   }
 
   // only a channel that still has none saved: a reconnect in the meantime

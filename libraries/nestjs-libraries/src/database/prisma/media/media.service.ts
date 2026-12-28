@@ -157,8 +157,8 @@ export class MediaService {
     };
   }
 
-  // The JPEG copies updateMedia makes of PNG files have no media record, only
-  // the post knows them. The path in a post comes from the client, so a copy is
+  // The older JPEG copies updateMedia made of PNG files have no media record,
+  // only the post knows them. The path in a post comes from the client, so a copy is
   // removed only next to a PNG of this organization and when no one else uses it
   async deleteOrganizationPostFilesPage(org: string, cursor?: string) {
     const posts = await this._mediaRepository.getDeletedOrganizationPostImages(
@@ -196,13 +196,20 @@ export class MediaService {
         ])
       ).map((m) => [m.id, m.path])
     );
-    const paths = [
+    const found = [
       ...new Set(
         copies
           .filter((p) => /\.png$/i.test(sources.get(p.id!) || ''))
           .map((p) => p.path!)
       ),
     ];
+    // newer copies have a media record and were removed with the media
+    const recorded = new Set(
+      (
+        await this._mediaRepository.getOrganizationMediaByPaths(org, found)
+      ).map((m) => m.path)
+    );
+    const paths = found.filter((path) => !recorded.has(path));
     if (!paths.length) {
       return { cursor: next, failed: 0 };
     }
@@ -447,6 +454,10 @@ export class MediaService {
     ).filter((f) => f);
   }
 
+  saveHiddenFile(org: string, filePath: string) {
+    return this._mediaRepository.saveHiddenFile(org, filePath);
+  }
+
   async getMediaStatus(org: string, id: string) {
     const media = await this._mediaRepository.getMediaStatus(org, id);
     if (!media) {
@@ -619,6 +630,15 @@ export class MediaService {
         console.error(`Could not remove original media ${media.name}:`, err);
       }
     }
+
+    // the account was deleted while the file was processed
+    if (await this._mediaRepository.isAccountDeleted(mediaId)) {
+      try {
+        await this.storage.removeFile(outputName);
+      } catch (err) {
+        this.reportMediaDeletionIncomplete(org, err);
+      }
+    }
     return true;
   }
 
@@ -704,7 +724,8 @@ export class MediaService {
         async (creditId) => {
           const loadedData = await video.instance.process(
             body.output,
-            body.customParams
+            body.customParams,
+            (path) => this.saveHiddenFile(org.id, path)
           );
 
           const file = await this.storage.uploadSimple(loadedData);

@@ -13,6 +13,7 @@ import { ChatPromptTemplate } from '@langchain/core/prompts';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import Parser from 'rss-parser';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
+import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { TemporalService } from 'nestjs-temporal-core';
 import { TypedSearchAttributes } from '@temporalio/common';
@@ -63,7 +64,8 @@ export class AutopostService {
     private _temporalService: TemporalService,
     private _integrationService: IntegrationService,
     private _postsService: PostsService,
-    private _openaiService: OpenaiService
+    private _openaiService: OpenaiService,
+    private _mediaService: MediaService
   ) {}
 
   async stopAll(org: string) {
@@ -300,6 +302,7 @@ export class AutopostService {
     const image = await this.storage.uploadSimple(
       'data:image/png;base64,' + generatedImage
     );
+    await this._mediaService.saveHiddenFile(state.body.organizationId, image);
 
     return { ...state, image };
   }
