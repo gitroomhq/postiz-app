@@ -390,7 +390,20 @@ export class BillingController {
   @Get('/chatbase-refund/preview')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async chatbaseRefundPreview(@GetOrgFromRequest() org: Organization) {
-    return (await this.provider(org)).chatbaseRefundPreview(org.id);
+    console.log('billing_chat_refund_preview_requested', {
+      organization_id: org.id,
+    });
+    const preview = await (
+      await this.provider(org)
+    ).chatbaseRefundPreview(org.id);
+    console.log('billing_chat_refund_preview', {
+      organization_id: org.id,
+      eligible: preview.eligible,
+      reason: preview.reason,
+      charge_id: preview.chargeId,
+      amount: preview.amount,
+    });
+    return preview;
   }
 
   @Post('/chatbase-refund')
@@ -399,7 +412,14 @@ export class BillingController {
     @GetUserFromRequest() user: User,
     @GetOrgFromRequest() org: Organization
   ) {
+    console.log('billing_chat_refund_requested', { organization_id: org.id });
     const refund = await (await this.provider(org)).chatbaseRefund(org.id);
+    console.log('billing_chat_refund_done', {
+      organization_id: org.id,
+      refunded: refund.refunded,
+      reason: refund.reason,
+      amount: refund.amount,
+    });
 
     if (refund.refunded) {
       await this._notificationService.sendEmail(

@@ -182,9 +182,12 @@ export abstract class PaymentProviderAbstract {
     return this.notSupported();
   }
 
-  async chatbaseRefund(
-    organizationId: string
-  ): Promise<{ refunded: boolean; amount?: number; currency?: string }> {
+  async chatbaseRefund(organizationId: string): Promise<{
+    refunded: boolean;
+    reason?: string;
+    amount?: number;
+    currency?: string;
+  }> {
     return this.notSupported();
   }
 
