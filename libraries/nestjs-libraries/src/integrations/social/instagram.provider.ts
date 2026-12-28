@@ -1759,7 +1759,12 @@ export class InstagramProvider
       // Fetch media insights from Instagram Graph API
       const [base, extra, splitData] = await Promise.all([
         loadBase(),
-        loadMetrics(extraMetrics),
+        // reposts is not available with Instagram Login (standalone)
+        loadMetrics(
+          type === 'graph.instagram.com'
+            ? extraMetrics.replace('reposts,', '')
+            : extraMetrics
+        ),
         split ? loadMetrics(split.metric, split.by) : [],
       ]);
       const data = [...base, ...extra];
