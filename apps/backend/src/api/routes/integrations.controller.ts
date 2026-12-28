@@ -468,14 +468,16 @@ export class IntegrationsController {
         if (err instanceof Disconnect) {
           await this._integrationService.disconnectChannel(
             org.id,
-            getIntegration
+            getIntegration,
+            err.message
           );
           return false;
         }
 
         if (err instanceof RefreshToken) {
           const data = await this._refreshIntegrationService.refresh(
-            getIntegration
+            getIntegration,
+            err.message
           );
 
           if (!data) {

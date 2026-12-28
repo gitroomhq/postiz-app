@@ -219,14 +219,11 @@ export class IntegrationTriggerTool implements AgentToolInterface {
         if (err instanceof RefreshToken && !refreshed) {
           refreshed = true;
           const refresh = await this._refreshIntegrationService.refresh(
-            getIntegration
+            getIntegration,
+            err.message
           );
 
           if (!refresh) {
-            await this._integrationService.disconnectChannel(
-              organizationId,
-              getIntegration
-            );
             throw new Error(
               'The channel was disconnected because its token expired, the user needs to reconnect it in Postiz'
             );

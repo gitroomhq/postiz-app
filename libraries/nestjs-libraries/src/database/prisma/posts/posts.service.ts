@@ -127,7 +127,8 @@ export class PostsService {
   async getMissingContent(
     orgId: string,
     postId: string,
-    forceRefresh = false
+    forceRefresh = false,
+    cause = ''
   ): Promise<{ id: string; url: string }[]> {
     const post = await this._postRepository.getPostById(postId, orgId);
     if (!post || post.releaseId !== 'missing') {
@@ -155,7 +156,8 @@ export class PostsService {
       forceRefresh
     ) {
       const data = await this._refreshIntegrationService.refresh(
-        getIntegration
+        getIntegration,
+        cause
       );
       if (!data) {
         return [];
@@ -183,7 +185,7 @@ export class PostsService {
     } catch (e) {
       console.log(e);
       if (e instanceof RefreshToken) {
-        return this.getMissingContent(orgId, postId, true);
+        return this.getMissingContent(orgId, postId, true, e.message);
       }
     }
 
@@ -285,7 +287,8 @@ export class PostsService {
   async getReleaseURL(
     orgId: string,
     postId: string,
-    forceRefresh = false
+    forceRefresh = false,
+    cause = ''
   ): Promise<{
     releaseURL: string;
     pending?: boolean;
@@ -311,7 +314,8 @@ export class PostsService {
     // already resolved never reaches the platform
     if (forceRefresh) {
       const data = await this._refreshIntegrationService.refresh(
-        getIntegration
+        getIntegration,
+        cause
       );
       if (!data) {
         return { releaseURL: post.releaseURL, reconnect: true };
@@ -340,7 +344,7 @@ export class PostsService {
     } catch (e) {
       console.log(e);
       if (e instanceof RefreshToken && !forceRefresh) {
-        return this.getReleaseURL(orgId, postId, true);
+        return this.getReleaseURL(orgId, postId, true, e.message);
       }
     }
 
@@ -351,7 +355,8 @@ export class PostsService {
     orgId: string,
     postId: string,
     date: number,
-    forceRefresh = false
+    forceRefresh = false,
+    cause = ''
   ): Promise<AnalyticsData[] | { missing: true }> {
     const post = await this._postRepository.getPostById(postId, orgId);
     if (!post || !post.releaseId) {
@@ -383,7 +388,8 @@ export class PostsService {
       forceRefresh
     ) {
       const data = await this._refreshIntegrationService.refresh(
-        getIntegration
+        getIntegration,
+        cause
       );
       if (!data) {
         return [];
@@ -439,7 +445,7 @@ export class PostsService {
     } catch (e) {
       // Retry once with a refreshed token
       if (e instanceof RefreshToken && !forceRefresh) {
-        return this.checkPostAnalytics(orgId, postId, date, true);
+        return this.checkPostAnalytics(orgId, postId, date, true, e.message);
       }
       console.log(e);
     }

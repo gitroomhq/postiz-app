@@ -491,10 +491,20 @@ export class IntegrationService {
     integration: Integration,
     err = ''
   ) {
+    // some names are split in two lines, e.g. "Instagram\n(Standalone)"
+    const platform =
+      this._integrationManager
+        .getSocialIntegration(integration.providerIdentifier)
+        ?.name.replace('\n', ' ') || integration.providerIdentifier;
+    const cause = err.trim();
+    const reason = cause
+      ? ` Reason: ${cause}${/[.!?]$/.test(cause) ? '' : '.'}`
+      : '';
+
     await this._notificationService.inAppNotification(
       orgId,
-      `Could not refresh your ${integration.providerIdentifier} channel`,
-      `Could not refresh your ${integration.providerIdentifier} channel ${err}. Please go back to the system and connect it again ${process.env.FRONTEND_URL}/launches`,
+      `Your ${platform} channel was disconnected`,
+      `Your ${platform} channel "${integration.customName || integration.name}" was disconnected.${reason} Please reconnect it: ${process.env.FRONTEND_URL}/launches`,
       true,
       false,
       'info'
@@ -940,7 +950,8 @@ export class IntegrationService {
     org: Organization,
     integration: string,
     date: string,
-    forceRefresh = false
+    forceRefresh = false,
+    cause = ''
   ): Promise<AnalyticsData[]> {
     // Days to load, missing or invalid on some public API calls (same default as the app)
     const days = Number(date) > 0 ? Number(date) : 7;
@@ -969,7 +980,8 @@ export class IntegrationService {
       forceRefresh
     ) {
       const data = await this._refreshIntegrationService.refresh(
-        getIntegration
+        getIntegration,
+        cause
       );
       if (!data) {
         return [];
@@ -1040,7 +1052,7 @@ export class IntegrationService {
         return analytics;
       } catch (e) {
         if (e instanceof RefreshToken) {
-          return this.checkAnalytics(org, integration, date, true);
+          return this.checkAnalytics(org, integration, date, true, e.message);
         }
       }
     }
