@@ -1,11 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
-import { Provider, Role } from '@prisma/client';
+import { Integration, Provider, Role } from '@prisma/client';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
 import { IntegrationRepository } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.repository';
+import { MediaRepository } from '@gitroom/nestjs-libraries/database/prisma/media/media.repository';
+import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { NotificationService } from '@gitroom/nestjs-libraries/database/prisma/notifications/notification.service';
 import {
   ReviewAskDto,
@@ -16,11 +19,14 @@ import dayjs from 'dayjs';
 
 @Injectable()
 export class UsersService {
+  private storage = UploadFactory.createStorage();
   constructor(
     private _usersRepository: UsersRepository,
     private _organizationRepository: OrganizationRepository,
     private _integrationRepository: IntegrationRepository,
-    private _notificationService: NotificationService
+    private _notificationService: NotificationService,
+    private _mediaRepository: MediaRepository,
+    private _integrationManager: IntegrationManager
   ) {}
 
   private readonly _logger = new Logger(UsersService.name);
@@ -144,7 +150,11 @@ export class UsersService {
           }
         }
 
-        await this._integrationRepository.deleteIntegrationsForAccount(org.id);
+        const channels =
+          await this._integrationRepository.deleteIntegrationsForAccount(
+            org.id
+          );
+        await this.recordChannelPictures(org.id, channels);
         await this._organizationRepository.deleteOrganization(org.id);
       } else {
         await this._organizationRepository.deleteTeamMember(org.id, userId);
@@ -160,6 +170,41 @@ export class UsersService {
     );
 
     return { deletedOrgs };
+  }
+
+  // The channels of a deleted account lose their picture, the older ones have
+  // no media row yet: with one, the media deletion of the account finds them
+  private async recordChannelPictures(
+    org: string,
+    channels: Pick<Integration, 'picture' | 'providerIdentifier'>[]
+  ) {
+    try {
+      const pictures = [
+        ...new Set(
+          channels
+            .filter(
+              (channel) =>
+                !!channel.picture &&
+                this.storage.isStoredUrl(channel.picture) &&
+                // links the user sent, the file can belong to someone else
+                channel.picture.indexOf('imagedelivery.net') === -1 &&
+                !this._integrationManager.getSocialIntegration(
+                  channel.providerIdentifier
+                )?.changeProfilePicture
+            )
+            .map((channel) => channel.picture!)
+        ),
+      ];
+      const recorded = (
+        await this._mediaRepository.getOrganizationMediaByPaths(org, pictures)
+      ).map((media) => media.path);
+
+      for (const picture of pictures.filter((p) => !recorded.includes(p))) {
+        await this._mediaRepository.saveHiddenFile(org, picture);
+      }
+    } catch (err) {
+      console.error(`Could not record the channel pictures of ${org}:`, err);
+    }
   }
 
   activateUser(id: string) {

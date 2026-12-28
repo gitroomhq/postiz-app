@@ -1057,10 +1057,37 @@ export class IntegrationRepository {
     });
   }
 
+  // with the picture it had, also when the channel is deleted
+  getChannelPicture(org: string, internalId: string) {
+    return this._integration.model.integration.findUnique({
+      where: {
+        organizationId_internalId: { organizationId: org, internalId },
+      },
+      select: { picture: true, providerIdentifier: true },
+    });
+  }
+
+  // the channels made from one login can share its picture
+  async isPictureInUse(org: string, picture: string) {
+    return !!(await this._integration.model.integration.findFirst({
+      where: { organizationId: org, picture, deletedAt: null },
+      select: { id: true },
+    }));
+  }
+
+  clearPictureOfDeletedChannels(org: string, picture: string) {
+    return this._integration.model.integration.updateMany({
+      where: { organizationId: org, picture, deletedAt: { not: null } },
+      data: { picture: null },
+    });
+  }
+
   deleteChannel(org: string, id: string) {
     return this._integration.model.integration.update({
       select: {
         id: true,
+        picture: true,
+        providerIdentifier: true,
       },
       where: {
         id,
@@ -1119,6 +1146,11 @@ export class IntegrationRepository {
         },
       });
     }
+
+    return integrations.map(({ picture, providerIdentifier }) => ({
+      picture,
+      providerIdentifier,
+    }));
   }
 
   async checkForDeletedOnceAndUpdate(org: string, page: string) {
