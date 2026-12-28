@@ -4,7 +4,11 @@ import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/sa
 
 @Injectable()
 export class MediaRepository {
-  constructor(private _media: PrismaRepository<'media'>) {}
+  constructor(
+    private _media: PrismaRepository<'media'>,
+    private _posts: PrismaRepository<'post'>,
+    private _integration: PrismaRepository<'integration'>
+  ) {}
 
   saveFile(org: string, fileName: string, filePath: string, originalName?: string) {
     return this._media.model.media.create({
@@ -111,6 +115,70 @@ export class MediaRepository {
       data: {
         deletedAt: new Date(),
       },
+    });
+  }
+
+  // Only for an organization that was deleted, files removed from the library
+  // included: their files are still in the storage
+  getDeletedOrganizationMedia(org: string, cursor?: string) {
+    return this._media.model.media.findMany({
+      where: {
+        organizationId: org,
+        organization: { deletedAt: { not: null } },
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take: 500,
+      select: { id: true, path: true, thumbnail: true },
+    });
+  }
+
+  getDeletedOrganizationPostImages(org: string, cursor?: string) {
+    return this._posts.model.post.findMany({
+      where: {
+        organizationId: org,
+        organization: { deletedAt: { not: null } },
+        image: { contains: '.jp' },
+        ...(cursor ? { id: { gt: cursor } } : {}),
+      },
+      orderBy: { id: 'asc' },
+      take: 1000,
+      select: { id: true, image: true },
+    });
+  }
+
+  getOrganizationMediaPaths(org: string, ids: string[]) {
+    return this._media.model.media.findMany({
+      where: { id: { in: ids }, organizationId: org },
+      select: { id: true, path: true },
+    });
+  }
+
+  // Which of these files another organization uses. There is no index on the
+  // paths, so this reads the whole table: only for background work
+  async getPathsOfOthers(org: string, paths: string[]) {
+    const media = await this._media.model.media.findMany({
+      where: {
+        organizationId: { not: org },
+        OR: [{ path: { in: paths } }, { thumbnail: { in: paths } }],
+      },
+      select: { path: true, thumbnail: true },
+    });
+    const integrations = await this._integration.model.integration.findMany({
+      where: { organizationId: { not: org }, picture: { in: paths } },
+      select: { picture: true },
+    });
+
+    return [
+      ...media.flatMap((m) => [m.path, m.thumbnail]),
+      ...integrations.map((i) => i.picture),
+    ];
+  }
+
+  markMediaDeleted(org: string, ids: string[]) {
+    return this._media.model.media.updateMany({
+      where: { id: { in: ids }, organizationId: org, deletedAt: null },
+      data: { deletedAt: new Date() },
     });
   }
 

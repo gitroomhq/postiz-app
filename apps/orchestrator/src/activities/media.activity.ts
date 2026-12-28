@@ -23,4 +23,28 @@ export class MediaActivity {
   async failMediaProcessing(mediaId: string, error: string) {
     return this._mediaService.failProcessing(mediaId, error);
   }
+
+  @ActivityMethod()
+  async deleteOrganizationMedia(organizationId: string, cursor?: string) {
+    return this._mediaService.deleteOrganizationMediaPage(
+      organizationId,
+      cursor
+    );
+  }
+
+  @ActivityMethod()
+  async deleteOrganizationPostFiles(organizationId: string, cursor?: string) {
+    return this._mediaService.deleteOrganizationPostFilesPage(
+      organizationId,
+      cursor
+    );
+  }
+
+  @ActivityMethod()
+  async reportMediaDeletionIncomplete(organizationId: string, reason: string) {
+    return this._mediaService.reportMediaDeletionIncomplete(
+      organizationId,
+      reason
+    );
+  }
 }
