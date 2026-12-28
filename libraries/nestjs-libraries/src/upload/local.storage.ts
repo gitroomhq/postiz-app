@@ -162,7 +162,8 @@ export class LocalStorage implements IUploadProvider {
     // Logic to remove the file from the filesystem goes here
     return new Promise((resolve, reject) => {
       unlink(localPath, (err) => {
-        if (err) {
+        // already gone, the same as removing a missing key from cloud storage
+        if (err && err.code !== 'ENOENT') {
           reject(err);
         } else {
           resolve();
