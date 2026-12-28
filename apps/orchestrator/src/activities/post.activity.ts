@@ -18,6 +18,7 @@ import { timer } from '@gitroom/helpers/utils/timer';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { WebhooksService } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.service';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { isOwnUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { TypedSearchAttributes } from '@temporalio/common';
 import {
   organizationId,
@@ -615,6 +616,10 @@ export class PostActivity {
       );
       await Promise.all(
         webhooks.map(async (webhook) => {
+          // saved before our own addresses were refused
+          if (isOwnUrl(webhook.url)) {
+            return;
+          }
           try {
             // webhook.url is validated at save time, but DNS can change
             // between then and now - pin resolution like every other
