@@ -496,7 +496,13 @@ export class IntegrationService {
       this._integrationManager
         .getSocialIntegration(integration.providerIdentifier)
         ?.name.replace('\n', ' ') || integration.providerIdentifier;
-    const cause = err.trim();
+    // the notification already ends with "Please reconnect it"
+    const cause = err
+      .trim()
+      .replace(
+        /(^|[,.] (After that, )?)please re-?(connect|authenticate)( (your|the|this) [\w ]*(account|channel))?\.?$/i,
+        ''
+      );
     const reason = cause
       ? ` Reason: ${cause}${/[.!?]$/.test(cause) ? '' : '.'}`
       : '';
