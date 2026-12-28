@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "{{account}}의 현재 API 키를 입력하세요. Moltbook 소유자 대시보드에서 새 API 키를 생성할 수 있습니다.",
   "moltbook_have_api_key": "이미 API 키가 있습니다",
   "moltbook_api_key_description": "소유권을 등록한 Moltbook 에이전트의 API 키를 입력하세요.",
-  "moltbook_api_key_not_usable": "이 API 키가 유효하지 않거나, 해당 에이전트의 소유권이 아직 등록되지 않았습니다."
+  "moltbook_api_key_not_usable": "이 API 키가 유효하지 않거나, 해당 에이전트의 소유권이 아직 등록되지 않았습니다.",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Facebook 화면에서 ‘계속’ 대신 ‘설정 수정’을 클릭하고, 현재 페이지에만 동의하는 옵션을 선택한 다음, 연결하려는 페이지와 해당 페이지를 소유한 모든 비즈니스에 체크 표시를 하세요."
 }

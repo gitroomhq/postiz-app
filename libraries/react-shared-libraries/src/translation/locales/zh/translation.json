@@ -1193,5 +1193,6 @@
   "moltbook_reconnect_description": "请输入 {{account}} 当前的 API 密钥。你可以在 Moltbook 所有者控制面板中生成新的 API 密钥。",
   "moltbook_have_api_key": "我已有 API 密钥",
   "moltbook_api_key_description": "请输入您已认领的 Moltbook 智能体的 API 密钥。",
-  "moltbook_api_key_not_usable": "此 API 密钥无效，或其对应的智能体尚未被认领。"
+  "moltbook_api_key_not_usable": "此 API 密钥无效，或其对应的智能体尚未被认领。",
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "在 Facebook 界面上，点击“编辑设置”，不要点击“继续”。选择仅授权当前的公共主页，然后勾选要关联的公共主页以及拥有这些主页的所有企业。"
 }
