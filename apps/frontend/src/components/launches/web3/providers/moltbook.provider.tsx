@@ -1,7 +1,10 @@
 'use client';
 
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
-import { Web3ProviderInterface } from '@gitroom/frontend/components/launches/web3/web3.provider.interface';
+import {
+  Web3ProviderInterface,
+  Web3ReconnectInterface,
+} from '@gitroom/frontend/components/launches/web3/web3.provider.interface';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { Input } from '@gitroom/react/form/input';
@@ -169,6 +172,40 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
           </Button>
         </div>
       )}
+    </div>
+  );
+};
+
+export const MoltbookReconnect: FC<Web3ReconnectInterface> = (props) => {
+  const { onComplete, nonce, account } = props;
+  const [apiKey, setApiKey] = useState('');
+  const t = useT();
+
+  return (
+    <div className="flex flex-col gap-[12px] pt-[16px]">
+      <div>
+        {t(
+          'moltbook_reconnect_description',
+          'Enter the current API key of {{account}}. You can generate a new one in the Moltbook owner dashboard.',
+          { account, interpolation: { escapeValue: false } }
+        )}
+      </div>
+      <Input
+        label={t('label_api_key', 'API Key')}
+        value={apiKey}
+        name="apiKey"
+        type="password"
+        autoComplete="off"
+        disableForm={true}
+        onChange={(e) => setApiKey(e.target.value)}
+      />
+      <Button
+        className="w-full"
+        disabled={!apiKey.trim()}
+        onClick={() => onComplete(apiKey.trim(), nonce)}
+      >
+        {t('reconnect', 'Reconnect')}
+      </Button>
     </div>
   );
 };
