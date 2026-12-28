@@ -117,6 +117,29 @@ export async function isSafePublicHttpsUrl(value: unknown): Promise<boolean> {
   }
 }
 
+// The addresses this Postiz answers on. Exact hosts (with their port) and not
+// the whole domain: self-hosters run n8n and the like next to Postiz.
+export function isOwnUrl(value: unknown): boolean {
+  const host = (url?: unknown) => {
+    try {
+      const parsed = new URL(String(url));
+      return `${parsed.hostname.replace(/\.$/, '')}:${parsed.port}`;
+    } catch {
+      return undefined;
+    }
+  };
+
+  const target = host(value);
+  return (
+    !!target &&
+    [
+      process.env.FRONTEND_URL,
+      process.env.NEXT_PUBLIC_BACKEND_URL,
+      process.env.MCP_URL,
+    ].some((url) => host(url) === target)
+  );
+}
+
 @ValidatorConstraint({ name: 'IsSafeWebhookUrl', async: true })
 export class IsSafeWebhookUrlConstraint implements ValidatorConstraintInterface {
   async validate(value: unknown, _args: ValidationArguments): Promise<boolean> {
@@ -135,6 +158,28 @@ export function IsSafeWebhookUrl(validationOptions?: ValidationOptions) {
       propertyName,
       options: validationOptions,
       validator: IsSafeWebhookUrlConstraint,
+    });
+  };
+}
+
+@ValidatorConstraint({ name: 'IsNotOwnUrl' })
+export class IsNotOwnUrlConstraint implements ValidatorConstraintInterface {
+  validate(value: unknown, _args: ValidationArguments): boolean {
+    return !isOwnUrl(value);
+  }
+
+  defaultMessage(_args: ValidationArguments): string {
+    return 'URL cannot be an address of Postiz itself';
+  }
+}
+
+export function IsNotOwnUrl(validationOptions?: ValidationOptions) {
+  return function (object: object, propertyName: string) {
+    registerDecorator({
+      target: object.constructor,
+      propertyName,
+      options: validationOptions,
+      validator: IsNotOwnUrlConstraint,
     });
   };
 }

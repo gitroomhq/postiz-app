@@ -20,7 +20,7 @@ import {
   SubscriptionException,
 } from '@gitroom/backend/services/auth/permissions/permission.exception.class';
 import { PermissionsService } from '@gitroom/backend/services/auth/permissions/permissions.service';
-import { OnlyURL } from '@gitroom/nestjs-libraries/dtos/webhooks/webhooks.dto';
+import { OutsideURL } from '@gitroom/nestjs-libraries/dtos/webhooks/webhooks.dto';
 
 @ApiTags('Autopost')
 @Controller('/autopost')
@@ -89,7 +89,7 @@ export class AutopostController {
   }
 
   @Post('/send')
-  async sendWebhook(@Query() query: OnlyURL) {
+  async sendWebhook(@Query() query: OutsideURL) {
     return this._autopostsService.loadXML(query.url);
   }
 }
