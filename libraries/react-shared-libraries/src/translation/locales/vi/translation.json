@@ -1195,5 +1195,11 @@
   "moltbook_have_api_key": "Tôi đã có khóa API",
   "moltbook_api_key_description": "Nhập khóa API của tác nhân Moltbook mà bạn đã xác nhận quyền sở hữu.",
   "moltbook_api_key_not_usable": "Khóa API này không hợp lệ hoặc chưa có ai xác nhận quyền sở hữu tác nhân liên kết với khóa này.",
-  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Trên màn hình Facebook, hãy nhấp vào Chỉnh sửa cài đặt thay vì Tiếp tục, chọn chỉ cấp quyền cho các Trang hiện có, rồi đánh dấu vào những Trang bạn muốn kết nối và mọi doanh nghiệp sở hữu các Trang đó."
+  "on_the_facebook_screen_click_edit_settings_and_tick_your_pages": "Trên màn hình Facebook, hãy nhấp vào Chỉnh sửa cài đặt thay vì Tiếp tục, chọn chỉ cấp quyền cho các Trang hiện có, rồi đánh dấu vào những Trang bạn muốn kết nối và mọi doanh nghiệp sở hữu các Trang đó.",
+  "channel_reconnected": "Kênh đã được kết nối lại",
+  "enable": "Bật",
+  "not_now": "Để sau",
+  "channel_reconnected_enable": "Kênh hiện đang tắt. Bạn có muốn bật ngay không?",
+  "channel_reconnected_limit": "Kênh vẫn đang tắt vì bạn đã đạt đến giới hạn số lượng kênh của gói hiện tại. Để bật kênh này, hãy tắt một kênh khác hoặc nâng cấp gói của bạn.",
+  "channel_enable_failed": "Không thể bật kênh"
 }

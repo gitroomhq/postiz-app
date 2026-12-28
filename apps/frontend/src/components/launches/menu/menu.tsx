@@ -231,12 +231,19 @@ export const Menu: FC<{
   }, [t, extensionId, id]);
 
   const enableChannel = useCallback(async () => {
-    await fetch('/integrations/enable', {
+    const response = await fetch('/integrations/enable', {
       method: 'POST',
       body: JSON.stringify({
         id,
       }),
     });
+    if (!response.ok) {
+      toast.show(
+        t('channel_enable_failed', 'Could not enable the channel'),
+        'warning'
+      );
+      return;
+    }
     toast.show(t('channel_enabled', 'Channel Enabled'), 'success');
     setShow(false);
     onChange(false);
@@ -519,8 +526,7 @@ export const Menu: FC<{
               </div>
             </div>
           )}
-          {canDisable &&
-            findIntegration?.refreshNeeded &&
+          {findIntegration?.refreshNeeded &&
             !findIntegration.customFields && (
               <div
                 className="flex gap-[12px] items-center py-[8px] px-[10px]"
