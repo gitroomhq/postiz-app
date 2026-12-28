@@ -376,6 +376,7 @@ export class InstagramProvider
     // Instagram and re-connects the channel.
     if (
       body.indexOf('You cannot access the app till you log in to') > -1 ||
+      body.indexOf('needs to complete a checkpoint') > -1 ||
       body.indexOf('Session key is malformed') > -1
     ) {
       return {
