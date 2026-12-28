@@ -438,6 +438,14 @@ export class NoAuthIntegrationsController {
         .catch(() => {});
     }
 
+    await this._integrationService
+      .clearAnalyticsCache(
+        org.id,
+        createUpdate.id,
+        integrationProvider.analyticsDays?.() || []
+      )
+      .catch(() => {});
+
     this._refreshIntegrationService
       .startRefreshWorkflow(org.id, createUpdate.id, integrationProvider)
       .catch((err) => {
