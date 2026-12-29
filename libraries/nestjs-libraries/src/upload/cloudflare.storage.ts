@@ -226,7 +226,9 @@ class CloudflareStorage implements IUploadProvider {
 
   isStoredUrl(url: string) {
     const base = (this._uploadUrl || '').replace(/\/+$/, '');
-    return !!base && url.startsWith(base + '/');
+    // only the exact link of a file, the storage has no folders
+    const folder = url.slice(0, url.lastIndexOf('/'));
+    return !!base && [base, this._uploadUrl].includes(folder);
   }
 
   async readFile(fileName: string) {

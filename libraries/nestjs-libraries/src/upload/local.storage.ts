@@ -139,9 +139,12 @@ export class LocalStorage implements IUploadProvider {
   }
 
   isStoredUrl(url: string) {
+    const path = url.slice(process.env.FRONTEND_URL?.length);
     return (
       !!process.env.FRONTEND_URL &&
-      url.startsWith(process.env.FRONTEND_URL + '/uploads/')
+      url.startsWith(process.env.FRONTEND_URL + '/uploads/') &&
+      // only the exact link of a file
+      resolve(path) === path
     );
   }
 
