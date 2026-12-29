@@ -1099,19 +1099,11 @@ export class IntegrationRepository {
     });
   }
 
+  // The writes run in the transaction that deletes the account, the channels
+  // are as they were before it
   async deleteIntegrationsForAccount(org: string) {
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
-
-    await this._posts.model.post.updateMany({
-      where: {
-        organizationId: org,
-        deletedAt: null,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
 
     const integrations = await this._integration.model.integration.findMany({
       where: {
@@ -1119,38 +1111,52 @@ export class IntegrationRepository {
       },
     });
 
-    // md5 is deterministic, so a hashed rootInternalId can still be matched
-    // by checkPreviousConnections when the same channel is connected again
-    // from a new account.
-    for (const integration of integrations) {
-      await this._integration.model.integration.update({
+    const writes: Prisma.PrismaPromise<unknown>[] = [
+      this._posts.model.post.updateMany({
         where: {
-          id: integration.id,
+          organizationId: org,
+          deletedAt: null,
         },
         data: {
-          name: hash(integration.name),
-          internalId: hash(integration.internalId),
-          rootInternalId: integration.rootInternalId
-            ? hash(integration.rootInternalId)
-            : null,
-          token: hash(integration.token),
-          refreshToken: integration.refreshToken
-            ? hash(integration.refreshToken)
-            : null,
-          profile: integration.profile ? hash(integration.profile) : null,
-          customInstanceDetails: integration.customInstanceDetails
-            ? hash(integration.customInstanceDetails)
-            : null,
-          picture: null,
-          deletedAt: integration.deletedAt || new Date(),
+          deletedAt: new Date(),
         },
-      });
-    }
+      }),
+      // md5 is deterministic, so a hashed rootInternalId can still be matched
+      // by checkPreviousConnections when the same channel is connected again
+      // from a new account.
+      ...integrations.map((integration) =>
+        this._integration.model.integration.update({
+          where: {
+            id: integration.id,
+          },
+          data: {
+            name: hash(integration.name),
+            internalId: hash(integration.internalId),
+            rootInternalId: integration.rootInternalId
+              ? hash(integration.rootInternalId)
+              : null,
+            token: hash(integration.token),
+            refreshToken: integration.refreshToken
+              ? hash(integration.refreshToken)
+              : null,
+            profile: integration.profile ? hash(integration.profile) : null,
+            customInstanceDetails: integration.customInstanceDetails
+              ? hash(integration.customInstanceDetails)
+              : null,
+            picture: null,
+            deletedAt: integration.deletedAt || new Date(),
+          },
+        })
+      ),
+    ];
 
-    return integrations.map(({ picture, providerIdentifier }) => ({
-      picture,
-      providerIdentifier,
-    }));
+    return {
+      writes,
+      channels: integrations.map(({ picture, providerIdentifier }) => ({
+        picture,
+        providerIdentifier,
+      })),
+    };
   }
 
   async checkForDeletedOnceAndUpdate(org: string, page: string) {

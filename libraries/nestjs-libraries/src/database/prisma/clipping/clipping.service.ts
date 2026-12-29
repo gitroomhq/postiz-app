@@ -110,13 +110,38 @@ export class ClippingService {
   }
 
   private async removeFiles(keys: string[]) {
+    let failed = 0;
     for (const key of keys) {
       try {
         await this.storage.removeFile(key);
       } catch (err) {
+        failed++;
         console.error(`Could not remove clipping file ${key}:`, err);
       }
     }
+
+    return failed;
+  }
+
+  // The working files of a deleted organization that were left when removing
+  // them failed, in the form of the pages of media: there is only one
+  async deleteOrganizationFiles(org: string) {
+    // this storage never had any
+    if (!this.storage.writeFile) {
+      return { cursor: null as string | null, failed: 0 };
+    }
+
+    let failed = 0;
+    for (const { id, clips } of await this._clippingRepository.getDeletedOrganizationClippings(
+      org
+    )) {
+      failed += await this.removeFiles([
+        ...Object.values(this.keys(id)),
+        ...clips.flatMap((clip) => Object.values(this.clipKeys(clip.id))),
+      ]);
+    }
+
+    return { cursor: null as string | null, failed };
   }
 
   private failureMessage(failure?: ProcessorFailure | null) {

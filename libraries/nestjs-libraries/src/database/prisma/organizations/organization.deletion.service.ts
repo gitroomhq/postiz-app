@@ -5,6 +5,8 @@ import {
   organizationId,
   postId,
 } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
+import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
+import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import { OrganizationDeletionRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.deletion.repository';
 
 // They save files: terminated in the middle they would leave one that no row
@@ -24,7 +26,9 @@ const DELETION_WORKFLOWS = ['deleteOrganizationWorkflow', 'deleteMediaWorkflow']
 export class OrganizationDeletionService {
   constructor(
     private _organizationDeletionRepository: OrganizationDeletionRepository,
-    private _temporalService: TemporalService
+    private _temporalService: TemporalService,
+    private _mediaService: MediaService,
+    private _integrationManager: IntegrationManager
   ) {}
 
   // The account is already deleted when this runs, so it never throws
@@ -112,15 +116,53 @@ export class OrganizationDeletionService {
     return busy;
   }
 
+  // The older pictures of a channel that got another one since have no record,
+  // only the errors of its posts still name them
+  async deleteErrorFilesPage(org: string, cursor?: string) {
+    await this.checkDeleted(org);
+
+    const errors = await this._organizationDeletionRepository.getErrors(
+      org,
+      cursor
+    );
+    const channels = errors.flatMap(({ body }) => {
+      try {
+        return [JSON.parse(body)].flat().map((post) => post?.integration);
+      } catch (err) {
+        return [];
+      }
+    });
+
+    const failed = await this._mediaService.removeUnrecordedFiles(
+      org,
+      channels
+        .filter(
+          (channel) =>
+            typeof channel?.picture === 'string' &&
+            // links the user sent, the file can belong to someone else
+            channel.picture.indexOf('imagedelivery.net') === -1 &&
+            !this._integrationManager.getSocialIntegration(
+              channel.providerIdentifier
+            )?.changeProfilePicture
+        )
+        .map((channel) => channel.picture)
+    );
+
+    return {
+      cursor: errors.length ? errors[errors.length - 1].id : null,
+      failed,
+    };
+  }
+
   // Removes one page of rows, returns true once there is nothing left. The
-  // posts and media are the only record of the files, so they stay when some
-  // of the files could not be removed
+  // errors, posts, media and clippings are the only record of the files, so
+  // they stay when some of the files could not be removed
   async deleteOrganizationDataPage(org: string, keepFiles: boolean) {
     await this.checkDeleted(org);
 
     const repository = this._organizationDeletionRepository;
     if (
-      (await repository.deleteErrors(org)) ||
+      (!keepFiles && (await repository.deleteErrors(org))) ||
       (await repository.deleteNotifications(org)) ||
       (await repository.deleteAutomationRuns(org)) ||
       (await repository.deleteChats(org))
@@ -137,6 +179,9 @@ export class OrganizationDeletionService {
       return false;
     }
 
+    if (!keepFiles) {
+      await repository.deleteClippings(org);
+    }
     await repository.deleteSettings(org);
     await repository.clearDetails(org);
     return true;

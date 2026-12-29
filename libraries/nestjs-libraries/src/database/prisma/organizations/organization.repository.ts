@@ -663,17 +663,6 @@ export class OrganizationRepository {
     });
   }
 
-  deleteOrganization(orgId: string) {
-    return this._organization.model.organization.update({
-      where: {
-        id: orgId,
-      },
-      data: {
-        deletedAt: new Date(),
-      },
-    });
-  }
-
   updateTeamMemberRole(orgId: string, userId: string, role: 'USER' | 'ADMIN') {
     return this._userOrg.model.userOrganization.update({
       where: {

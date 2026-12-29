@@ -10,6 +10,8 @@ import { OrganizationActivity } from '@gitroom/orchestrator/activities/organizat
 const {
   deleteOrganizationMedia,
   deleteOrganizationPostFiles,
+  deleteOrganizationErrorFiles,
+  deleteOrganizationClippingFiles,
   stopOrganizationWorkflows,
   deleteOrganizationData,
   reportOrganizationDeletionIncomplete,
@@ -73,6 +75,8 @@ async function deleteFiles(organizationId: string) {
   for (const deletePage of [
     deleteOrganizationMedia,
     deleteOrganizationPostFiles,
+    deleteOrganizationErrorFiles,
+    deleteOrganizationClippingFiles,
   ]) {
     let cursor: string | null = null;
     do {

@@ -4,7 +4,7 @@ import {
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { Provider, Role } from '@prisma/client';
+import { Prisma, Provider, Role } from '@prisma/client';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
@@ -20,6 +20,8 @@ export class UsersRepository {
     private _itemUser: PrismaRepository<'itemUser'>,
     private _agency: PrismaRepository<'socialMediaAgency'>,
     private _agencyNiche: PrismaRepository<'socialMediaAgencyNiche'>,
+    private _organization: PrismaRepository<'organization'>,
+    private _userOrg: PrismaRepository<'userOrganization'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -200,7 +202,13 @@ export class UsersRepository {
     });
   }
 
-  async deleteAccount(userId: string) {
+  // Everything is written together: when it fails the account stays as it was,
+  // so the user can still sign in and try again
+  async deleteAccount(
+    userId: string,
+    organizations: string[],
+    writes: Prisma.PrismaPromise<unknown>[]
+  ) {
     const user = await this._user.model.user.findUnique({
       where: {
         id: userId,
@@ -215,10 +223,28 @@ export class UsersRepository {
       createHash('md5').update(value).digest('hex');
 
     await this._transaction.model.$transaction([
+      ...writes,
+      // the members of its organizations, and the user in those of others
+      this._userOrg.model.userOrganization.deleteMany({
+        where: {
+          OR: [
+            { organizationId: { in: organizations }, userId: { not: userId } },
+            {
+              userId,
+              organizationId: { notIn: organizations },
+              organization: { deletedAt: null },
+            },
+          ],
+        },
+      }),
+      this._organization.model.organization.updateMany({
+        where: { id: { in: organizations } },
+        data: { deletedAt: new Date() },
+      }),
       // the replies of others to these review comments stay
       this._comments.model.comments.deleteMany({ where: { userId } }),
       this._oauthAuth.model.oAuthAuthorization.deleteMany({
-        where: { userId },
+        where: { OR: [{ userId }, { organizationId: { in: organizations } }] },
       }),
       this._itemUser.model.itemUser.deleteMany({ where: { userId } }),
       this._agencyNiche.model.socialMediaAgencyNiche.deleteMany({

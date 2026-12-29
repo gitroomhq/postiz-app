@@ -54,6 +54,15 @@ export class OrganizationDeletionRepository {
     });
   }
 
+  getErrors(org: string, cursor?: string) {
+    return this._errors.model.errors.findMany({
+      where: { organizationId: org, ...(cursor ? { id: { gt: cursor } } : {}) },
+      orderBy: { id: 'asc' },
+      select: { id: true, body: true },
+      take: 1000,
+    });
+  }
+
   async deleteErrors(org: string) {
     const errors = await this._errors.model.errors.findMany({
       where: { organizationId: org },
@@ -157,11 +166,21 @@ export class OrganizationDeletionRepository {
 
   // the rows that point at a post, so the posts can be removed after them
   async deletePostDetails(org: string) {
+    // the older comments carry the organization of who wrote them
     await this._comments.model.comments.deleteMany({
-      where: { organizationId: org },
+      where: { post: { organizationId: org } },
     });
     await this._tagsPosts.model.tagsPosts.deleteMany({
       where: { tag: { orgId: org } },
+    });
+  }
+
+  async deleteClippings(org: string) {
+    await this._clippingClip.model.clippingClip.deleteMany({
+      where: { clipping: { organizationId: org } },
+    });
+    await this._clipping.model.clipping.deleteMany({
+      where: { organizationId: org },
     });
   }
 
@@ -184,10 +203,6 @@ export class OrganizationDeletionRepository {
     await this._thirdParty.model.thirdParty.deleteMany({ where });
     await this._customer.model.customer.deleteMany({ where: { orgId: org } });
     await this._credits.model.credits.deleteMany({ where });
-    await this._clippingClip.model.clippingClip.deleteMany({
-      where: { clipping: where },
-    });
-    await this._clipping.model.clipping.deleteMany({ where });
     await this._gitHub.model.gitHub.deleteMany({ where });
     await this._subscription.model.subscription.deleteMany({ where });
     await this._resources.model.mastra_resources.deleteMany({

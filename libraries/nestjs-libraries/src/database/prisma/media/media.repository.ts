@@ -166,7 +166,7 @@ export class MediaRepository {
       where: {
         organizationId: org,
         organization: { deletedAt: { not: null } },
-        image: { contains: '.jp' },
+        image: { contains: 'http' },
         ...(cursor ? { id: { gt: cursor } } : {}),
       },
       orderBy: { id: 'asc' },
