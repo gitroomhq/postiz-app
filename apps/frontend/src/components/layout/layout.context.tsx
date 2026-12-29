@@ -6,6 +6,22 @@ import { deleteDialog } from '@gitroom/react/helpers/delete.dialog';
 import { useDecisionModal } from '@gitroom/frontend/components/layout/new-modal';
 import { useReturnUrl } from '@gitroom/frontend/app/(app)/auth/return.url.component';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
+
+// Extensions and desktop programs can inject a Reflect polyfill without
+// getOwnMetadataKeys, reflect-metadata then throws and the page doesn't load
+const reflect = Reflect as any;
+export const injectedReflect =
+  typeof window !== 'undefined' &&
+  typeof reflect.defineMetadata === 'function' &&
+  typeof reflect.getOwnMetadataKeys !== 'function'
+    ? String(reflect.defineMetadata).slice(0, 500)
+    : '';
+if (injectedReflect) {
+  try {
+    reflect.getOwnMetadataKeys = (): string[] => [];
+  } catch (err) {}
+}
+
 export default function LayoutContext(params: { children: ReactNode }) {
   if (params?.children) {
     // eslint-disable-next-line react/no-children-prop
