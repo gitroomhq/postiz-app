@@ -614,6 +614,16 @@ export class MediaService {
       return true;
     }
 
+    // the original is overwritten or removed, so its size is only known here
+    const { source, output, actions } = result;
+    console.log(
+      `Media ${mediaId} converted (${actions.join(', ')}): ${source?.width}x${
+        source?.height
+      } ${source?.bytes} bytes to ${output?.width}x${output?.height} ${
+        output?.bytes
+      } bytes`
+    );
+
     const outputName = this.normalizedName(media.name);
     await this._mediaRepository.finishProcessing(org, mediaId, {
       name: outputName,

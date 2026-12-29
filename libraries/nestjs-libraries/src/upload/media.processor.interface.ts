@@ -41,6 +41,7 @@ export interface MediaProcessorResult {
   reference: string;
   status: 'completed' | 'unchanged' | 'failed';
   actions: string[];
+  source?: { width: number; height: number; bytes: number } | null;
   output?: {
     width: number;
     height: number;
