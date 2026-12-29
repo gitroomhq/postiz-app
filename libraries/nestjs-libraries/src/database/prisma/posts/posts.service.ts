@@ -243,6 +243,8 @@ export class PostsService {
       releaseId: string;
       releaseURL: string;
       settings: string;
+      publishDate: Date;
+      publishedAt?: Date | null;
       integration: Integration;
     }
   ) {
@@ -255,7 +257,8 @@ export class PostsService {
       post.releaseId,
       post.integration,
       JSON.parse(post.settings || '{}'),
-      post.releaseURL
+      post.releaseURL,
+      post.publishedAt || post.publishDate
     );
     if (
       !resolved ||

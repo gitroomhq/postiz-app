@@ -1,12 +1,14 @@
 import {
   AnalyticsData,
   AuthTokenDetails,
+  PendingCheckResponse,
   PostDetails,
   PostResponse,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import {
   BadBody,
+  RefreshToken,
   SocialAbstract,
   ValidityMedia,
 } from '@gitroom/nestjs-libraries/integrations/social.abstract';
@@ -24,6 +26,8 @@ const TUMBLR_USER_AGENT = 'Postiz/1.0 (+https://postiz.com)';
 const TUMBLR_TEXT_BLOCK_LIMIT = 4096;
 const TUMBLR_DEFAULT_VIDEO_WIDTH = 540;
 const TUMBLR_DEFAULT_VIDEO_HEIGHT = 405;
+const TUMBLR_VIDEO_WAIT = 5 * 60 * 1000;
+const TUMBLR_LOOKUP_MARGIN = 10 * 60 * 1000;
 
 interface TumblrBlog {
   name: string;
@@ -55,6 +59,17 @@ interface TumblrCreatePostResponse {
     id_string?: string;
     post_id?: string;
   };
+}
+
+interface TumblrPost {
+  id_string: string;
+  genesis_post_id?: string;
+}
+
+interface TumblrPendingData {
+  postId: string;
+  releaseURL: string;
+  startedAt: number;
 }
 
 type TumblrUploadMedia = {
@@ -401,9 +416,164 @@ export class TumblrProvider extends SocialAbstract implements SocialProvider {
         id: post.id,
         status: 'completed',
         postId,
-        releaseURL: `https://www.tumblr.com/${id}/${postId}`,
+        releaseURL: this.postUrl(id, postId),
       },
     ];
+  }
+
+  // Tumblr publishes a video under a new post id once it is processed, the id
+  // returned on creation never opens
+  async postPending(
+    id: string,
+    accessToken: string,
+    postDetails: PostDetails<TumblrDto>[],
+    integration: Integration
+  ): Promise<PostResponse[]> {
+    const startedAt = Date.now();
+    const [response] = await this.post(
+      id,
+      accessToken,
+      postDetails,
+      integration
+    );
+
+    if (!postDetails[0].media?.some((item) => this.isVideoPath(item.path))) {
+      return [response];
+    }
+
+    return [
+      {
+        ...response,
+        status: 'pending',
+        pendingData: {
+          postId: response.postId,
+          releaseURL: response.releaseURL,
+          startedAt,
+        } as TumblrPendingData,
+      },
+    ];
+  }
+
+  override async checkPostStatus(
+    accessToken: string,
+    pendingData: TumblrPendingData,
+    integration: Integration
+  ): Promise<PendingCheckResponse> {
+    const { postId, releaseURL, startedAt } = pendingData;
+    let livePostId: string | undefined;
+    try {
+      livePostId = await this.findLivePostId(
+        accessToken,
+        integration.internalId,
+        postId,
+        startedAt
+      );
+    } catch (err: any) {
+      console.error(
+        'Error checking the Tumblr video post:',
+        err?.cause?.code || err?.message || err
+      );
+    }
+
+    if (livePostId) {
+      return {
+        status: 'completed',
+        postId: livePostId,
+        releaseURL: this.postUrl(integration.internalId, livePostId),
+      };
+    }
+
+    // Tumblr accepted the post, so it is never failed here: keep the original
+    // id, resolveReleaseId looks for the live one again later
+    if (Date.now() - startedAt > TUMBLR_VIDEO_WAIT) {
+      return { status: 'completed', postId, releaseURL };
+    }
+
+    return { status: 'pending', pendingData };
+  }
+
+  // Videos published before their live post id was known keep the original one
+  async resolveReleaseId(
+    accessToken: string,
+    releaseId: string,
+    integration: Integration,
+    settings: any,
+    releaseURL: string,
+    publishedAt?: Date
+  ) {
+    if (!publishedAt) {
+      return undefined;
+    }
+
+    try {
+      // Read with the app's API key like postAnalytics, so a link that works
+      // never depends on the user token. Not this.fetch: its retries would
+      // outlast the wait of the calendar click
+      const { status } = await fetch(
+        `${TUMBLR_API_URL}/blog/${encodeURIComponent(
+          integration.internalId
+        )}/posts?id=${releaseId}&api_key=${process.env.TUMBLR_CLIENT_ID}`,
+        {
+          headers: {
+            'User-Agent': TUMBLR_USER_AGENT,
+          },
+        }
+      );
+      if (status !== 404) {
+        return undefined;
+      }
+
+      const postId = await this.findLivePostId(
+        accessToken,
+        integration.internalId,
+        releaseId,
+        publishedAt.getTime()
+      );
+
+      return postId
+        ? { postId, releaseURL: this.postUrl(integration.internalId, postId) }
+        : undefined;
+    } catch (err: any) {
+      if (err instanceof RefreshToken) {
+        throw err;
+      }
+
+      console.error(
+        'Error finding the live Tumblr post:',
+        err?.cause?.code || err?.message || err
+      );
+      return undefined;
+    }
+  }
+
+  // genesis_post_id is the id the post had on creation, only returned to the
+  // owner of the blog
+  private async findLivePostId(
+    accessToken: string,
+    blogName: string,
+    postId: string,
+    publishedAt: number
+  ): Promise<string | undefined> {
+    const { response } = await (
+      await this.fetch(
+        `${TUMBLR_API_URL}/blog/${encodeURIComponent(
+          blogName
+        )}/posts?npf=true&sort=asc&after=${Math.floor(
+          (publishedAt - TUMBLR_LOOKUP_MARGIN) / 1000
+        )}`,
+        {
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'User-Agent': TUMBLR_USER_AGENT,
+          },
+          signal: AbortSignal.timeout(30000),
+        }
+      )
+    ).json();
+
+    return (response?.posts as TumblrPost[])?.find(
+      (post) => post.id_string === postId || post.genesis_post_id === postId
+    )?.id_string;
   }
 
   async postAnalytics(
@@ -500,6 +670,10 @@ export class TumblrProvider extends SocialAbstract implements SocialProvider {
 
   private redirectUri() {
     return `${process.env.FRONTEND_URL}/integrations/social/tumblr`;
+  }
+
+  private postUrl(blogName: string, postId: string) {
+    return `https://www.tumblr.com/${blogName}/${postId}`;
   }
 
   private getAvatarUrl(blogName: string) {
