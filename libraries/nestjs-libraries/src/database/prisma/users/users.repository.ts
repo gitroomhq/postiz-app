@@ -15,6 +15,11 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 export class UsersRepository {
   constructor(
     private _user: PrismaRepository<'user'>,
+    private _comments: PrismaRepository<'comments'>,
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
+    private _itemUser: PrismaRepository<'itemUser'>,
+    private _agency: PrismaRepository<'socialMediaAgency'>,
+    private _agencyNiche: PrismaRepository<'socialMediaAgencyNiche'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -209,27 +214,39 @@ export class UsersRepository {
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
 
-    // Hash the identifying fields instead of removing the row, the random
-    // suffix keeps [email, providerName] unique if the same email is deleted
-    // more than once
-    return this._user.model.user.update({
-      where: {
-        id: userId,
-      },
-      data: {
-        email: `deleted_${hash(user.email.toLowerCase())}_${makeId(5)}`,
-        password: null,
-        name: user.name ? hash(user.name) : null,
-        lastName: user.lastName ? hash(user.lastName) : null,
-        providerId: user.providerId ? hash(user.providerId) : null,
-        bio: null,
-        ip: null,
-        agent: null,
-        account: null,
-        pictureId: null,
-        deletedAt: new Date(),
-      },
-    });
+    await this._transaction.model.$transaction([
+      // the replies of others to these review comments stay
+      this._comments.model.comments.deleteMany({ where: { userId } }),
+      this._oauthAuth.model.oAuthAuthorization.deleteMany({
+        where: { userId },
+      }),
+      this._itemUser.model.itemUser.deleteMany({ where: { userId } }),
+      this._agencyNiche.model.socialMediaAgencyNiche.deleteMany({
+        where: { agency: { userId } },
+      }),
+      this._agency.model.socialMediaAgency.deleteMany({ where: { userId } }),
+      // Hash the identifying fields instead of removing the row, the random
+      // suffix keeps [email, providerName] unique if the same email is deleted
+      // more than once
+      this._user.model.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          email: `deleted_${hash(user.email.toLowerCase())}_${makeId(5)}`,
+          password: null,
+          name: user.name ? hash(user.name) : null,
+          lastName: user.lastName ? hash(user.lastName) : null,
+          providerId: null,
+          bio: null,
+          ip: null,
+          agent: null,
+          account: null,
+          pictureId: null,
+          deletedAt: new Date(),
+        },
+      }),
+    ]);
   }
 
   updatePassword(id: string, password: string) {

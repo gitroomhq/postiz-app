@@ -98,30 +98,6 @@ export class MediaService {
     return this._mediaRepository.deleteMedia(org, id);
   }
 
-  // The account is already deleted when this runs, so it never throws
-  async startDeleteOrganizationMedia(org: string) {
-    try {
-      const client = this._temporalService.client.getRawClient();
-      if (!client) {
-        throw new Error('Temporal is not available');
-      }
-
-      await client.workflow.start('deleteMediaWorkflow', {
-        workflowId: `delete_media_${org}`,
-        taskQueue: 'main',
-        args: [{ organizationId: org }],
-        typedSearchAttributes: new TypedSearchAttributes([
-          {
-            key: organizationId,
-            value: org,
-          },
-        ]),
-      });
-    } catch (err) {
-      this.reportMediaDeletionIncomplete(org, err);
-    }
-  }
-
   // Removes one page of files: the cursor of the next page, or null when there
   // are no more, and how many files of this one could not be removed. Removing
   // a file twice is harmless, so the workflow can run the same page again
