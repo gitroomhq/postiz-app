@@ -1203,5 +1203,6 @@
   "not_now": "Not now",
   "channel_reconnected_enable": "It's currently disabled, enable it now?",
   "channel_reconnected_limit": "It's still disabled because your plan's channel limit is reached. To enable it, disable another channel or upgrade your plan.",
-  "channel_enable_failed": "Could not enable the channel"
+  "channel_enable_failed": "Could not enable the channel",
+  "deleted": "deleted"
 }

@@ -1,6 +1,7 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
@@ -139,6 +140,10 @@ export class OrganizationRepository {
   }
 
   getImpersonateUser(name: string) {
+    // deleteAccount hashes the email and name of a deleted account
+    const hash = (value: string) =>
+      createHash('md5').update(value).digest('hex');
+
     return this._userOrg.model.userOrganization.findMany({
       where: {
         OR: [
@@ -198,6 +203,21 @@ export class OrganizationRepository {
                   id: {
                     contains: name,
                   },
+                },
+                {
+                  deletedAt: { not: null },
+                  OR: [
+                    {
+                      email: {
+                        startsWith: `deleted_${hash(
+                          name.trim().toLowerCase()
+                        )}_`,
+                      },
+                    },
+                    {
+                      name: hash(name.trim()),
+                    },
+                  ],
                 },
               ],
             },

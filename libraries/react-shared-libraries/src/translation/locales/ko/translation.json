@@ -1201,5 +1201,6 @@
   "not_now": "지금은 하지 않기",
   "channel_reconnected_enable": "현재 채널이 비활성화되어 있습니다. 지금 활성화할까요?",
   "channel_reconnected_limit": "현재 요금제에서 허용하는 채널 수 한도에 도달하여 이 채널은 여전히 비활성화 상태입니다. 이 채널을 활성화하려면 다른 채널을 비활성화하거나 요금제를 업그레이드하세요.",
-  "channel_enable_failed": "채널을 활성화할 수 없습니다"
+  "channel_enable_failed": "채널을 활성화할 수 없습니다",
+  "deleted": "삭제됨"
 }

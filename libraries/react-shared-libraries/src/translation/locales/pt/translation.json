@@ -1201,5 +1201,6 @@
   "not_now": "Agora não",
   "channel_reconnected_enable": "O canal está desativado. Deseja ativá-lo agora?",
   "channel_reconnected_limit": "O canal continua desativado porque você atingiu o limite de canais do seu plano. Para ativá-lo, desative outro canal ou mude para um plano superior.",
-  "channel_enable_failed": "Não foi possível ativar o canal"
+  "channel_enable_failed": "Não foi possível ativar o canal",
+  "deleted": "excluído"
 }

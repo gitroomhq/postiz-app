@@ -1201,5 +1201,6 @@
   "not_now": "Şimdi değil",
   "channel_reconnected_enable": "Kanal şu anda devre dışı. Şimdi etkinleştirmek ister misiniz?",
   "channel_reconnected_limit": "Planınızın kanal sınırına ulaştığınız için kanal hâlâ devre dışı. Bu kanalı etkinleştirmek için başka bir kanalı devre dışı bırakın veya planınızı yükseltin.",
-  "channel_enable_failed": "Kanal etkinleştirilemedi"
+  "channel_enable_failed": "Kanal etkinleştirilemedi",
+  "deleted": "silindi"
 }

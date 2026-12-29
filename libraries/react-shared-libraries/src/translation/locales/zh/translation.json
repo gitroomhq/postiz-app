@@ -1201,5 +1201,6 @@
   "not_now": "暂不",
   "channel_reconnected_enable": "此频道目前处于停用状态，是否立即启用？",
   "channel_reconnected_limit": "由于已达到套餐的频道数量上限，此频道仍处于停用状态。要启用此频道，请停用另一个频道或升级套餐。",
-  "channel_enable_failed": "无法启用此频道"
+  "channel_enable_failed": "无法启用此频道",
+  "deleted": "已删除"
 }

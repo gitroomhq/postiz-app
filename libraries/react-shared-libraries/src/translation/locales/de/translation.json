@@ -1201,5 +1201,6 @@
   "not_now": "Nicht jetzt",
   "channel_reconnected_enable": "Der Kanal ist derzeit deaktiviert. Möchtest du ihn jetzt aktivieren?",
   "channel_reconnected_limit": "Der Kanal bleibt deaktiviert, weil die maximale Anzahl an Kanälen in deinem Tarif erreicht ist. Um ihn zu aktivieren, deaktiviere einen anderen Kanal oder wechsle zu einem höheren Tarif.",
-  "channel_enable_failed": "Der Kanal konnte nicht aktiviert werden"
+  "channel_enable_failed": "Der Kanal konnte nicht aktiviert werden",
+  "deleted": "gelöscht"
 }

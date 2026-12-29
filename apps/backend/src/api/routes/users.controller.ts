@@ -188,14 +188,17 @@ export class UsersController {
 
     // `user` is the impersonated account, so the admin id comes from the token.
     // Require an active impersonation session and never allow the admin's own
-    // account in the swap — either would trade away the admin's login.
+    // account in the swap — either would trade away the admin's login. A
+    // deleted account never gets a login back.
     const adminId = this.getRequestUserId(req);
     if (
       !id ||
       !adminId ||
       id === user.id ||
       adminId === user.id ||
-      adminId === id
+      adminId === id ||
+      user.deletedAt ||
+      (await this._userService.isAccountDeleted(id))
     ) {
       throw new HttpException('Invalid user to switch to', 400);
     }
