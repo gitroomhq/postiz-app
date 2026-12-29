@@ -69,16 +69,21 @@ export const initializeSentryBasic = (environment: string, dsn: string, extensio
       value.stacktrace?.frames?.some((frame) => frame.function?.includes('isProviderFor'))
     );
 
-  // The scripts that are not in our build, without their query strings
-  const pageScripts = () =>
-    performance
-      .getEntriesByType('resource')
-      .filter(
-        (entry) =>
-          (entry as PerformanceResourceTiming).initiatorType === 'script' &&
-          !entry.name.includes('/_next/')
-      )
-      .map((entry) => entry.name.split('?')[0]);
+  // What could have injected it: scripts that are not in our build (without their
+  // query strings), other domains the page called and extensions seen in the page
+  const injectedSources = () => {
+    const resources = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+    const extensions = document.documentElement.innerHTML.match(/chrome-extension:\/\/[a-z]{32}/g);
+    return {
+      scripts: resources
+        .filter((entry) => entry.initiatorType === 'script' && !entry.name.includes('/_next/'))
+        .map((entry) => entry.name.split('?')[0]),
+      domains: [...new Set(resources.map((entry) => new URL(entry.name).host))].filter(
+        (host) => host && host !== window.location.host
+      ),
+      extensions: [...new Set(extensions || [])],
+    };
+  };
 
   try {
     Sentry.init({
@@ -115,13 +120,17 @@ export const initializeSentryBasic = (environment: string, dsn: string, extensio
           typeof window !== 'undefined' &&
           (event.tags?.injected_reflect || isReflectMetadataCrash(event))
         ) {
-          event.contexts = {
-            ...event.contexts,
-            reflect_metadata: {
-              ...event.contexts?.reflect_metadata,
-              scripts: pageScripts(),
-            },
-          };
+          try {
+            event.contexts = {
+              ...event.contexts,
+              reflect_metadata: {
+                ...event.contexts?.reflect_metadata,
+                ...injectedSources(),
+              },
+            };
+          } catch (err) {
+            /* send the event without it */
+          }
         }
 
         if (event.exception && event.exception.values) {

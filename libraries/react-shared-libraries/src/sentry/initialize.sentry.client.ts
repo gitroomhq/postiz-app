@@ -21,7 +21,7 @@ export const setSentryUser = (
 };
 
 // Tells which script left Reflect incomplete (see layout.context.tsx), beforeSend
-// adds the scripts of the page
+// adds what the page loaded, the delay lets the injected script make its own calls
 export const reportInjectedReflect = (defineMetadata: string) => {
   if (!defineMetadata) {
     return;
@@ -29,10 +29,12 @@ export const reportInjectedReflect = (defineMetadata: string) => {
 
   try {
     Sentry.setContext('reflect_metadata', { defineMetadata });
-    Sentry.captureMessage('Injected Reflect polyfill is incomplete', {
-      level: 'warning',
-      tags: { injected_reflect: true },
-    });
+    setTimeout(() => {
+      Sentry.captureMessage('Injected Reflect polyfill is incomplete', {
+        level: 'warning',
+        tags: { injected_reflect: true },
+      });
+    }, 10000);
   } catch (err) {
     /* never let telemetry break the app */
   }
