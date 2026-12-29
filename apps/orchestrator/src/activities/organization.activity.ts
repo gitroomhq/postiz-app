@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Activity, ActivityMethod } from 'nestjs-temporal-core';
 import { ClippingService } from '@gitroom/nestjs-libraries/database/prisma/clipping/clipping.service';
+import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 import { OrganizationDeletionService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.deletion.service';
 
 @Injectable()
@@ -8,7 +9,8 @@ import { OrganizationDeletionService } from '@gitroom/nestjs-libraries/database/
 export class OrganizationActivity {
   constructor(
     private _organizationDeletionService: OrganizationDeletionService,
-    private _clippingService: ClippingService
+    private _clippingService: ClippingService,
+    private _paymentService: PaymentService
   ) {}
 
   // Returns how many workflows have to finish something first
@@ -37,6 +39,11 @@ export class OrganizationActivity {
       organizationId,
       keepFiles
     );
+  }
+
+  @ActivityMethod()
+  async removeOrganizationPaymentMethods(organizationId: string) {
+    return this._paymentService.removePaymentMethods(organizationId);
   }
 
   @ActivityMethod()

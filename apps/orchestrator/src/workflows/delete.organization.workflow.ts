@@ -14,6 +14,7 @@ const {
   deleteOrganizationClippingFiles,
   stopOrganizationWorkflows,
   deleteOrganizationData,
+  removeOrganizationPaymentMethods,
   reportOrganizationDeletionIncomplete,
 } = proxyActivities<MediaActivity & OrganizationActivity>({
   startToCloseTimeout: '10 minute',
@@ -58,6 +59,8 @@ export async function deleteOrganizationWorkflow({
 
     // the rest is deleted also when some of the files are left
     while (!(await deleteOrganizationData(organizationId, !!filesError))) {}
+
+    await removeOrganizationPaymentMethods(organizationId);
   } catch (err: any) {
     await reportOrganizationDeletionIncomplete(organizationId, reason(err));
     throw err;
