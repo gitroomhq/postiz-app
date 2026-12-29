@@ -64,6 +64,22 @@ export const initializeSentryBasic = (environment: string, dsn: string, extensio
     );
   };
 
+  const isReflectMetadataCrash = (event: Sentry.ErrorEvent) =>
+    !!event.exception?.values?.some((value) =>
+      value.stacktrace?.frames?.some((frame) => frame.function?.includes('isProviderFor'))
+    );
+
+  // The scripts that are not in our build, without their query strings
+  const pageScripts = () =>
+    performance
+      .getEntriesByType('resource')
+      .filter(
+        (entry) =>
+          (entry as PerformanceResourceTiming).initiatorType === 'script' &&
+          !entry.name.includes('/_next/')
+      )
+      .map((entry) => entry.name.split('?')[0]);
+
   try {
     Sentry.init({
       initialScope: {
@@ -93,6 +109,19 @@ export const initializeSentryBasic = (environment: string, dsn: string, extensio
       beforeSend(event, hint) {
         if (isWalletExtensionRejection(hint?.originalException)) {
           return null; // Ignore the event
+        }
+
+        if (
+          typeof window !== 'undefined' &&
+          (event.tags?.injected_reflect || isReflectMetadataCrash(event))
+        ) {
+          event.contexts = {
+            ...event.contexts,
+            reflect_metadata: {
+              ...event.contexts?.reflect_metadata,
+              scripts: pageScripts(),
+            },
+          };
         }
 
         if (event.exception && event.exception.values) {

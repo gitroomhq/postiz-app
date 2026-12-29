@@ -2,7 +2,11 @@
 
 import { FC, ReactNode, useEffect } from 'react';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
-import { initializeSentryClient } from '@gitroom/react/sentry/initialize.sentry.client';
+import {
+  initializeSentryClient,
+  reportInjectedReflect,
+} from '@gitroom/react/sentry/initialize.sentry.client';
+import { injectedReflect } from '@gitroom/frontend/components/layout/layout.context';
 
 export const SentryComponent: FC<{ children: ReactNode }> = ({ children }) => {
   const { sentryDsn: dsn, environment } = useVariables();
@@ -13,6 +17,7 @@ export const SentryComponent: FC<{ children: ReactNode }> = ({ children }) => {
     }
 
     initializeSentryClient(environment, dsn);
+    reportInjectedReflect(injectedReflect);
   }, [dsn]);
 
   // Always render children - don't block the app
