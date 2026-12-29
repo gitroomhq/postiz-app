@@ -44,7 +44,8 @@ export interface IAuthenticator {
     releaseId: string,
     integration: Integration,
     settings: any,
-    releaseURL: string
+    releaseURL: string,
+    publishedAt?: Date
   ): Promise<
     | { postId: string; releaseURL: string }
     | { pending: true }
