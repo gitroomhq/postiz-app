@@ -659,6 +659,9 @@ export class XProvider extends SocialAbstract implements SocialProvider {
   // it is proven against X's APPEND limits; larger chunks are documented but
   // unproven here.
   private static readonly X_UPLOAD_CHUNK_SIZE = 1024 * 1024;
+  // twitter-api-v2 has no default timeout: without one, a request X never
+  // answers holds the activity until its 30-minute limit.
+  private static readonly X_UPLOAD_TIMEOUT = 120_000;
 
   private async uploadVideoInChunks(client: TwitterApi, path: string) {
     const totalBytes = await this.mediaSize(path, this.identifier);
@@ -674,7 +677,8 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         media_type: mediaType,
         total_bytes: totalBytes,
         media_category: 'tweet_video',
-      }
+      },
+      { timeout: XProvider.X_UPLOAD_TIMEOUT }
     );
     const mediaId = init.data.id;
 
@@ -683,6 +687,8 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     for (let i = 0; i < totalChunkCount; i++) {
       const start = i * chunkSize;
       const end = Math.min(start + chunkSize, totalBytes) - 1;
+      const media = await this.mediaChunk(path, start, end, this.identifier);
+      // set after the read, which records its own details
       setHeartbeatDetails(
         `x: upload append ${i + 1}/${totalChunkCount} media=${mediaId}`
       );
@@ -690,9 +696,9 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         `media/upload/${mediaId}/append`,
         {
           segment_index: i,
-          media: await this.mediaChunk(path, start, end, this.identifier),
+          media,
         },
-        { forceBodyMode: 'form-data' }
+        { forceBodyMode: 'form-data', timeout: XProvider.X_UPLOAD_TIMEOUT }
       );
     }
 
@@ -702,7 +708,9 @@ export class XProvider extends SocialAbstract implements SocialProvider {
         id: string;
         processing_info?: { state: string; check_after_secs?: number };
       };
-    }>(`media/upload/${mediaId}/finalize`);
+    }>(`media/upload/${mediaId}/finalize`, undefined, {
+      timeout: XProvider.X_UPLOAD_TIMEOUT,
+    });
 
     const processing = finalize.data.processing_info;
 
@@ -788,14 +796,37 @@ export class XProvider extends SocialAbstract implements SocialProvider {
     try {
       return await func();
     } catch (err: any) {
+      // twitter-api-v2's type for a request that timed out or lost its
+      // connection. Its requestError getter is always undefined, the reason is
+      // only in _options.
+      const noAnswer = err?.type === 'request';
+      const reason = err?._options?.error?.message;
+      if (noAnswer) {
+        console.warn('X did not answer a media upload request', {
+          path: err.request?.path,
+          reason,
+          attempt: totalRetries + 1,
+        });
+      }
+
       if (
         totalRetries <= 2 &&
-        (err?.code === 429 ||
+        (noAnswer ||
+          err?.code === 429 ||
           err?.rateLimitError ||
           [500, 502, 503, 504].includes(err?.code))
       ) {
         await timer(5000 * (totalRetries + 1));
         return this.uploadWithRateLimitRetry(func, totalRetries + 1);
+      }
+
+      if (noAnswer) {
+        throw new BadBody(
+          this.identifier,
+          JSON.stringify({ reason }),
+          Buffer.from('{}'),
+          'X did not respond while the media was being uploaded, so it was not published'
+        );
       }
 
       throw err;

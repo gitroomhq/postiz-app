@@ -482,6 +482,14 @@ export abstract class SocialAbstract {
           throw err;
         }
 
+        console.warn('Media storage did not return a chunk in time', {
+          identifier,
+          path: stripQuery(path),
+          start,
+          end,
+          retried,
+        });
+
         // A stall is transient and nothing has been sent to the platform yet,
         // so read the same range once more before giving up.
         if (!retried) {
