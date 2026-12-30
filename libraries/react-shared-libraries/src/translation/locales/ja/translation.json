@@ -1201,5 +1201,6 @@
   "not_now": "今はしない",
   "channel_reconnected_enable": "このチャンネルは現在無効です。今すぐ有効にしますか？",
   "channel_reconnected_limit": "ご利用のプランで許可されているチャンネル数の上限に達しているため、このチャンネルは無効のままです。有効にするには、別のチャンネルを無効にするか、プランをアップグレードしてください。",
-  "channel_enable_failed": "チャンネルを有効にできませんでした"
+  "channel_enable_failed": "チャンネルを有効にできませんでした",
+  "deleted": "削除済み"
 }

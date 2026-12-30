@@ -1201,5 +1201,6 @@
   "not_now": "Để sau",
   "channel_reconnected_enable": "Kênh hiện đang tắt. Bạn có muốn bật ngay không?",
   "channel_reconnected_limit": "Kênh vẫn đang tắt vì bạn đã đạt đến giới hạn số lượng kênh của gói hiện tại. Để bật kênh này, hãy tắt một kênh khác hoặc nâng cấp gói của bạn.",
-  "channel_enable_failed": "Không thể bật kênh"
+  "channel_enable_failed": "Không thể bật kênh",
+  "deleted": "đã xóa"
 }

@@ -692,6 +692,11 @@ const ImpersonatedUser = () => {
       >
         {user?.email || user?.id}
       </span>
+      {!!user?.deletedAt && (
+        <span className="ms-[8px] px-[8px] rounded-[4px] bg-red-500 text-white">
+          {t('deleted', 'deleted')}
+        </span>
+      )}
     </div>
   );
 };
@@ -1487,10 +1492,14 @@ const SwitchUser = () => {
   });
 
   const mapData = useMemo(() => {
-    // one row per user-organization: dedupe by user id, drop the impersonated user
+    // one row per user-organization: dedupe by user id, drop the impersonated
+    // user and deleted accounts
     const seen = new Set<string>();
     return (data || [])
-      .filter((curr: any) => curr?.user?.id !== currentUser?.id)
+      .filter(
+        (curr: any) =>
+          curr?.user?.id !== currentUser?.id && !curr?.user?.deletedAt
+      )
       .filter((curr: any) => {
         if (seen.has(curr?.user?.id)) {
           return false;
@@ -1624,7 +1633,9 @@ export const Impersonate = () => {
     if (!name) {
       return [];
     }
-    const value = await (await fetch(`/user/impersonate?name=${name}`)).json();
+    const value = await (
+      await fetch(`/user/impersonate?name=${encodeURIComponent(name)}`)
+    ).json();
     return value;
   }, [name]);
   const stopImpersonating = useCallback(async () => {
@@ -1676,6 +1687,7 @@ export const Impersonate = () => {
           curr?.user?.providerName === 'LOCAL'
             ? 'PASSWORD'
             : curr?.user?.providerName,
+        deleted: !!curr?.user?.deletedAt,
       }),
       []
     );
@@ -1700,11 +1712,13 @@ export const Impersonate = () => {
                     X
                   </div>
                 </div>
-                {user?.tier?.current === 'FREE' && <Subscription />}
+                {user?.tier?.current === 'FREE' && !user?.deletedAt && (
+                  <Subscription />
+                )}
                 {user?.tier?.team_members && <AddTeamMember />}
                 {billingEnabled && <ManageBilling />}
-                {billingEnabled && <GrantCredits />}
-                <SwitchUser />
+                {billingEnabled && !user?.deletedAt && <GrantCredits />}
+                {!user?.deletedAt && <SwitchUser />}
               </div>
             ) : (
               <div className="flex items-center gap-[10px] mobile:flex-wrap">
@@ -1741,7 +1755,9 @@ export const Impersonate = () => {
                     className="p-[10px] border-b border-customColor6 hover:bg-tableBorder cursor-pointer whitespace-nowrap truncate"
                   >
                     {t('user_1', 'user:')}
-                    {user?.id?.split('-')?.at(-1)} - {user?.name} - {user?.email}{' '}
+                    {user?.id?.split('-')?.at(-1)}
+                    {user?.deleted && ` - ${t('deleted', 'deleted')}`} - {user?.name} -{' '}
+                    {user?.email}{' '}
                     - {user?.orgName} ({user?.role} / {user?.tier} / {user?.providerName})
                   </div>
                 ))}
