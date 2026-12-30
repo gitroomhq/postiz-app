@@ -1268,16 +1268,14 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         }
       )
     ).text();
-    const { post, publicPostId } = this.parsePublishStatus(raw);
-
-    if (draft && post?.data?.status === 'FAILED') {
-      // an inbox item TikTok confirmed and then failed - the only trace of it
-      console.log(`TikTok inbox upload ${publishId} failed later: ${raw}`);
-    }
+    const { publicPostId } = this.parsePublishStatus(raw);
 
     if (!publicPostId) {
       // a draft with no public post (not published yet, or published as
       // non-public) keeps opening the inbox instead of asking to retry
+      if (draft) {
+        console.log(`TikTok inbox upload ${publishId} status: ${raw}`);
+      }
       return draft ? undefined : { pending: true as const };
     }
 
