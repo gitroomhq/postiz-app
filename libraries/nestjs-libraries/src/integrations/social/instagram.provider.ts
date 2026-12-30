@@ -745,55 +745,18 @@ export class InstagramProvider
     return status_code;
   }
 
-  // After a rejected media_publish: the id of the media Instagram created from
-  // the container if it reports it as published, '' if it did not publish.
+  // After a media_publish rejected with 2207051: the id of the post if it went
+  // live anyway, '' if not. The container status never says PUBLISHED here, so
+  // look for a single new media with our caption. The 30 seconds cover the
+  // difference between our clock and Instagram's timestamp.
   private async igPublishedMediaId(
     containerId: string,
     igId: string,
+    caption: string,
+    publishStarted: number,
     checkToken: string,
     type: string
   ): Promise<string> {
-    try {
-      const status = await this.igContainerStatus(
-        containerId,
-        checkToken,
-        type
-      );
-      const { data } =
-        status === 'PUBLISHED'
-          ? await (
-              await this.fetch(
-                `https://${type}/${META_GRAPH_API_VERSION}/${igId}/media?fields=id&limit=1&access_token=${checkToken}`,
-                undefined,
-                '',
-                0,
-                true
-              )
-            ).json()
-          : { data: [] };
-      const mediaId = data?.[0]?.id || '';
-      console.log(
-        `Instagram blocked media_publish for container ${containerId}: status ${status}, media ${mediaId || 'none'}`
-      );
-      return mediaId;
-    } catch (e) {
-      console.error(
-        `Instagram blocked media_publish for container ${containerId}: status probe failed`,
-        e
-      );
-      return '';
-    }
-  }
-
-  // Log only: whether a media published in the last 15 minutes carries the
-  // caption we sent, to learn if a rejected media_publish went live anyway.
-  private async igLogRecentMediaMatch(
-    containerId: string,
-    igId: string,
-    caption: string,
-    checkToken: string,
-    type: string
-  ) {
     try {
       const { data } = await (
         await this.fetch(
@@ -804,23 +767,26 @@ export class InstagramProvider
           true
         )
       ).json();
-      const since = Date.now() - 15 * 60 * 1000;
       const recent = (data || []).filter(
         (m: { timestamp?: string }) =>
-          new Date(m.timestamp || 0).getTime() >= since
+          new Date(m.timestamp || 0).getTime() >= publishStarted - 30 * 1000
       );
-      const match = recent.find(
+      const matches = recent.filter(
         (m: { caption?: string }) =>
-          (m.caption || '').trim() === caption.trim()
+          !!caption.trim() && (m.caption || '').trim() === caption.trim()
       );
+      // two posts with the same caption: can't tell which one is ours
+      const mediaId = matches.length === 1 ? matches[0].id : '';
       console.log(
-        `Instagram blocked media_publish for container ${containerId}: recent media ${recent.length}, caption match ${match?.id || 'none'}`
+        `Instagram blocked media_publish for container ${containerId}: recent media ${recent.length}, caption matches ${matches.length}, media ${mediaId || 'none'}`
       );
+      return mediaId;
     } catch (e) {
       console.error(
         `Instagram blocked media_publish for container ${containerId}: recent media read failed`,
         e
       );
+      return '';
     }
   }
 
@@ -1031,6 +997,7 @@ export class InstagramProvider
           ...(isTrialReel ? { isTrialReel } : {}),
           ...(madeWithAi ? { madeWithAi } : {}),
           ...(paidPartnership ? { paidPartnership } : {}),
+          ...(isStory ? { isStory } : {}),
         },
       },
     ];
@@ -1048,6 +1015,7 @@ export class InstagramProvider
       isTrialReel?: boolean;
       madeWithAi?: boolean;
       paidPartnership?: boolean;
+      isStory?: boolean;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
@@ -1118,6 +1086,7 @@ export class InstagramProvider
       isTrialReel?: boolean;
       madeWithAi?: boolean;
       paidPartnership?: boolean;
+      isStory?: boolean;
     },
     integration: Integration
   ): Promise<PendingCheckResponse> {
@@ -1220,6 +1189,7 @@ export class InstagramProvider
         : pendingData.containers[0];
 
     let mediaId: string;
+    const publishStarted = Date.now();
     try {
       ({ id: mediaId } = await (
         await this.fetch(
@@ -1272,22 +1242,24 @@ export class InstagramProvider
         throw err;
       }
 
-      await this.igLogRecentMediaMatch(
-        creationId!,
-        igId,
-        pendingData.message || '',
-        checkToken,
-        pendingData.type
-      );
-
-      mediaId = await this.igPublishedMediaId(
-        creationId!,
-        igId,
-        checkToken,
-        pendingData.type
-      );
+      // stories are not in the media list: a match would be another post
+      mediaId = pendingData.isStory
+        ? ''
+        : await this.igPublishedMediaId(
+            creationId!,
+            igId,
+            pendingData.message || '',
+            publishStarted,
+            checkToken,
+            pendingData.type
+          );
       if (!mediaId) {
-        throw err;
+        throw new BadBody(
+          this.identifier,
+          String((err as any).details?.[0]?.json ?? '{}'),
+          '{}',
+          "Instagram blocked this request and we couldn't confirm the post was published. Please check Instagram before posting again to avoid duplicates"
+        );
       }
     }
 
