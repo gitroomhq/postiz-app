@@ -1272,15 +1272,13 @@ export class TiktokBusinessProvider
     const post = JSON.parse(body);
     this.throwIfTokenError(post);
 
-    if (draft && post?.data?.status === 'FAILED') {
-      // an inbox item TikTok confirmed and then failed - the only trace of it
-      console.log(`TikTok inbox upload ${publishId} failed later: ${body}`);
-    }
-
     const publicPostId = this.publicPostId(body);
     if (!publicPostId) {
       // a draft with no public post (not published yet, or published as
       // non-public) keeps opening the inbox instead of asking to retry
+      if (draft) {
+        console.log(`TikTok inbox upload ${publishId} status: ${body}`);
+      }
       return draft ? undefined : { pending: true as const };
     }
 
