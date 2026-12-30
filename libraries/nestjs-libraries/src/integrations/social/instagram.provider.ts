@@ -1028,6 +1028,7 @@ export class InstagramProvider
                 ),
               }
             : {}),
+          ...(isTrialReel ? { isTrialReel } : {}),
           ...(madeWithAi ? { madeWithAi } : {}),
           ...(paidPartnership ? { paidPartnership } : {}),
         },
@@ -1044,6 +1045,7 @@ export class InstagramProvider
       message?: string;
       carouselId?: string;
       collaborators?: string[];
+      isTrialReel?: boolean;
       madeWithAi?: boolean;
       paidPartnership?: boolean;
     },
@@ -1113,6 +1115,7 @@ export class InstagramProvider
       message?: string;
       carouselId?: string;
       collaborators?: string[];
+      isTrialReel?: boolean;
       madeWithAi?: boolean;
       paidPartnership?: boolean;
     },
@@ -1246,6 +1249,23 @@ export class InstagramProvider
           postId: creationId!,
           releaseURL: `https://www.instagram.com/${integration.profile}`,
         };
+      }
+
+      // Instagram answers a generic code 2 when it stops accepting Trial Reels
+      // from an account. Not in handleErrors: that would skip fetch's retries.
+      const json = String((err as any)?.details?.[0]?.json ?? '');
+      if (
+        pendingData.isTrialReel &&
+        err instanceof BadBody &&
+        err.message === 'Unknown Error' &&
+        /"code":\s*2\b/.test(json)
+      ) {
+        throw new BadBody(
+          this.identifier,
+          json,
+          '{}',
+          "Instagram returned an error when publishing this Trial Reel. The account may have reached Instagram's Trial Reel limit. Please check Instagram before posting again, then try later or publish it as a regular Reel"
+        );
       }
 
       if (!(err instanceof BadBody) || !err.message.includes('blocked')) {
