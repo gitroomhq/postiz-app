@@ -108,6 +108,12 @@ Pass "includeAttachments": true to also get each post's "attachments" (media alr
                 .describe(
                   'Something the user should know about a published post (e.g. why its comments were not posted), null otherwise'
                 ),
+              releaseURL: z
+                .string()
+                .nullable()
+                .describe(
+                  'The link of the published post, null when it has none'
+                ),
               content: z.string(),
               settings: z
                 .any()
@@ -174,6 +180,7 @@ Pass "includeAttachments": true to also get each post's "attachments" (media alr
               state: p.state,
               error: p.error ?? null,
               note: p.note ?? null,
+              releaseURL: p.releaseURL || null,
               content: p.content || '',
               settings: parseSettings(p.settings),
               group: p.group,
