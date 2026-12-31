@@ -203,6 +203,17 @@ export class IntegrationTriggerTool implements AgentToolInterface {
       );
     }
 
+    if (
+      this._integrationService.pageNeverSelected(
+        getIntegration,
+        integrationProvider
+      )
+    ) {
+      throw new Error(
+        'The connection of this channel was not finished. Please finish connecting it and select the page or account to post to, then try again.'
+      );
+    }
+
     let refreshed = false;
     while (true) {
       try {
@@ -248,6 +259,13 @@ export class IntegrationTriggerTool implements AgentToolInterface {
           );
         }
 
+        console.error('MCP triggerTool failed:', {
+          integration: getIntegration.id,
+          provider: integrationProvider.identifier,
+          methodName,
+          error: (err as any)?.message,
+          response: (err as any)?.details?.[0]?.json,
+        });
         throw new Error(
           `Provider call failed: ${
             err instanceof Error && err.message
