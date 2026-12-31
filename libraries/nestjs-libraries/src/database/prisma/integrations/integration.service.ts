@@ -380,9 +380,21 @@ export class IntegrationService {
     return (
       !!provider?.pageRequiredToPost &&
       (integration.inBetweenSteps ||
-        (!!integration.rootInternalId &&
-          integration.internalId === integration.rootInternalId &&
-          !provider.isPageId?.(integration.internalId)))
+        this.pageNeverSelected(integration, provider))
+    );
+  }
+
+  // Unlike needsPageSelection, a channel that already holds its page id is not
+  // caught when inBetweenSteps was left on. Same check postSocial does
+  pageNeverSelected(
+    integration: Pick<Integration, 'internalId' | 'rootInternalId'>,
+    provider: SocialProvider
+  ) {
+    return (
+      !!provider?.pageRequiredToPost &&
+      !!integration.rootInternalId &&
+      integration.internalId === integration.rootInternalId &&
+      !provider.isPageId?.(integration.internalId)
     );
   }
 
