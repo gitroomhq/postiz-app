@@ -140,7 +140,7 @@ export class OrganizationRepository {
   }
 
   getImpersonateUser(name: string) {
-    // deleteAccount hashes the email and name of a deleted account
+    // the older deleted accounts have a hashed email and name
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
 
@@ -679,17 +679,6 @@ export class OrganizationRepository {
             },
           },
         },
-      },
-    });
-  }
-
-  deleteOrganization(orgId: string) {
-    return this._organization.model.organization.update({
-      where: {
-        id: orgId,
-      },
-      data: {
-        deletedAt: new Date(),
       },
     });
   }

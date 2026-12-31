@@ -1,5 +1,6 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
+import { DELETED_DATE } from '@gitroom/nestjs-libraries/services/make.is';
 
 const UNKNOWN_TOKEN = 'An unknown error occurred';
 
@@ -54,6 +55,8 @@ export class ErrorsRepository {
   async listPlatforms() {
     const rows = await this._errors.model.errors.findMany({
       distinct: ['platform'],
+      // the errors of deleted accounts have no platform anymore
+      where: { createdAt: { gt: DELETED_DATE } },
       select: { platform: true },
       orderBy: { platform: 'asc' },
     });

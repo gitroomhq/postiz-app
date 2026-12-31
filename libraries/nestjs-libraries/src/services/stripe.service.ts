@@ -697,6 +697,33 @@ export class StripeService extends PaymentProviderAbstract {
     );
   }
 
+  // The customer and its charges stay, for refunds and disputes
+  async removePaymentMethods(organizationId: string) {
+    if (!process.env.STRIPE_PUBLISHABLE_KEY) {
+      return;
+    }
+    const org = await this._organizationService.getOrgById(organizationId);
+    if (!org?.paymentId?.startsWith('cus_')) {
+      return;
+    }
+
+    const paymentMethods = await stripe.paymentMethods
+      .list({
+        customer: org.paymentId,
+        limit: 100,
+      })
+      .catch((err) => {
+        // the customer was deleted in Stripe, and its payment methods with it
+        if (err?.code === 'resource_missing') {
+          return { data: [] as Stripe.PaymentMethod[] };
+        }
+        throw err;
+      });
+    for (const paymentMethod of paymentMethods.data) {
+      await stripe.paymentMethods.detach(paymentMethod.id);
+    }
+  }
+
   async getCustomerByOrganizationId(organizationId: string) {
     const org = (await this._organizationService.getOrgById(organizationId))!;
     return org.paymentId;

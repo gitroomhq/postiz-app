@@ -1,6 +1,7 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { SaveMediaInformationDto } from '@gitroom/nestjs-libraries/dtos/media/save.media.information.dto';
+import { DELETED_DATE } from '@gitroom/nestjs-libraries/services/make.is';
 
 @Injectable()
 export class MediaRepository {
@@ -153,6 +154,8 @@ export class MediaRepository {
       where: {
         organizationId: org,
         organization: { deletedAt: { not: null } },
+        // the overwritten ones have no file anymore
+        createdAt: { gt: DELETED_DATE },
         ...(cursor ? { id: { gt: cursor } } : {}),
       },
       orderBy: { id: 'asc' },
@@ -166,7 +169,7 @@ export class MediaRepository {
       where: {
         organizationId: org,
         organization: { deletedAt: { not: null } },
-        image: { contains: '.jp' },
+        image: { contains: 'http' },
         ...(cursor ? { id: { gt: cursor } } : {}),
       },
       orderBy: { id: 'asc' },
