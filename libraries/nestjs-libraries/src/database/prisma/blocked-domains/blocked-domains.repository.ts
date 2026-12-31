@@ -15,19 +15,6 @@ export class BlockedDomainsRepository {
     });
   }
 
-  findBlockedDomain(domains: string[]) {
-    return this._blockedEmailDomain.model.blockedEmailDomain.findFirst({
-      where: {
-        domain: {
-          in: domains,
-        },
-      },
-      select: {
-        id: true,
-      },
-    });
-  }
-
   createBlockedDomain(domain: string) {
     return this._blockedEmailDomain.model.blockedEmailDomain.upsert({
       where: {

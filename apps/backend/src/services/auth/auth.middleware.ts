@@ -8,6 +8,7 @@ import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.man
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { MastraService } from '@gitroom/nestjs-libraries/chat/mastra.service';
 import { setSentryUserContext } from '@gitroom/nestjs-libraries/sentry/initialize.sentry';
+import { BlockedDomainsService } from '@gitroom/nestjs-libraries/database/prisma/blocked-domains/blocked-domains.service';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 export const removeAuth = (res: Response) => {
@@ -108,7 +109,8 @@ const crossSiteWrite = (req: Request) => {
 export class AuthMiddleware implements NestMiddleware {
   constructor(
     private _organizationService: OrganizationService,
-    private _userService: UsersService
+    private _userService: UsersService,
+    private _blockedDomainsService: BlockedDomainsService
   ) {}
   async use(req: Request, res: Response, next: NextFunction) {
     // The browser's own (httpOnly) session first: a page can set the header,
@@ -162,6 +164,19 @@ export class AuthMiddleware implements NestMiddleware {
       // signed before the password was reset or the account was activated
       if (AuthService.issuedBefore(payload, user.sessionsValidAfter)) {
         throw new HttpForbiddenException();
+      }
+
+      // a domain listed after the account signed up. Answered here: the
+      // forbidden exception would sign the account out and let it sign in
+      // again. Super admins stay in, they are the ones who can unlist it
+      if (
+        !user.isSuperAdmin &&
+        (await this._blockedDomainsService.isBlockedDomain(
+          user.email.split('@').pop()
+        ))
+      ) {
+        res.status(400).json({ msg: 'This email domain is not allowed' });
+        return;
       }
 
       const impersonate = req.cookies.impersonate || req.headers.impersonate;

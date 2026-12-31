@@ -40,14 +40,8 @@ export class AuthService {
   // do the same for the domains they don't have (yet)
   private async isBlockedEmail(email: string) {
     const domain = email.split('@').pop();
-    const isListed = (process.env.BLOCKED_EMAIL_DOMAINS || '')
-      .split(',')
-      .map((p) => p.trim().toLowerCase())
-      .filter(Boolean)
-      .some((p) => domain === p || domain.endsWith(`.${p}`));
 
     return (
-      isListed ||
       (process.env.DISALLOW_DISPOSABLE_EMAILS === 'true' &&
         (isDisposableEmailDomain(domain) || !!isFakeDomain(domain))) ||
       (await this._blockedDomainsService.isBlockedDomain(domain))
