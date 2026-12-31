@@ -136,12 +136,6 @@ export class PaymentService {
     }
   }
 
-  async removePaymentMethods(organizationId: string) {
-    for (const { provider } of this._paymentProviderManager.getProviders()) {
-      await provider.removePaymentMethods(organizationId);
-    }
-  }
-
   async syncCustomerEmailsAfterSwitch(
     accounts: { id: string; email: string }[]
   ) {

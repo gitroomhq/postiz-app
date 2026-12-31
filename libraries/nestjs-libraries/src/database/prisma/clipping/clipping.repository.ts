@@ -82,16 +82,6 @@ export class ClippingRepository {
     });
   }
 
-  getDeletedOrganizationClippings(org: string) {
-    return this._clipping.model.clipping.findMany({
-      where: {
-        organizationId: org,
-        organization: { deletedAt: { not: null } },
-      },
-      select: { id: true, clips: { select: { id: true } } },
-    });
-  }
-
   getClipping(org: string, id: string) {
     return this._clipping.model.clipping.findFirst({
       where: {
