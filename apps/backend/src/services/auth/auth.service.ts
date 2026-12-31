@@ -389,6 +389,7 @@ export class AuthService {
       'Confirm your account deletion',
       `You have asked us to delete your account (${user.email}).<br />To confirm, open <a href="${process.env.FRONTEND_URL}/delete-account/${token}">this link</a>, then click Delete Account.<br />This deletion link is valid until ${validUntil}. If it has expired, you can delete your account yourself from Settings in the app, or contact support for a new deletion link.<br />If you did not ask for this, you can ignore this email.`
     );
+    console.log(`Deletion link issued for account ${user.id}`);
   }
 
   // Opened without signing in: the link itself is the proof, like a reset link
@@ -408,6 +409,9 @@ export class AuthService {
     }
 
     if (await this._userService.isAccountDeleted(payload.id)) {
+      console.log(
+        `Deletion link opened for account ${payload.id}: already deleted`
+      );
       return { deleted: true, valid: false };
     }
 
@@ -417,9 +421,11 @@ export class AuthService {
       !payload.expires ||
       dayjs(payload.expires).isBefore(dayjs())
     ) {
+      console.log(`Deletion link opened for account ${payload.id}: expired`);
       return { deleted: false, valid: false };
     }
 
+    console.log(`Deletion link opened for account ${payload.id}: valid`);
     return {
       deleted: false,
       valid: true,
@@ -441,6 +447,7 @@ export class AuthService {
 
     const { id } = AuthChecker.verifyJWT(token) as { id: string };
     await this.cancelBillingAndDeleteAccount(id);
+    console.log(`Account ${id} deleted from its deletion link`);
   }
 
   async cancelBillingAndDeleteAccount(userId: string) {
