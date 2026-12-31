@@ -841,7 +841,6 @@ model Errors {
   @@index([organizationId])
   @@index([createdAt])
   @@index([createdAt, platform])
-  @@index([postId])
 }
 
 model Mentions {
@@ -1811,7 +1810,6 @@ model OAuthApp {
   @@index([organizationId])
   @@index([deletedAt])
   @@index([dynamic])
-  @@index([pictureId])
 }
 
 model OAuthAuthorization {

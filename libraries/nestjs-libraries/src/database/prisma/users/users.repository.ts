@@ -4,7 +4,7 @@ import {
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
-import { Prisma, Provider, Role } from '@prisma/client';
+import { Provider, Role } from '@prisma/client';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
@@ -15,13 +15,6 @@ import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 export class UsersRepository {
   constructor(
     private _user: PrismaRepository<'user'>,
-    private _comments: PrismaRepository<'comments'>,
-    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
-    private _itemUser: PrismaRepository<'itemUser'>,
-    private _agency: PrismaRepository<'socialMediaAgency'>,
-    private _agencyNiche: PrismaRepository<'socialMediaAgencyNiche'>,
-    private _organization: PrismaRepository<'organization'>,
-    private _userOrg: PrismaRepository<'userOrganization'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -202,13 +195,7 @@ export class UsersRepository {
     });
   }
 
-  // Everything is written together: when it fails the account stays as it was,
-  // so the user can still sign in and try again
-  async deleteAccount(
-    userId: string,
-    organizations: string[],
-    writes: Prisma.PrismaPromise<unknown>[]
-  ) {
+  async deleteAccount(userId: string) {
     const user = await this._user.model.user.findUnique({
       where: {
         id: userId,
@@ -222,57 +209,27 @@ export class UsersRepository {
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
 
-    await this._transaction.model.$transaction([
-      ...writes,
-      // the members of its organizations, and the user in those of others
-      this._userOrg.model.userOrganization.deleteMany({
-        where: {
-          OR: [
-            { organizationId: { in: organizations }, userId: { not: userId } },
-            {
-              userId,
-              organizationId: { notIn: organizations },
-              organization: { deletedAt: null },
-            },
-          ],
-        },
-      }),
-      this._organization.model.organization.updateMany({
-        where: { id: { in: organizations } },
-        data: { deletedAt: new Date() },
-      }),
-      // the replies of others to these review comments stay
-      this._comments.model.comments.deleteMany({ where: { userId } }),
-      this._oauthAuth.model.oAuthAuthorization.deleteMany({
-        where: { OR: [{ userId }, { organizationId: { in: organizations } }] },
-      }),
-      this._itemUser.model.itemUser.deleteMany({ where: { userId } }),
-      this._agencyNiche.model.socialMediaAgencyNiche.deleteMany({
-        where: { agency: { userId } },
-      }),
-      this._agency.model.socialMediaAgency.deleteMany({ where: { userId } }),
-      // Hash the identifying fields instead of removing the row, the random
-      // suffix keeps [email, providerName] unique if the same email is deleted
-      // more than once
-      this._user.model.user.update({
-        where: {
-          id: userId,
-        },
-        data: {
-          email: `deleted_${hash(user.email.toLowerCase())}_${makeId(5)}`,
-          password: null,
-          name: user.name ? hash(user.name) : null,
-          lastName: user.lastName ? hash(user.lastName) : null,
-          providerId: null,
-          bio: null,
-          ip: null,
-          agent: null,
-          account: null,
-          pictureId: null,
-          deletedAt: new Date(),
-        },
-      }),
-    ]);
+    // Hash the identifying fields instead of removing the row, the random
+    // suffix keeps [email, providerName] unique if the same email is deleted
+    // more than once
+    return this._user.model.user.update({
+      where: {
+        id: userId,
+      },
+      data: {
+        email: `deleted_${hash(user.email.toLowerCase())}_${makeId(5)}`,
+        password: null,
+        name: user.name ? hash(user.name) : null,
+        lastName: user.lastName ? hash(user.lastName) : null,
+        providerId: user.providerId ? hash(user.providerId) : null,
+        bio: null,
+        ip: null,
+        agent: null,
+        account: null,
+        pictureId: null,
+        deletedAt: new Date(),
+      },
+    });
   }
 
   updatePassword(id: string, password: string) {

@@ -17,7 +17,7 @@ import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { isDisposableEmailDomain } from 'disposable-email-domains-js';
 import { isFakeDomain } from 'fakefilter';
-import { OrganizationDeletionService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.deletion.service';
+import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 
 @Injectable()
@@ -30,7 +30,7 @@ export class AuthService {
     private _attributionService: AttributionService,
     private _trackService: TrackService,
     private _paymentService: PaymentService,
-    private _organizationDeletionService: OrganizationDeletionService
+    private _mediaService: MediaService
   ) {}
 
   // both packages ship their list and match subdomains of a listed domain,
@@ -470,7 +470,7 @@ export class AuthService {
     const { deletedOrgs } = await this._userService.deleteAccount(userId);
     for (const org of deletedOrgs) {
       // not awaited and never throws: the account is deleted either way
-      this._organizationDeletionService.startDeleteOrganization(org.id);
+      this._mediaService.startDeleteOrganizationMedia(org.id);
     }
   }
 

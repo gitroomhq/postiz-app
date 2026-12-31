@@ -98,9 +98,6 @@ export abstract class PaymentProviderAbstract {
     return this.notSupported();
   }
 
-  // Account deletion: forget the saved payment methods (no-op by default)
-  async removePaymentMethods(organizationId: string): Promise<void> {}
-
   // Self-service portal (payment method / invoices)
   async portalLink(organizationId: string): Promise<{ url: string }> {
     return this.notSupported();

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
-import { Integration, Prisma, Provider, Role } from '@prisma/client';
+import { Integration, Provider, Role } from '@prisma/client';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
@@ -136,19 +136,32 @@ export class UsersService {
 
   async deleteAccount(userId: string) {
     const deletedOrgs = await this.getOrgsToDeleteForAccount(userId);
-    const writes: Prisma.PrismaPromise<unknown>[] = [];
-    for (const org of deletedOrgs) {
-      const deletion =
-        await this._integrationRepository.deleteIntegrationsForAccount(org.id);
-      await this.recordChannelPictures(org.id, deletion.channels);
-      writes.push(...deletion.writes);
+    const orgs = await this._organizationRepository.getOrgsByUserId(userId);
+
+    for (const org of orgs) {
+      if (deletedOrgs.some((deletedOrg) => deletedOrg.id === org.id)) {
+        const team = await this._organizationRepository.getTeam(org.id);
+        for (const member of team?.users || []) {
+          if (member.user.id !== userId) {
+            await this._organizationRepository.deleteTeamMember(
+              org.id,
+              member.user.id
+            );
+          }
+        }
+
+        const channels =
+          await this._integrationRepository.deleteIntegrationsForAccount(
+            org.id
+          );
+        await this.recordChannelPictures(org.id, channels);
+        await this._organizationRepository.deleteOrganization(org.id);
+      } else {
+        await this._organizationRepository.deleteTeamMember(org.id, userId);
+      }
     }
 
-    await this._usersRepository.deleteAccount(
-      userId,
-      deletedOrgs.map((org) => org.id),
-      writes
-    );
+    await this._usersRepository.deleteAccount(userId);
 
     this._logger.log(
       `Account ${userId} deleted, organizations removed: ${deletedOrgs
