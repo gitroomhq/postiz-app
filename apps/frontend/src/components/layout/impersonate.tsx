@@ -1439,6 +1439,21 @@ const ViewStats = () => {
   );
 };
 
+const ViewBlockedDomains = () => {
+  const t = useT();
+  const handleClick = useCallback(() => {
+    window.location.href = '/admin/blocked-domains';
+  }, []);
+  return (
+    <div
+      className="px-[10px] rounded-[4px] bg-blue-700 text-white cursor-pointer whitespace-nowrap"
+      onClick={handleClick}
+    >
+      {t('blocked_domains', 'Blocked Domains')}
+    </div>
+  );
+};
+
 const ImportDebugPost = () => {
   const { openModal } = useModals();
   const t = useT();
@@ -1738,6 +1753,7 @@ export const Impersonate = () => {
                 <AddAnnouncement />
                 <ViewErrors />
                 <ViewStats />
+                <ViewBlockedDomains />
               </div>
             )}
           </div>

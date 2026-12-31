@@ -18,6 +18,7 @@ import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { isDisposableEmailDomain } from 'disposable-email-domains-js';
 import { isFakeDomain } from 'fakefilter';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
+import { BlockedDomainsService } from '@gitroom/nestjs-libraries/database/prisma/blocked-domains/blocked-domains.service';
 import { PaymentService } from '@gitroom/nestjs-libraries/services/payment/payment.service';
 
 @Injectable()
@@ -30,12 +31,14 @@ export class AuthService {
     private _attributionService: AttributionService,
     private _trackService: TrackService,
     private _paymentService: PaymentService,
-    private _mediaService: MediaService
+    private _mediaService: MediaService,
+    private _blockedDomainsService: BlockedDomainsService
   ) {}
 
   // both packages ship their list and match subdomains of a listed domain,
-  // BLOCKED_EMAIL_DOMAINS does the same for the domains they don't have (yet)
-  private isBlockedEmail(email: string) {
+  // BLOCKED_EMAIL_DOMAINS and the super admins' list (/admin/blocked-domains)
+  // do the same for the domains they don't have (yet)
+  private async isBlockedEmail(email: string) {
     const domain = email.split('@').pop();
     const isListed = (process.env.BLOCKED_EMAIL_DOMAINS || '')
       .split(',')
@@ -46,7 +49,8 @@ export class AuthService {
     return (
       isListed ||
       (process.env.DISALLOW_DISPOSABLE_EMAILS === 'true' &&
-        (isDisposableEmailDomain(domain) || !!isFakeDomain(domain)))
+        (isDisposableEmailDomain(domain) || !!isFakeDomain(domain))) ||
+      (await this._blockedDomainsService.isBlockedDomain(domain))
     );
   }
 
@@ -75,7 +79,7 @@ export class AuthService {
       }
       if (body instanceof CreateOrgUserDto) {
         body.email = body.email.toLowerCase();
-        if (this.isBlockedEmail(body.email)) {
+        if (await this.isBlockedEmail(body.email)) {
           throw new Error('This email domain is not allowed');
         }
       }
@@ -222,7 +226,9 @@ export class AuthService {
       return user;
     }
 
-    if (this.isBlockedEmail((providerUser.email || '').toLowerCase())) {
+    if (
+      await this.isBlockedEmail((providerUser.email || '').toLowerCase())
+    ) {
       throw new Error('This email domain is not allowed');
     }
 
