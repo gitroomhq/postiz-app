@@ -36,12 +36,12 @@ interface Charge {
 
 const useCharges = () => {
   const fetch = useFetch();
-  return useSWR<Charge[]>('/billing/charges', async () => {
+  // loaded again on every open, the credit may have been changed in Stripe
+  return useSWR<{ charges: Charge[]; credit: number }>('/billing/charges', async () => {
     return (await fetch('/billing/charges')).json();
   }, {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
-    revalidateIfStale: false,
   });
 };
 
@@ -331,7 +331,8 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
   const fetch = useFetch();
   const t = useT();
   const { openModal } = useModals();
-  const { data: charges, mutate } = useCharges();
+  const { data, mutate } = useCharges();
+  const charges = data?.charges;
   const toast = useToaster();
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [refunding, setRefunding] = useState(false);
@@ -422,6 +423,29 @@ const ChargesModal: FC<{ close: () => void }> = ({ close }) => {
 
   return (
     <div className="flex flex-col gap-[16px] min-w-[500px]">
+      {typeof data?.credit === 'number' && (
+        <div
+          className={clsx(
+            'rounded-[8px] border px-[12px] py-[10px] text-[14px] max-w-[600px]',
+            data.credit
+              ? 'border-[#FFAC30]/30 bg-[#FFAC30]/10'
+              : 'border-newTableBorder'
+          )}
+        >
+          <div className="font-[600]">
+            {t('account_credit', 'Account credit')}: $
+            {(data.credit / 100).toFixed(2)}
+          </div>
+          {!!data.credit && (
+            <div>
+              {t(
+                'account_credit_refund_notice',
+                "A refund doesn't remove this credit. If you refund the payment it came from, remove the credit in Stripe too, or the customer gets the money twice."
+              )}
+            </div>
+          )}
+        </div>
+      )}
       <div className="max-h-[400px] overflow-y-auto">
         {!charges?.length ? (
           <div className="text-center py-[20px] text-newTextColor/60">
