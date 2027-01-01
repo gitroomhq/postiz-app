@@ -801,6 +801,9 @@ export class OrganizationRepository {
       data: {
         shortlink,
       },
+      select: {
+        shortlink: true,
+      },
     });
   }
 }

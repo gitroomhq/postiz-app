@@ -8,7 +8,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Upload } from '@aws-sdk/lib-storage';
 import { Readable } from 'stream';
 import 'multer';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 import mime from 'mime-types';
 // @ts-ignore
 import { getExtension } from 'mime';
@@ -107,7 +107,7 @@ class CloudflareStorage implements IUploadProvider {
     }
     const extension = detected.ext;
     const safeContentType = detected.mime;
-    const id = makeId(10);
+    const id = makeSecureId(10);
 
     const params = {
       Bucket: this._bucketName,
@@ -129,7 +129,7 @@ class CloudflareStorage implements IUploadProvider {
       if (!detected || !ALLOWED_MIME_TYPES.has(detected.mime)) {
         throw new Error('Unsupported file type.');
       }
-      const id = makeId(10);
+      const id = makeSecureId(10);
       const extension = detected.ext;
       const safeContentType = detected.mime;
 
@@ -171,7 +171,7 @@ class CloudflareStorage implements IUploadProvider {
       if (!ALLOWED_MIME_TYPES.has(mimetype)) {
         throw new Error('Unsupported file type.');
       }
-      const id = makeId(10);
+      const id = makeSecureId(10);
       const key = `${id}.${ext}`;
 
       // Multipart upload holds only a few parts in memory at a time instead

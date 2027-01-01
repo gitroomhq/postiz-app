@@ -19,6 +19,14 @@ const blockedIPv4Ranges: [string, number][] = [
   ['100.64.0.0', 10],
   ['198.18.0.0', 15],
   ['224.0.0.0', 3], // multicast/reserved
+  ['192.0.0.0', 24], // IETF protocol assignments
+  ['192.0.2.0', 24], // documentation
+  ['198.51.100.0', 24], // documentation
+  ['203.0.113.0', 24], // documentation
+  ['192.88.99.0', 24], // 6to4 relay anycast (deprecated)
+  // public-looking addresses a cloud platform only routes internally
+  ['34.118.224.0', 20], // GKE Services
+  ['168.63.129.16', 32], // Azure platform endpoint
 ];
 
 // BlockList matches an IPv4 rule against the address in any notation,
@@ -35,24 +43,31 @@ for (const [address, prefix] of blockedIPv4Ranges) {
   const low = ((c << 8) | d).toString(16);
   blockedIps.addSubnet(`64:ff9b::${high}:${low}`, 96 + prefix, 'ipv6');
   blockedIps.addSubnet(`2002:${high}:${low}::`, 16 + prefix, 'ipv6');
-  // and in IPv4-translated form (::ffff:0:0/96, SIIT)
-  blockedIps.addSubnet(`::ffff:0:${high}:${low}`, 96 + prefix, 'ipv6');
 }
 
-blockedIps.addSubnet('64:ff9b:1::', 48, 'ipv6'); // local-use NAT64 (RFC 8215)
+blockedIps.addSubnet('2001::', 23, 'ipv6'); // IETF protocol assignments, Teredo
+blockedIps.addSubnet('2001:db8::', 32, 'ipv6'); // documentation
+blockedIps.addSubnet('3fff::', 20, 'ipv6'); // documentation
+blockedIps.addSubnet('3ffe::', 16, 'ipv6'); // 6bone (deprecated)
+blockedIps.addSubnet('2600:2d00:0:4::', 64, 'ipv6'); // GKE Services
 
-blockedIps.addSubnet('::', 96, 'ipv6'); // unspecified, loopback, IPv4-compatible
-blockedIps.addSubnet('fe80::', 10, 'ipv6'); // link-local
-blockedIps.addSubnet('fec0::', 10, 'ipv6'); // site-local (deprecated)
-blockedIps.addSubnet('fc00::', 7, 'ipv6'); // unique local
-blockedIps.addSubnet('ff00::', 8, 'ipv6'); // multicast
+// IPv6 is allow-listed: only these ranges can reach a host on the internet.
+// Loopback, link-local, site-local, unique local, multicast, SIIT, local-use
+// NAT64 and anything else outside them is refused without a rule of its own.
+const routableIPv6 = new net.BlockList();
+
+routableIPv6.addSubnet('2000::', 3, 'ipv6'); // global unicast
+routableIPv6.addSubnet('::ffff:0:0', 96, 'ipv6'); // IPv4-mapped
+routableIPv6.addSubnet('64:ff9b::', 96, 'ipv6'); // NAT64
 
 export function isBlockedIPv4(ip: string): boolean {
   return net.isIPv4(ip) ? blockedIps.check(ip, 'ipv4') : true;
 }
 
 export function isBlockedIPv6(ip: string): boolean {
-  return net.isIPv6(ip) ? blockedIps.check(ip, 'ipv6') : true;
+  return net.isIPv6(ip)
+    ? !routableIPv6.check(ip, 'ipv6') || blockedIps.check(ip, 'ipv6')
+    : true;
 }
 
 export function isBlockedIp(ip: string): boolean {

@@ -11,7 +11,7 @@ import { SlideshowResult } from '@gitroom/nestjs-libraries/upload/slideshow.proc
 import { Readable } from 'stream';
 import { parseBuffer } from 'music-metadata';
 import { timer } from '@gitroom/helpers/utils/timer';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 import pLimit from 'p-limit';
 import { FalService } from '@gitroom/nestjs-libraries/openai/fal.service';
@@ -202,7 +202,7 @@ export class ImagesSlides extends VideoAbstract<ImagesSlidesParams> {
       return { start, end, text: slide.text };
     });
 
-    const outputKey = `${makeId(10)}.mp4`;
+    const outputKey = `${makeSecureId(10)}.mp4`;
     await onStoredFile?.(this.storage.publicUrl(outputKey));
     const jobId = await this.slideshow.submit({
       version: 1,

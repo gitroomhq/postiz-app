@@ -19,6 +19,18 @@ const renderArray = (list: string[], show: boolean) => {
   return list.map((p) => `- ${p}`).join('\n');
 };
 
+// Mastra files a run's tools, bound to the organization they work for, on its
+// one shared instance by run id only, and CopilotKit hands it the id the
+// browser picked. Left without an id, Mastra makes a random one per run
+class PostizAgent extends Agent {
+  override stream(
+    messages: any,
+    { runId, ...options }: any = {}
+  ): Promise<any> {
+    return super.stream(messages, options);
+  }
+}
+
 @Injectable()
 export class LoadToolsService {
   constructor(private _moduleRef: ModuleRef) {}
@@ -68,7 +80,7 @@ export class LoadToolsService {
 
   async agent() {
     const tools = await this.loadTools();
-    return new Agent({
+    return new PostizAgent({
       id: 'postiz',
       name: 'postiz',
       description:

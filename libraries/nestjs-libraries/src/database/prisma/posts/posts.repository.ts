@@ -1501,6 +1501,12 @@ export class PostsRepository {
   }
 
   async getPostByForWebhookId(postId: string, integrationId: string) {
+    // The id comes from the platform's answer and is only typed, not checked:
+    // Prisma leaves out, or treats as a filter, a value that is not a string
+    if (typeof postId !== 'string') {
+      return [];
+    }
+
     const select = {
       id: true,
       content: true,
@@ -1522,6 +1528,7 @@ export class PostsRepository {
     const posts = await this._post.model.post.findMany({
       where: {
         id: postId,
+        integrationId,
         deletedAt: null,
         parentPostId: null,
       },

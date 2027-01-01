@@ -1,4 +1,5 @@
 import { IUploadProvider, UploadedStream } from './upload.interface';
+import { randomBytes } from 'crypto';
 import { createWriteStream, mkdirSync, unlink, writeFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import { Readable } from 'stream';
@@ -37,10 +38,7 @@ export class LocalStorage implements IUploadProvider {
     const dir = `${this.uploadDirectory}${innerPath}`;
     mkdirSync(dir, { recursive: true });
 
-    const randomName = Array(32)
-      .fill(null)
-      .map(() => Math.round(Math.random() * 16).toString(16))
-      .join('');
+    const randomName = randomBytes(16).toString('hex');
 
     const filename = `${randomName}.${ext}`;
     return {
