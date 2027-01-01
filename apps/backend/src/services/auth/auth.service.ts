@@ -474,6 +474,12 @@ export class AuthService {
     }
   }
 
+  async purgeDeletedAccount(userId: string) {
+    for (const org of await this._userService.purgeDeletedAccount(userId)) {
+      await this._organizationDeletionService.startWorkflow(org);
+    }
+  }
+
   async forgotReturn(body: ForgotReturnPasswordDto) {
     let user: { id: string; type: string; expires: string };
     try {

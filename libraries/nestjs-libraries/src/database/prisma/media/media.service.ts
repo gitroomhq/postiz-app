@@ -249,7 +249,7 @@ export class MediaService {
   // A Sentry alert matches on this text
   reportMediaDeletionIncomplete(org: string, reason: unknown) {
     console.error(
-      `Media deletion incomplete for organization ${org}, to run it again start a workflow in Temporal with workflow id delete_media_${org}, task queue main, type deleteMediaWorkflow and input {"organizationId":"${org}"}:`,
+      `Media deletion incomplete for organization ${org}, to run it again start a workflow in Temporal with workflow id delete_organization_${org}, task queue main, type deleteOrganizationWorkflow and input {"organizationId":"${org}"}:`,
       reason
     );
   }

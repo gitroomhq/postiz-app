@@ -7,6 +7,7 @@ import {
 } from '@gitroom/nestjs-libraries/temporal/temporal.search.attribute';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { AutomationRepository } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.repository';
 import { OrganizationDeletionRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.deletion.repository';
 
 // They save files: terminated in the middle they would leave one that no row
@@ -20,10 +21,6 @@ const FILE_WORKFLOWS = [
 ];
 // PENDING_ACTIVITY_STATE_STARTED of Temporal
 const ACTIVITY_STARTED = 2;
-const DELETION_WORKFLOWS = [
-  'deleteOrganizationWorkflow',
-  'deleteMediaWorkflow',
-];
 
 @Injectable()
 export class OrganizationDeletionService {
@@ -31,31 +28,37 @@ export class OrganizationDeletionService {
     private _organizationDeletionRepository: OrganizationDeletionRepository,
     private _temporalService: TemporalService,
     private _mediaService: MediaService,
-    private _integrationManager: IntegrationManager
+    private _integrationManager: IntegrationManager,
+    private _automationRepository: AutomationRepository
   ) {}
 
   // The account is already deleted when this runs, so it never throws
   async startDeleteOrganization(org: string) {
     try {
-      const client = this._temporalService.client.getRawClient();
-      if (!client) {
-        throw new Error('Temporal is not available');
-      }
-
-      await client.workflow.start('deleteOrganizationWorkflow', {
-        workflowId: `delete_organization_${org}`,
-        taskQueue: 'main',
-        args: [{ organizationId: org }],
-        typedSearchAttributes: new TypedSearchAttributes([
-          {
-            key: organizationId,
-            value: org,
-          },
-        ]),
-      });
+      await this.startWorkflow(org);
     } catch (err) {
       this.reportOrganizationDeletionIncomplete(org, err);
     }
+  }
+
+  async startWorkflow(org: string) {
+    const client = this._temporalService.client.getRawClient();
+    if (!client) {
+      throw new Error('Temporal is not available');
+    }
+
+    await client.workflow.start('deleteOrganizationWorkflow', {
+      workflowId: `delete_organization_${org}`,
+      workflowIdConflictPolicy: 'USE_EXISTING',
+      taskQueue: 'main',
+      args: [{ organizationId: org }],
+      typedSearchAttributes: new TypedSearchAttributes([
+        {
+          key: organizationId,
+          value: org,
+        },
+      ]),
+    });
   }
 
   // Stops the running workflows of the organization, returns how many have to
@@ -83,7 +86,7 @@ export class OrganizationDeletionService {
         // of other organizations
         if (
           !values.includes(typedSearchAttributes.get(key)!) ||
-          DELETION_WORKFLOWS.includes(type)
+          type === 'deleteOrganizationWorkflow'
         ) {
           continue;
         }
@@ -180,7 +183,7 @@ export class OrganizationDeletionService {
       (await repository.overwriteNotifications(org)) ||
       (await repository.overwriteAutomationRuns(org)) ||
       (await repository.overwriteChats(org)) ||
-      (await repository.overwriteChannels(org)) ||
+      (await this.overwriteChannels(org)) ||
       (!keepFiles &&
         ((await repository.overwriteErrors(org)) ||
           (await repository.overwriteMedia(org)) ||
@@ -196,6 +199,25 @@ export class OrganizationDeletionService {
     await repository.overwriteUniqueSettings(org);
     await repository.overwriteOrganization(org);
     return true;
+  }
+
+  private async overwriteChannels(org: string) {
+    const channels = await this._organizationDeletionRepository.getChannels(
+      org
+    );
+    if (!channels.length) {
+      return 0;
+    }
+
+    await this._organizationDeletionRepository.overwriteChannels(
+      channels.map((channel) => channel.id),
+      // the last chance to find them: an account deleted before this still has
+      // the md5 of its channels' ids
+      await this._automationRepository.hashOptOutsOfDeleted(
+        channels.map((channel) => channel.internalId)
+      )
+    );
+    return channels.length;
   }
 
   // Only once the payment methods are removed, nothing can find the customer

@@ -1205,5 +1205,11 @@
   "channel_reconnected_enable": "O canal está desativado. Deseja ativá-lo agora?",
   "channel_reconnected_limit": "O canal continua desativado porque você atingiu o limite de canais do seu plano. Para ativá-lo, desative outro canal ou mude para um plano superior.",
   "channel_enable_failed": "Não foi possível ativar o canal",
-  "deleted": "excluído"
+  "deleted": "excluído",
+  "purge_data": "Apagar dados definitivamente",
+  "purge_data_title": "Apagar dados definitivamente?",
+  "purge_data_confirm": "Esta ação apaga os arquivos e as formas de pagamento salvas desta conta já excluída e substitui todos os demais dados armazenados pela conta por valores aleatórios. Esta ação não pode ser desfeita.",
+  "yes_purge_data": "Sim, apagar os dados definitivamente",
+  "could_not_start_purge": "Não foi possível iniciar a exclusão definitiva",
+  "purge_started": "A exclusão definitiva foi iniciada e está em andamento em segundo plano"
 }

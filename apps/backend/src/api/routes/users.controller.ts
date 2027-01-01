@@ -214,6 +214,38 @@ export class UsersController {
     return { success: true };
   }
 
+  @Post('/purge')
+  async purgeDeletedAccount(
+    @GetUserFromRequest() user: User,
+    @Body('id') id: string,
+    @Req() req: Request
+  ) {
+    if (!user.isSuperAdmin) {
+      throw new HttpException('Unauthorized', 400);
+    }
+
+    // `user` is the impersonated account, another tab can have changed it
+    if (id !== user.id) {
+      throw new HttpException(
+        'You are impersonating another account now, reload the page',
+        400
+      );
+    }
+
+    if (!user.deletedAt) {
+      throw new HttpException('This account is not deleted', 400);
+    }
+
+    console.log(
+      `Purge of account ${user.id} requested by admin ${this.getRequestUserId(
+        req
+      )}`
+    );
+    await this._authService.purgeDeletedAccount(user.id);
+
+    return { success: true };
+  }
+
   private getRequestUserId(req: Request): string | null {
     try {
       // the same token the auth middleware signed the request in with

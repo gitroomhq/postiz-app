@@ -600,6 +600,21 @@ export class AutomationRepository {
       );
   }
 
+  // The same when only the md5 of the ids is left, for accounts deleted before
+  async hashOptOutsOfDeleted(hashed: string[]) {
+    const accounts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        select: { accountId: true },
+        distinct: ['accountId'],
+      });
+
+    return this.hashOptOuts(
+      accounts
+        .map((p) => p.accountId)
+        .filter((accountId) => hashed.includes(hash(accountId)))
+    );
+  }
+
   isOptedOut(platforms: string[], accountId: string, senderIds: string[]) {
     return this._automationOptOut.model.automationOptOut.count({
       where: {

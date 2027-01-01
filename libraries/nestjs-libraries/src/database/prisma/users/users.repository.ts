@@ -247,42 +247,76 @@ export class UsersRepository {
           id: userId,
         },
         data: {
-          email: makeDeleted(),
-          password: null,
-          providerName: Provider.LOCAL,
-          name: null,
-          lastName: null,
-          isSuperAdmin: false,
-          bio: null,
-          audience: 0,
-          pictureId: null,
-          providerId: null,
-          timezone: 0,
-          timezoneName: null,
-          lastReadNotifications: DELETED_DATE,
-          inviteId: null,
-          activated: false,
-          account: null,
-          connectedAccount: false,
-          lastOnline: DELETED_DATE,
-          ip: null,
-          agent: null,
-          sendSuccessEmails: false,
-          sendFailureEmails: false,
-          sendStreakEmails: false,
-          sendInfoEmails: false,
-          reviewAskCount: 0,
-          reviewAskedAt: null,
-          reviewClickedAt: null,
-          reviewOptOutAt: null,
-          reviewBannerClosedAt: null,
-          sessionsValidAfter: null,
-          createdAt: DELETED_DATE,
-          updatedAt: DELETED_DATE,
+          ...this.overwrittenUser(),
           deletedAt: new Date(),
         },
       }),
     ]);
+  }
+
+  // The same for an account that was deleted before, deletedAt stays
+  async overwriteDeletedAccount(
+    userId: string,
+    organizations: string[],
+    writes: Prisma.PrismaPromise<unknown>[]
+  ) {
+    const user = await this._user.model.user.findUnique({
+      where: {
+        id: userId,
+      },
+    });
+
+    if (!user?.deletedAt) {
+      return;
+    }
+
+    await this._transaction.model.$transaction([
+      ...writes,
+      ...(await this.overwriteUserDetails(userId, organizations)),
+      this._user.model.user.update({
+        where: {
+          id: userId,
+        },
+        data: this.overwrittenUser(),
+      }),
+    ]);
+  }
+
+  private overwrittenUser(): Prisma.UserUncheckedUpdateInput {
+    return {
+      email: makeDeleted(),
+      password: null,
+      providerName: Provider.LOCAL,
+      name: null,
+      lastName: null,
+      isSuperAdmin: false,
+      bio: null,
+      audience: 0,
+      pictureId: null,
+      providerId: null,
+      timezone: 0,
+      timezoneName: null,
+      lastReadNotifications: DELETED_DATE,
+      inviteId: null,
+      activated: false,
+      account: null,
+      connectedAccount: false,
+      lastOnline: DELETED_DATE,
+      ip: null,
+      agent: null,
+      sendSuccessEmails: false,
+      sendFailureEmails: false,
+      sendStreakEmails: false,
+      sendInfoEmails: false,
+      reviewAskCount: 0,
+      reviewAskedAt: null,
+      reviewClickedAt: null,
+      reviewOptOutAt: null,
+      reviewBannerClosedAt: null,
+      sessionsValidAfter: null,
+      createdAt: DELETED_DATE,
+      updatedAt: DELETED_DATE,
+    };
   }
 
   // The rows of a deleted user outside of an organization, and the ones in the
@@ -339,9 +373,10 @@ export class UsersRepository {
           data: { key: makeDeleted() },
         })
       ),
-      ...niches.map((agencyId_niche) =>
-        this._agencyNiche.model.socialMediaAgencyNiche.update({
-          where: { agencyId_niche },
+      // the name is part of the key, a second purge can have changed it
+      ...niches.map((niche) =>
+        this._agencyNiche.model.socialMediaAgencyNiche.updateMany({
+          where: niche,
           data: { niche: makeDeleted() },
         })
       ),

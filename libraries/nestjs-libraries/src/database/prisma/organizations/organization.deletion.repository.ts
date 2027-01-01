@@ -521,17 +521,20 @@ export class OrganizationDeletionRepository {
     ]);
   }
 
-  // The hashed rootInternalId stays, it stops a trial from connecting the
-  // channel again
-  async overwriteChannels(org: string) {
-    const channels = await this._integration.model.integration.findMany({
+  getChannels(org: string) {
+    return this._integration.model.integration.findMany({
       where: { organizationId: org, createdAt: { gt: DELETED_DATE } },
-      select: { id: true },
+      select: { id: true, internalId: true },
       take: 100,
     });
+  }
 
-    await this._transaction.model.$transaction(
-      channels.map(({ id }) =>
+  // The hashed rootInternalId stays, it stops a trial from connecting the
+  // channel again
+  overwriteChannels(ids: string[], writes: Prisma.PrismaPromise<unknown>[]) {
+    return this._transaction.model.$transaction([
+      ...writes,
+      ...ids.map((id) =>
         this._integration.model.integration.update({
           where: { id },
           data: {
@@ -556,9 +559,8 @@ export class OrganizationDeletionRepository {
           },
           select: { id: true },
         })
-      )
-    );
-    return channels.length;
+      ),
+    ]);
   }
 
   // The Stripe customer id is still needed to remove the payment methods
