@@ -20,6 +20,8 @@ export interface PaymentInvoice {
   created: number;
   periodEnd: number;
   status: 'paid' | 'pending' | 'failed' | 'void';
+  // covered by the account credit, nothing was charged
+  paidWithCredit: boolean;
   downloadUrl: string | null;
   viewUrl: string | null;
 }

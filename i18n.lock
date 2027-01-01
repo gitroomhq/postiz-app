@@ -617,6 +617,7 @@ checksums:
     billing_action: c92af0bdf1698b0d10cf5b28d2ad4945
     billing_invoice: eeda4ece45623519011ea5c83091f431
     billing_status_paid: 5e2fa7af50cd5d877d9c54fd87bb3bb5
+    billing_status_paid_with_credit: 0cdc5259b931c4362860f0645f18d90a
     billing_status_open: 030a6f3395d5d4efddd3cc67d6009039
     billing_status_failed: 99f87615af1fffa2b8802866b096705a
     billing_status_void: 244428fc68aa883114c61ab85ff8fdd8
@@ -941,6 +942,8 @@ checksums:
     label_description: e17686a22ffad04cc7bb70524ed4478b
     youtube_description_is_post_text: 0948f6da11be24f138ed3f3d8c97e16d
     refund_charges_failed: 2357f7192f6ba7492229efb9109f275c
+    account_credit: 813ee44a572086f143d155d07a493b57
+    account_credit_refund_notice: 3e1d8ddb959eecb76d594162749c92aa
     disputed: 608edc2188a1228d0f4b2a5969ee1c5b
     charge_disputed_no_refund: 64dd2aab66faa782f4d7c8db5199341a
     billing_discount_modal_still_active: e0b46754f967bac21c5201a13fce5c87
