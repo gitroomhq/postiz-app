@@ -185,6 +185,7 @@ const SearchPostsContent: FC = () => {
           <input
             type="text"
             autoFocus={true}
+            maxLength={80}
             value={keywords}
             onChange={(e) => setKeywords(e.target.value)}
             placeholder={t(

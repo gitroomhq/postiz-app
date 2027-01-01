@@ -25,7 +25,7 @@ import {
 import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
-import { difference, uniq } from 'lodash';
+import { difference, isObject, isPlainObject, uniq, uniqBy } from 'lodash';
 import utc from 'dayjs/plugin/utc';
 import { AutopostRepository } from '@gitroom/nestjs-libraries/database/prisma/autopost/autopost.repository';
 import { RefreshIntegrationService } from '@gitroom/nestjs-libraries/integrations/refresh.integration.service';
@@ -690,7 +690,26 @@ export class IntegrationService {
     return this._integrationRepository.checkForDeletedOnceAndUpdate(org, page);
   }
 
+  // The page a user picks is a flat object of ids. Each provider names its
+  // fields differently, so there is no DTO to check it and it is checked here.
+  // A list of strings is let through: the callback's query parameters travel
+  // with the selection, and a repeated one arrives as a list.
+  private isPageSelection(page: any) {
+    return (
+      isPlainObject(page) &&
+      !Object.values(page).some(
+        (value) =>
+          isObject(value) &&
+          !(Array.isArray(value) && value.every((v) => typeof v === 'string'))
+      )
+    );
+  }
+
   async saveProviderPage(org: string, id: string, data: any) {
+    if (!this.isPageSelection(data)) {
+      throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
+    }
+
     const getIntegration = await this._integrationRepository.getIntegrationById(
       org,
       id
@@ -799,14 +818,13 @@ export class IntegrationService {
     if (allPages.length > 100) {
       throw new HttpException('Too many pages selected', HttpStatus.BAD_REQUEST);
     }
-    const pages = allPages.filter(
-      (page, index) =>
-        allPages.findIndex((p) => JSON.stringify(p) === JSON.stringify(page)) ===
-        index
-    );
-    if (!pages.length) {
+    if (
+      !allPages.length ||
+      !allPages.every((page) => this.isPageSelection(page))
+    ) {
       throw new HttpException('Invalid request', HttpStatus.BAD_REQUEST);
     }
+    const pages = uniqBy(allPages, (page) => JSON.stringify(page));
 
     const getIntegration = await this._integrationRepository.getIntegrationById(
       org,
