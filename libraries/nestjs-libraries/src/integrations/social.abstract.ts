@@ -13,6 +13,7 @@ import {
   getSsrfSafeDispatcher,
 } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import sharp from 'sharp';
+import { once } from 'events';
 import { createReadStream, readFileSync, statSync } from 'fs';
 import { resolve, sep } from 'path';
 import { Readable } from 'stream';
@@ -435,6 +436,23 @@ export abstract class SocialAbstract {
     return filePath;
   }
 
+  // Streams a local media file, or just its [start, end] byte range if given.
+  // createReadStream opens the file in the background and fetch does not listen
+  // to a body before sending it, so the open is awaited here: a file that has
+  // gone rejects, where an 'error' nobody handles would take the process down.
+  protected async localMediaStream(
+    path: string,
+    identifier = '',
+    range?: { start: number; end: number }
+  ) {
+    const stream = createReadStream(
+      this.localMediaPath(path, identifier),
+      range
+    );
+    await once(stream, 'open');
+    return stream;
+  }
+
   // Reads a single [start, end] byte range into memory. Used by providers whose
   // chunked-upload APIs require a Buffer per segment: only one small chunk is
   // resident at a time, never the whole file.
@@ -527,7 +545,7 @@ export abstract class SocialAbstract {
     identifier = ''
   ): Promise<Readable> {
     if (path.indexOf('http') !== 0) {
-      return createReadStream(this.localMediaPath(path, identifier));
+      return this.localMediaStream(path, identifier);
     }
 
     // identity encoding so the streamed byte count matches the size mediaSize

@@ -260,6 +260,10 @@ export class FarcasterProvider
     ];
   }
 
+  // A release id can be set by the user and each cast in it costs a Neynar call
+  // on the operator's key, so the analytics of one post read at most this many
+  private static readonly FARCASTER_MAX_ANALYTICS_CASTS = 20;
+
   async postAnalytics(
     integrationId: string,
     accessToken: string,
@@ -270,7 +274,11 @@ export class FarcasterProvider
 
     try {
       // postId can be comma-separated if posted to multiple channels
-      const hashes = postId.split(',').filter((f) => f);
+      const hashes = postId
+        .split(',', FarcasterProvider.FARCASTER_MAX_ANALYTICS_CASTS)
+        .map((p) => p.trim())
+        .filter((p) => /^0x[0-9a-f]{40}$/i.test(p));
+
       if (!hashes.length) {
         return [];
       }

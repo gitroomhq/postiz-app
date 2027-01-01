@@ -364,6 +364,10 @@ export class LemmyProvider extends SocialAbstract implements SocialProvider {
     ];
   }
 
+  // A release id can be set by the user and each post in it costs a request to
+  // the instance, so the analytics of one post read at most this many
+  private static readonly LEMMY_MAX_ANALYTICS_POSTS = 20;
+
   async postAnalytics(
     integrationId: string,
     accessToken: string,
@@ -393,7 +397,7 @@ export class LemmyProvider extends SocialAbstract implements SocialProvider {
 
       // postId can be comma-separated if posted to multiple communities
       const postIds = postId
-        .split(',')
+        .split(',', LemmyProvider.LEMMY_MAX_ANALYTICS_POSTS)
         .map((p) => p.trim())
         .filter((p) => /^\d+$/.test(p));
 

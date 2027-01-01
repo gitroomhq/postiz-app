@@ -19,7 +19,7 @@ import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
 import { number, string } from 'yup';
 import FormDataUpload from 'form-data';
-import { PassThrough, Readable } from 'stream';
+import { PassThrough, pipeline, Readable } from 'stream';
 
 // Travels through the workflow history between postPending, checkPostStatus
 // and finalizePost - keep it small JSON (the instance url, media ids and the
@@ -215,7 +215,9 @@ export class MastodonProvider extends SocialAbstract implements SocialProvider {
         },
         // form-data is an old-style stream undici can't consume directly;
         // piping through a PassThrough turns it into a proper Readable.
-        body: form.pipe(new PassThrough()),
+        // pipeline rather than pipe: when the source breaks part-way, the
+        // request rejects instead of the form raising an unhandled 'error'.
+        body: pipeline(form, new PassThrough(), () => {}),
         // Required by undici when streaming a request body.
         duplex: 'half',
         // @ts-ignore - undici-only option; blocks SSRF to internal IPs

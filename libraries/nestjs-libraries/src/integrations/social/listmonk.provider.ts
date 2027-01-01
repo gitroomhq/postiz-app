@@ -298,7 +298,7 @@ export class ListmonkProvider extends SocialAbstract implements SocialProvider {
         id: postDetails[0].id,
         status: 'completed',
         releaseURL: `${body.url}/api/campaigns/${campaignId}/preview`,
-        postId,
+        postId: typeof postId === 'string' ? postId : '',
       },
     ];
   }

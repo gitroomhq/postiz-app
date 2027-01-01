@@ -18,7 +18,10 @@ import { isPlainObject } from 'lodash';
 import { Tool } from '@gitroom/nestjs-libraries/integrations/tool.decorator';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
+import { UPLOAD_ALLOWED_MIME } from '@gitroom/nestjs-libraries/upload/custom.upload.validation';
 import { string } from 'yup';
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { fileTypeFromBlob } = require('file-type');
 
 const WORDPRESS_USER_AGENT = 'Postiz/1.0 (+https://postiz.com)';
 
@@ -349,15 +352,29 @@ export class WordpressProvider
         postDetails[0].settings.main_image.path
       ).then((r) => r.blob());
 
+      // The upload below carries the channel's credentials, so what the cover
+      // says about itself (data URL header, remote content-type, URL path) is
+      // not used to describe it: the type is read from the bytes and has to
+      // be one the media library allows.
+      const detected = await fileTypeFromBlob(blob);
+      if (!detected || !UPLOAD_ALLOWED_MIME.has(detected.mime)) {
+        throw new BadBody(
+          this.identifier,
+          '{}',
+          '{}',
+          'The cover picture is not a supported media file, so the post was not published'
+        );
+      }
+
       const mediaResponse = await (
         await this.fetch(`${body.domain}/wp-json/wp/v2/media`, {
           method: 'POST',
           headers: {
             Authorization: `Basic ${auth}`,
-            'Content-Disposition': `attachment; filename="${postDetails[0].settings.main_image.path
-              .split('/')
-              .pop()}"`,
-            'Content-Type': blob.type,
+            'Content-Disposition': `attachment; filename="${makeSecureId(10)}.${
+              detected.ext
+            }"`,
+            'Content-Type': detected.mime,
             'User-Agent': WORDPRESS_USER_AGENT,
           },
           body: blob,

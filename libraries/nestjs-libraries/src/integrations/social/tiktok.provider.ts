@@ -20,7 +20,6 @@ import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settin
 import { timer } from '@gitroom/helpers/utils/timer';
 import { setHeartbeatDetails } from '@gitroom/nestjs-libraries/temporal/temporal.heartbeat';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { createReadStream } from 'fs';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
@@ -766,10 +765,10 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       return { body: response.body, release: () => controller.abort() };
     }
 
-    const stream = createReadStream(
-      this.localMediaPath(path, 'tiktok-error-upload'),
-      { start, end }
-    );
+    const stream = await this.localMediaStream(path, 'tiktok-error-upload', {
+      start,
+      end,
+    });
     return { body: stream, release: () => stream.destroy() };
   }
 
