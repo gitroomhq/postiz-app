@@ -60,6 +60,7 @@ const clientAndYoutube = () => {
 @Rules(
   [
     'YouTube must have on video attachment, it cannot be empty.',
+    'Comments can only contain text, and cannot be added to private or made for kids videos.',
     'If the video was made or altered with AI, ask the user if they want to mark it as AI, and set made_with_ai to true only when they say yes. YouTube asks for it only when the content looks realistic, not for animation or clearly unrealistic content.',
   ].join(' ')
 )
@@ -241,6 +242,25 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
         type: 'bad-body',
         value:
           'You have reached your daily upload limit, please try again tomorrow.',
+      };
+    }
+
+    if (body.includes('mfkWrite')) {
+      return {
+        type: 'bad-body',
+        value:
+          'Your video was published, but YouTube does not allow comments on made for kids videos.',
+      };
+    }
+
+    if (
+      body.includes('comment thread could not be created') ||
+      (body.includes('youtube.commentThread') && body.includes('videoNotFound'))
+    ) {
+      return {
+        type: 'bad-body',
+        value:
+          'Your video was published, but YouTube did not allow the comment. Please check that the video is not private and that comments are turned on for it.',
       };
     }
 
@@ -1053,6 +1073,43 @@ export class YoutubeProvider extends SocialAbstract implements SocialProvider {
 
       pendingData = finalize.pendingData;
     }
+  }
+
+  async comment(
+    id: string,
+    postId: string,
+    lastCommentId: string | undefined,
+    accessToken: string,
+    postDetails: PostDetails[],
+    integration: Integration
+  ): Promise<PostResponse[]> {
+    const [commentPost] = postDetails;
+    const { client, youtube } = clientAndYoutube();
+    client.setCredentials({ access_token: accessToken });
+    const youtubeClient = youtube(client);
+
+    const { data } = await this.runInConcurrent(async () =>
+      youtubeClient.commentThreads.insert({
+        part: ['snippet'],
+        requestBody: {
+          snippet: {
+            videoId: postId,
+            topLevelComment: {
+              snippet: { textOriginal: commentPost.message },
+            },
+          },
+        },
+      })
+    );
+
+    return [
+      {
+        id: commentPost.id,
+        postId: data.id!,
+        releaseURL: `https://www.youtube.com/watch?v=${postId}&lc=${data.id}`,
+        status: 'success',
+      },
+    ];
   }
 
   analyticsDays() {
