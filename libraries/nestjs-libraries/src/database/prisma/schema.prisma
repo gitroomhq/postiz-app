@@ -718,7 +718,8 @@ model AutomationRun {
 }
 
 // A person that answered STOP to an automated message of an account, kept
-// by the platform's account id so it survives a reconnect of the channel
+// by the md5 of the platform's account id so it survives a reconnect of the
+// channel
 model AutomationOptOut {
   id        String   @id @default(uuid())
   platform  String
