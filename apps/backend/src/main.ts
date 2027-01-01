@@ -50,6 +50,15 @@ async function start() {
       }),
   });
 
+  // Nothing the API serves may be shown inside another site's frame: the
+  // Swagger page calls the API from the API's own origin with the visitor's
+  // cookie, so an invisible frame could collect a signed-in user's clicks
+  app.use((req: any, res: any, next: any) => {
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'none'");
+    res.setHeader('X-Frame-Options', 'DENY');
+    next();
+  });
+
   await startMcp(app);
 
   app.useGlobalPipes(

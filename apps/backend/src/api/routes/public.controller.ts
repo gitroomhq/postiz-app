@@ -334,7 +334,10 @@ export class PublicController {
     // cookies. Only ever an mp4, never sniffed, never a document
     res.setHeader('Content-Type', 'video/mp4');
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; sandbox; frame-ancestors 'none'"
+    );
 
     const contentRange = r.headers.get('content-range');
     if (contentRange) res.setHeader('Content-Range', contentRange);
