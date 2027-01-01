@@ -1101,13 +1101,16 @@ export class IntegrationRepository {
 
   // The writes run in the transaction that deletes the account, the channels
   // are as they were before it
-  async deleteIntegrationsForAccount(org: string) {
+  // onlyLeft is for an organization that is already deleted, its deleted
+  // channels have a hashed rootInternalId already
+  async deleteIntegrationsForAccount(org: string, onlyLeft = false) {
     const hash = (value: string) =>
       createHash('md5').update(value).digest('hex');
 
     const integrations = await this._integration.model.integration.findMany({
       where: {
         organizationId: org,
+        ...(onlyLeft ? { deletedAt: null } : {}),
       },
     });
 

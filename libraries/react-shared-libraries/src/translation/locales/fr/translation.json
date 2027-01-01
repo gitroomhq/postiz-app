@@ -1205,5 +1205,11 @@
   "channel_reconnected_enable": "Ce canal est actuellement désactivé. Voulez-vous l’activer maintenant ?",
   "channel_reconnected_limit": "Ce canal reste désactivé, car vous avez atteint le nombre maximal de canaux autorisé par votre forfait. Pour l’activer, désactivez un autre canal ou passez à un forfait supérieur.",
   "channel_enable_failed": "Impossible d’activer le canal",
-  "deleted": "supprimé"
+  "deleted": "supprimé",
+  "purge_data": "Purger les données",
+  "purge_data_title": "Purger les données ?",
+  "purge_data_confirm": "Cette opération supprime les fichiers et les moyens de paiement enregistrés de ce compte supprimé, puis remplace toutes les autres données qu’il contenait par des valeurs aléatoires. Cette opération est irréversible.",
+  "yes_purge_data": "Oui, purger les données",
+  "could_not_start_purge": "Impossible de lancer la purge",
+  "purge_started": "La purge a démarré et s’exécute en arrière-plan"
 }

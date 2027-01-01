@@ -1433,6 +1433,63 @@ const GrantCredits = () => {
   );
 };
 
+const PurgeData = () => {
+  const user = useUser();
+  const fetch = useFetch();
+  const toast = useToaster();
+  const t = useT();
+  const [purging, setPurging] = useState(false);
+
+  const handleClick = useCallback(async () => {
+    if (
+      purging ||
+      !(await deleteDialog(
+        t(
+          'purge_data_confirm',
+          'This deletes the files of this deleted account and its saved payment methods, and replaces everything else it stored with random values. This cannot be undone.'
+        ),
+        t('yes_purge_data', 'Yes, purge the data'),
+        t('purge_data_title', 'Purge Data?'),
+        t('no_go_back', 'No, go back'),
+        true
+      ))
+    ) {
+      return;
+    }
+    setPurging(true);
+    try {
+      const response = await fetch('/user/purge', {
+        method: 'POST',
+        body: JSON.stringify({ id: user?.id }),
+      });
+      if (!response.ok) {
+        const { message } = await response.json().catch(() => ({
+          message: '',
+        }));
+        toast.show(
+          message || t('could_not_start_purge', 'Could not start the purge'),
+          'warning'
+        );
+        return;
+      }
+      toast.show(
+        t('purge_started', 'The purge started, it runs in the background')
+      );
+    } finally {
+      setPurging(false);
+    }
+  }, [purging, user?.id]);
+
+  return (
+    <div
+      className="px-[10px] rounded-[4px] bg-red-700 text-white cursor-pointer whitespace-nowrap"
+      onClick={handleClick}
+    >
+      {t('purge_data', 'Purge Data')}
+    </div>
+  );
+};
+
 const ViewErrors = () => {
   const t = useT();
   const handleClick = useCallback(() => {
@@ -1758,6 +1815,7 @@ export const Impersonate = () => {
                 {billingEnabled && <ManageBilling />}
                 {billingEnabled && !user?.deletedAt && <GrantCredits />}
                 {!user?.deletedAt && <SwitchUser />}
+                {!!user?.deletedAt && <PurgeData />}
               </div>
             ) : (
               <div className="flex items-center gap-[10px] mobile:flex-wrap">

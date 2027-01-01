@@ -1205,5 +1205,11 @@
   "channel_reconnected_enable": "Kênh hiện đang tắt. Bạn có muốn bật ngay không?",
   "channel_reconnected_limit": "Kênh vẫn đang tắt vì bạn đã đạt đến giới hạn số lượng kênh của gói hiện tại. Để bật kênh này, hãy tắt một kênh khác hoặc nâng cấp gói của bạn.",
   "channel_enable_failed": "Không thể bật kênh",
-  "deleted": "đã xóa"
+  "deleted": "đã xóa",
+  "purge_data": "Xóa vĩnh viễn dữ liệu",
+  "purge_data_title": "Xóa vĩnh viễn dữ liệu?",
+  "purge_data_confirm": "Thao tác này sẽ xóa các tệp và phương thức thanh toán đã lưu của tài khoản đã bị xóa này, đồng thời thay thế toàn bộ dữ liệu còn lại mà tài khoản đã lưu bằng các giá trị ngẫu nhiên. Không thể hoàn tác thao tác này.",
+  "yes_purge_data": "Có, xóa vĩnh viễn dữ liệu",
+  "could_not_start_purge": "Không thể bắt đầu xóa vĩnh viễn dữ liệu",
+  "purge_started": "Quá trình xóa vĩnh viễn dữ liệu đã bắt đầu và đang chạy trong nền"
 }

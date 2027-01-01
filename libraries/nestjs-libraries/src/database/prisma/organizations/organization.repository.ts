@@ -4,7 +4,10 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import {
+  DELETED_DATE,
+  makeId,
+} from '@gitroom/nestjs-libraries/services/make.is';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 @Injectable()
@@ -710,6 +713,20 @@ export class OrganizationRepository {
       data: {
         revokedAt: new Date(),
       },
+    });
+  }
+
+  // The role is overwritten too, the date tells when that already happened
+  getDeletedOrgsOfAccount(userId: string) {
+    return this._organization.model.organization.findMany({
+      where: {
+        deletedAt: { not: null },
+        OR: [
+          { users: { some: { userId, role: Role.SUPERADMIN } } },
+          { users: { some: { userId } }, createdAt: DELETED_DATE },
+        ],
+      },
+      select: { id: true },
     });
   }
 

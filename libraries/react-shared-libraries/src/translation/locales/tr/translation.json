@@ -1205,5 +1205,11 @@
   "channel_reconnected_enable": "Kanal şu anda devre dışı. Şimdi etkinleştirmek ister misiniz?",
   "channel_reconnected_limit": "Planınızın kanal sınırına ulaştığınız için kanal hâlâ devre dışı. Bu kanalı etkinleştirmek için başka bir kanalı devre dışı bırakın veya planınızı yükseltin.",
   "channel_enable_failed": "Kanal etkinleştirilemedi",
-  "deleted": "silindi"
+  "deleted": "silindi",
+  "purge_data": "Verileri Kalıcı Olarak Sil",
+  "purge_data_title": "Veriler kalıcı olarak silinsin mi?",
+  "purge_data_confirm": "Bu işlem, silinmiş hesabın dosyalarını ve kayıtlı ödeme yöntemlerini siler ve hesapta saklanan diğer tüm verileri rastgele değerlerle değiştirir. Bu işlem geri alınamaz.",
+  "yes_purge_data": "Evet, verileri kalıcı olarak sil",
+  "could_not_start_purge": "Kalıcı silme işlemi başlatılamadı",
+  "purge_started": "Kalıcı silme işlemi başlatıldı ve arka planda devam ediyor."
 }

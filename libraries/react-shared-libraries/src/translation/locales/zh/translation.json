@@ -1205,5 +1205,11 @@
   "channel_reconnected_enable": "此频道目前处于停用状态，是否立即启用？",
   "channel_reconnected_limit": "由于已达到套餐的频道数量上限，此频道仍处于停用状态。要启用此频道，请停用另一个频道或升级套餐。",
   "channel_enable_failed": "无法启用此频道",
-  "deleted": "已删除"
+  "deleted": "已删除",
+  "purge_data": "彻底清除数据",
+  "purge_data_title": "要彻底清除数据吗？",
+  "purge_data_confirm": "此操作会删除该已注销账号的文件和已保存的付款方式，并用随机值替换该账号存储的所有其他数据。此操作无法撤销。",
+  "yes_purge_data": "是，彻底清除数据",
+  "could_not_start_purge": "无法启动数据清除",
+  "purge_started": "数据清除已启动，正在后台运行。"
 }

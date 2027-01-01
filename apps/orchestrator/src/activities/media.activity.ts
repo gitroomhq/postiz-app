@@ -39,12 +39,4 @@ export class MediaActivity {
       cursor
     );
   }
-
-  @ActivityMethod()
-  async reportMediaDeletionIncomplete(organizationId: string, reason: string) {
-    return this._mediaService.reportMediaDeletionIncomplete(
-      organizationId,
-      reason
-    );
-  }
 }

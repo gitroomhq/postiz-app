@@ -1205,5 +1205,11 @@
   "channel_reconnected_enable": "Der Kanal ist derzeit deaktiviert. Möchtest du ihn jetzt aktivieren?",
   "channel_reconnected_limit": "Der Kanal bleibt deaktiviert, weil die maximale Anzahl an Kanälen in deinem Tarif erreicht ist. Um ihn zu aktivieren, deaktiviere einen anderen Kanal oder wechsle zu einem höheren Tarif.",
   "channel_enable_failed": "Der Kanal konnte nicht aktiviert werden",
-  "deleted": "gelöscht"
+  "deleted": "gelöscht",
+  "purge_data": "Daten endgültig löschen",
+  "purge_data_title": "Daten endgültig löschen?",
+  "purge_data_confirm": "Dadurch werden die Dateien und die gespeicherten Zahlungsmethoden dieses bereits gelöschten Kontos gelöscht. Alle anderen darin gespeicherten Daten werden durch Zufallswerte ersetzt. Dieser Vorgang kann nicht rückgängig gemacht werden.",
+  "yes_purge_data": "Ja, Daten endgültig löschen",
+  "could_not_start_purge": "Die endgültige Löschung konnte nicht gestartet werden.",
+  "purge_started": "Die endgültige Löschung wurde gestartet und läuft im Hintergrund."
 }

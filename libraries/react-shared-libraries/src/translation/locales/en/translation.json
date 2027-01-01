@@ -1207,5 +1207,11 @@
   "channel_reconnected_enable": "It's currently disabled, enable it now?",
   "channel_reconnected_limit": "It's still disabled because your plan's channel limit is reached. To enable it, disable another channel or upgrade your plan.",
   "channel_enable_failed": "Could not enable the channel",
-  "deleted": "deleted"
+  "deleted": "deleted",
+  "purge_data": "Purge Data",
+  "purge_data_title": "Purge Data?",
+  "purge_data_confirm": "This deletes the files of this deleted account and its saved payment methods, and replaces everything else it stored with random values. This cannot be undone.",
+  "yes_purge_data": "Yes, purge the data",
+  "could_not_start_purge": "Could not start the purge",
+  "purge_started": "The purge started, it runs in the background"
 }

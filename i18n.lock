@@ -1209,3 +1209,9 @@ checksums:
     channel_reconnected_limit: 2e2c42f8b74ed1d2cf6f9de7cca2042c
     channel_enable_failed: 395fa96ea8dc6a0363b0255d1d3ffbf7
     deleted: 898398c23aff0db53651598af2f4428f
+    purge_data: 24dd0ab9c732785ee6560f78c10ff742
+    purge_data_title: e08fba98f4244d5fd6cf19500482a7a9
+    purge_data_confirm: 94eb414706b38740f0646525df0ad5a4
+    yes_purge_data: 90b6b06a470808fb52ca9c90ac50182d
+    could_not_start_purge: b1a3e399e52ded5e2304a0786d8e7417
+    purge_started: d955078064ef63f37e7597b470a8fa80

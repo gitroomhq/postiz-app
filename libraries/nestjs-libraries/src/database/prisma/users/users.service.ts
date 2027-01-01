@@ -138,23 +138,12 @@ export class UsersService {
 
   async deleteAccount(userId: string) {
     const deletedOrgs = await this.getOrgsToDeleteForAccount(userId);
-    const writes: Prisma.PrismaPromise<unknown>[] = [];
-    for (const org of deletedOrgs) {
-      const deletion =
-        await this._integrationRepository.deleteIntegrationsForAccount(org.id);
-      await this.recordChannelPictures(org.id, deletion.channels);
-      writes.push(
-        ...deletion.writes,
-        ...(await this._automationRepository.hashOptOuts(
-          deletion.channels.map((channel) => channel.internalId)
-        ))
-      );
-    }
+    const organizations = deletedOrgs.map((org) => org.id);
 
     await this._usersRepository.deleteAccount(
       userId,
-      deletedOrgs.map((org) => org.id),
-      writes
+      organizations,
+      await this.deleteChannels(organizations)
     );
 
     this._logger.log(
@@ -164,6 +153,41 @@ export class UsersService {
     );
 
     return { deletedOrgs };
+  }
+
+  // For an account deleted before its values were overwritten, can run again
+  async purgeDeletedAccount(userId: string) {
+    const organizations = (
+      await this._organizationRepository.getDeletedOrgsOfAccount(userId)
+    ).map((org) => org.id);
+
+    await this._usersRepository.overwriteDeletedAccount(
+      userId,
+      organizations,
+      await this.deleteChannels(organizations, true)
+    );
+
+    return organizations;
+  }
+
+  private async deleteChannels(organizations: string[], onlyLeft = false) {
+    const writes: Prisma.PrismaPromise<unknown>[] = [];
+    for (const org of organizations) {
+      const deletion =
+        await this._integrationRepository.deleteIntegrationsForAccount(
+          org,
+          onlyLeft
+        );
+      await this.recordChannelPictures(org, deletion.channels);
+      writes.push(
+        ...deletion.writes,
+        ...(await this._automationRepository.hashOptOuts(
+          deletion.channels.map((channel) => channel.internalId)
+        ))
+      );
+    }
+
+    return writes;
   }
 
   // The channels of a deleted account lose their picture, the older ones have
