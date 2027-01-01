@@ -1211,5 +1211,6 @@
   "purge_data_confirm": "Thao tác này sẽ xóa các tệp và phương thức thanh toán đã lưu của tài khoản đã bị xóa này, đồng thời thay thế toàn bộ dữ liệu còn lại mà tài khoản đã lưu bằng các giá trị ngẫu nhiên. Không thể hoàn tác thao tác này.",
   "yes_purge_data": "Có, xóa vĩnh viễn dữ liệu",
   "could_not_start_purge": "Không thể bắt đầu xóa vĩnh viễn dữ liệu",
-  "purge_started": "Quá trình xóa vĩnh viễn dữ liệu đã bắt đầu và đang chạy trong nền"
+  "purge_started": "Quá trình xóa vĩnh viễn dữ liệu đã bắt đầu và đang chạy trong nền",
+  "purge_safety_nets": "Đồng thời thay thế các ID kênh và trang đã được xáo trộn mà chúng tôi lưu giữ như một biện pháp bảo vệ dự phòng. Sau đó, các kênh có thể được kết nối trong một đợt dùng thử mới, và những người đã trả lời STOP có thể nhận lại tin nhắn tự động, kể cả từ các tài khoản khác sử dụng cùng một trang. Chỉ thực hiện việc này đối với những yêu cầu theo GDPR cần đến biện pháp này."
 }

@@ -3,7 +3,7 @@ import {
   PrismaTransaction,
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Integration, Prisma } from '@prisma/client';
 import {
   DELETED_DATE,
   makeDeleted,
@@ -530,15 +530,21 @@ export class OrganizationDeletionRepository {
   }
 
   // The hashed rootInternalId stays, it stops a trial from connecting the
-  // channel again
-  overwriteChannels(ids: string[], writes: Prisma.PrismaPromise<unknown>[]) {
+  // channel again. The hashed internalId too, an admin purge finds the STOPs of
+  // the page by it
+  overwriteChannels(
+    channels: Pick<Integration, 'id' | 'internalId'>[],
+    writes: Prisma.PrismaPromise<unknown>[]
+  ) {
     return this._transaction.model.$transaction([
       ...writes,
-      ...ids.map((id) =>
+      ...channels.map(({ id, internalId }) =>
         this._integration.model.integration.update({
           where: { id },
           data: {
-            internalId: makeDeleted(),
+            ...(/^[0-9a-f]{32}$/.test(internalId)
+              ? {}
+              : { internalId: makeDeleted() }),
             name: makeDeleted(),
             customName: null,
             picture: null,

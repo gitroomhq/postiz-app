@@ -218,6 +218,7 @@ export class UsersController {
   async purgeDeletedAccount(
     @GetUserFromRequest() user: User,
     @Body('id') id: string,
+    @Body('safetyNets') safetyNets: boolean,
     @Req() req: Request
   ) {
     if (!user.isSuperAdmin) {
@@ -239,9 +240,9 @@ export class UsersController {
     console.log(
       `Purge of account ${user.id} requested by admin ${this.getRequestUserId(
         req
-      )}`
+      )}, safety nets included: ${safetyNets === true}`
     );
-    await this._authService.purgeDeletedAccount(user.id);
+    await this._authService.purgeDeletedAccount(user.id, safetyNets === true);
 
     return { success: true };
   }

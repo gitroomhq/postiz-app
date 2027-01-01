@@ -156,18 +156,36 @@ export class UsersService {
   }
 
   // For an account deleted before its values were overwritten, can run again
-  async purgeDeletedAccount(userId: string) {
+  async purgeDeletedAccount(userId: string, safetyNets: boolean) {
     const organizations = (
       await this._organizationRepository.getDeletedOrgsOfAccount(userId)
     ).map((org) => org.id);
 
-    await this._usersRepository.overwriteDeletedAccount(
-      userId,
-      organizations,
-      await this.deleteChannels(organizations, true)
-    );
+    await this._usersRepository.overwriteDeletedAccount(userId, organizations, [
+      ...(await this.deleteChannels(organizations, true)),
+      ...(safetyNets ? await this.overwriteSafetyNets(organizations) : []),
+    ]);
 
     return organizations;
+  }
+
+  // What a deleted account keeps as md5: the ids of its channels, they stop a
+  // trial from connecting them again, and the ones of the STOP answers
+  private async overwriteSafetyNets(organizations: string[]) {
+    const writes: Prisma.PrismaPromise<unknown>[] = [];
+    for (const org of organizations) {
+      const overwrite = await this._integrationRepository.overwriteChannelIds(
+        org
+      );
+      writes.push(
+        ...overwrite.writes,
+        ...(await this._automationRepository.overwriteOptOuts(
+          overwrite.accountIds
+        ))
+      );
+    }
+
+    return writes;
   }
 
   private async deleteChannels(organizations: string[], onlyLeft = false) {
