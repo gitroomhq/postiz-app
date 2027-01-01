@@ -1215,3 +1215,4 @@ checksums:
     yes_purge_data: 90b6b06a470808fb52ca9c90ac50182d
     could_not_start_purge: b1a3e399e52ded5e2304a0786d8e7417
     purge_started: d955078064ef63f37e7597b470a8fa80
+    purge_safety_nets: 59ee20ffeaaba4f5f349f5d7bd579359

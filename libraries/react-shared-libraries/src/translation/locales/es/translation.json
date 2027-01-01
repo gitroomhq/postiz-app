@@ -1211,5 +1211,6 @@
   "purge_data_confirm": "Esta acción elimina los archivos y los métodos de pago guardados de esta cuenta eliminada y sustituye todos los demás datos que tenía almacenados por valores aleatorios. Esta acción no se puede deshacer.",
   "yes_purge_data": "Sí, purgar los datos",
   "could_not_start_purge": "No se pudo iniciar la purga",
-  "purge_started": "La purga se ha iniciado y se ejecuta en segundo plano"
+  "purge_started": "La purga se ha iniciado y se ejecuta en segundo plano",
+  "purge_safety_nets": "Reemplaza también los identificadores ofuscados de canales y páginas que conservamos como medida de seguridad. Así, los canales podrán conectarse en un nuevo período de prueba y las personas que respondieron STOP podrán volver a recibir mensajes automatizados, incluso de otras cuentas que usen la misma página. Solo para solicitudes relacionadas con el RGPD que lo requieran."
 }

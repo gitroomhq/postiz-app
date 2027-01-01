@@ -1211,5 +1211,6 @@
   "purge_data_confirm": "Cette opération supprime les fichiers et les moyens de paiement enregistrés de ce compte supprimé, puis remplace toutes les autres données qu’il contenait par des valeurs aléatoires. Cette opération est irréversible.",
   "yes_purge_data": "Oui, purger les données",
   "could_not_start_purge": "Impossible de lancer la purge",
-  "purge_started": "La purge a démarré et s’exécute en arrière-plan"
+  "purge_started": "La purge a démarré et s’exécute en arrière-plan",
+  "purge_safety_nets": "Remplacez également les identifiants brouillés des canaux et des pages que nous conservons par mesure de sécurité. Les canaux pourront alors être connectés dans le cadre d’un nouvel essai, et les personnes ayant répondu STOP pourront de nouveau recevoir des messages automatisés, y compris de la part d’autres comptes qui utilisent la même page. À faire uniquement pour les demandes relevant du RGPD qui le nécessitent."
 }

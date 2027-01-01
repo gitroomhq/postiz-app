@@ -14,6 +14,7 @@ import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { Button } from '@gitroom/react/form/button';
+import { Checkbox } from '@gitroom/react/form/checkbox';
 import { ImportDebugPostModal } from '@gitroom/frontend/components/launches/import-debug-post.modal';
 import { useForm, FormProvider } from 'react-hook-form';
 import { classValidatorResolver } from '@hookform/resolvers/class-validator';
@@ -1433,34 +1434,22 @@ const GrantCredits = () => {
   );
 };
 
-const PurgeData = () => {
-  const user = useUser();
+const PurgeDataModal: FC<{ id?: string; close: () => void }> = ({
+  id,
+  close,
+}) => {
   const fetch = useFetch();
   const toast = useToaster();
   const t = useT();
+  const [safetyNets, setSafetyNets] = useState(false);
   const [purging, setPurging] = useState(false);
 
-  const handleClick = useCallback(async () => {
-    if (
-      purging ||
-      !(await deleteDialog(
-        t(
-          'purge_data_confirm',
-          'This deletes the files of this deleted account and its saved payment methods, and replaces everything else it stored with random values. This cannot be undone.'
-        ),
-        t('yes_purge_data', 'Yes, purge the data'),
-        t('purge_data_title', 'Purge Data?'),
-        t('no_go_back', 'No, go back'),
-        true
-      ))
-    ) {
-      return;
-    }
+  const submit = useCallback(async () => {
     setPurging(true);
     try {
       const response = await fetch('/user/purge', {
         method: 'POST',
-        body: JSON.stringify({ id: user?.id }),
+        body: JSON.stringify({ id, safetyNets }),
       });
       if (!response.ok) {
         const { message } = await response.json().catch(() => ({
@@ -1475,10 +1464,56 @@ const PurgeData = () => {
       toast.show(
         t('purge_started', 'The purge started, it runs in the background')
       );
+      close();
     } finally {
       setPurging(false);
     }
-  }, [purging, user?.id]);
+  }, [id, safetyNets]);
+
+  return (
+    <div className="flex flex-col gap-[16px] max-w-[600px]">
+      <div>
+        {t(
+          'purge_data_confirm',
+          'This deletes the files of this deleted account and its saved payment methods, and replaces everything else it stored with random values. This cannot be undone.'
+        )}
+      </div>
+      <div className="flex gap-[10px]">
+        <Checkbox
+          disableForm={true}
+          checked={safetyNets}
+          variant="hollow"
+          onChange={(e) => setSafetyNets(e.target.value)}
+        />
+        <div>
+          {t(
+            'purge_safety_nets',
+            'Also replace the scrambled channel and page IDs we keep as a safety net. The channels can then be connected in a new trial, and people who answered STOP can get automated messages again, also from other accounts that use the same page. Only for GDPR requests that need it.'
+          )}
+        </div>
+      </div>
+      <div className="flex gap-[12px]">
+        <Button className="!bg-red-800" onClick={submit} loading={purging}>
+          {t('yes_purge_data', 'Yes, purge the data')}
+        </Button>
+        <Button onClick={close}>{t('no_go_back', 'No, go back')}</Button>
+      </div>
+    </div>
+  );
+};
+
+const PurgeData = () => {
+  const user = useUser();
+  const { openModal } = useModals();
+  const t = useT();
+
+  const handleClick = useCallback(() => {
+    openModal({
+      title: t('purge_data_title', 'Purge Data?'),
+      destructive: true,
+      children: (close) => <PurgeDataModal id={user?.id} close={close} />,
+    });
+  }, [user?.id]);
 
   return (
     <div

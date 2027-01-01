@@ -474,8 +474,11 @@ export class AuthService {
     }
   }
 
-  async purgeDeletedAccount(userId: string) {
-    for (const org of await this._userService.purgeDeletedAccount(userId)) {
+  async purgeDeletedAccount(userId: string, safetyNets: boolean) {
+    for (const org of await this._userService.purgeDeletedAccount(
+      userId,
+      safetyNets
+    )) {
       await this._organizationDeletionService.startWorkflow(org);
     }
   }

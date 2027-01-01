@@ -1211,5 +1211,6 @@
   "purge_data_confirm": "Bu işlem, silinmiş hesabın dosyalarını ve kayıtlı ödeme yöntemlerini siler ve hesapta saklanan diğer tüm verileri rastgele değerlerle değiştirir. Bu işlem geri alınamaz.",
   "yes_purge_data": "Evet, verileri kalıcı olarak sil",
   "could_not_start_purge": "Kalıcı silme işlemi başlatılamadı",
-  "purge_started": "Kalıcı silme işlemi başlatıldı ve arka planda devam ediyor."
+  "purge_started": "Kalıcı silme işlemi başlatıldı ve arka planda devam ediyor.",
+  "purge_safety_nets": "Önlem olarak sakladığımız, karıştırılmış kanal ve sayfa kimliklerini de değiştirin. Böylece kanallar yeni bir deneme kapsamında bağlanabilir ve STOP yanıtı veren kişiler, aynı sayfayı kullanan diğer hesaplardan da yeniden otomatik mesaj alabilir. Bu işlemi yalnızca gerekli olduğu GDPR talepleri için uygulayın."
 }

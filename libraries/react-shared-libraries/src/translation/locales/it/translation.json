@@ -1211,5 +1211,6 @@
   "purge_data_confirm": "Questa operazione elimina i file e i metodi di pagamento salvati dell’account già eliminato e sostituisce tutti gli altri dati memorizzati con valori casuali. L’operazione non può essere annullata.",
   "yes_purge_data": "Sì, elimina definitivamente i dati",
   "could_not_start_purge": "Impossibile avviare l’eliminazione definitiva dei dati",
-  "purge_started": "L’eliminazione definitiva dei dati è stata avviata e prosegue in background"
+  "purge_started": "L’eliminazione definitiva dei dati è stata avviata e prosegue in background",
+  "purge_safety_nets": "Sostituisci anche gli ID offuscati dei canali e delle pagine che conserviamo come misura di sicurezza. I canali potranno quindi essere collegati in un nuovo periodo di prova e le persone che hanno risposto STOP potranno tornare a ricevere messaggi automatici, anche da altri account che usano la stessa pagina. Solo per le richieste ai sensi del GDPR che lo richiedono."
 }

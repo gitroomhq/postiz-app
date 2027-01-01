@@ -3,7 +3,11 @@ import { Injectable } from '@nestjs/common';
 import { createHash } from 'crypto';
 import dayjs from 'dayjs';
 import { Integration, Prisma } from '@prisma/client';
-import { makeId, makeDeleted } from '@gitroom/nestjs-libraries/services/make.is';
+import {
+  DELETED_DATE,
+  makeId,
+  makeDeleted,
+} from '@gitroom/nestjs-libraries/services/make.is';
 import { IntegrationTimeDto } from '@gitroom/nestjs-libraries/dtos/integrations/integration.time.dto';
 import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 import { PlugDto } from '@gitroom/nestjs-libraries/dtos/plugs/plug.dto';
@@ -1110,9 +1114,12 @@ export class IntegrationRepository {
     const integrations = await this._integration.model.integration.findMany({
       where: {
         organizationId: org,
-        ...(onlyLeft ? { deletedAt: null } : {}),
       },
     });
+    const internalIds = new Set(integrations.map((p) => p.internalId));
+    const left = onlyLeft
+      ? integrations.filter((p) => !p.deletedAt)
+      : integrations;
 
     const writes: Prisma.PrismaPromise<unknown>[] = [
       this._posts.model.post.updateMany({
@@ -1126,15 +1133,20 @@ export class IntegrationRepository {
       }),
       // md5 is deterministic, so a hashed rootInternalId can still be matched
       // by checkPreviousConnections when the same channel is connected again
-      // from a new account. Nothing else can be found by its old value.
-      ...integrations.map((integration) =>
+      // from a new account, and the STOPs of a page (AutomationOptOut) by an
+      // admin purge. Nothing else can be found by its old value.
+      ...left.map((integration) =>
         this._integration.model.integration.update({
           where: {
             id: integration.id,
           },
           data: {
             name: makeDeleted(),
-            internalId: makeDeleted(),
+            // unique for the organization: a page that was connected again
+            // after the deletion has its md5 already
+            internalId: internalIds.has(hash(integration.internalId))
+              ? makeDeleted()
+              : hash(integration.internalId),
             rootInternalId: integration.rootInternalId
               ? hash(integration.rootInternalId)
               : null,
@@ -1151,12 +1163,36 @@ export class IntegrationRepository {
 
     return {
       writes,
-      channels: integrations.map(
-        ({ picture, providerIdentifier, internalId }) => ({
-          picture,
-          providerIdentifier,
-          internalId,
+      channels: left.map(({ picture, providerIdentifier, internalId }) => ({
+        picture,
+        providerIdentifier,
+        internalId,
+      })),
+    };
+  }
+
+  async overwriteChannelIds(org: string) {
+    const integrations = await this._integration.model.integration.findMany({
+      where: { organizationId: org },
+      select: { id: true, internalId: true, rootInternalId: true },
+    });
+
+    return {
+      writes: integrations.map(({ id, rootInternalId }) =>
+        this._integration.model.integration.update({
+          where: { id },
+          data: {
+            internalId: makeDeleted(),
+            rootInternalId: rootInternalId ? makeDeleted() : null,
+            updatedAt: DELETED_DATE,
+          },
+          select: { id: true },
         })
+      ),
+      // both are the same id for some channels, and the internalId can be
+      // random: the first deletions that overwrote it did not keep its md5
+      accountIds: integrations.flatMap((p) =>
+        p.rootInternalId ? [p.internalId, p.rootInternalId] : [p.internalId]
       ),
     };
   }

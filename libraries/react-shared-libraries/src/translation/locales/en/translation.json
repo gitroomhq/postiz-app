@@ -1213,5 +1213,6 @@
   "purge_data_confirm": "This deletes the files of this deleted account and its saved payment methods, and replaces everything else it stored with random values. This cannot be undone.",
   "yes_purge_data": "Yes, purge the data",
   "could_not_start_purge": "Could not start the purge",
-  "purge_started": "The purge started, it runs in the background"
+  "purge_started": "The purge started, it runs in the background",
+  "purge_safety_nets": "Also replace the scrambled channel and page IDs we keep as a safety net. The channels can then be connected in a new trial, and people who answered STOP can get automated messages again, also from other accounts that use the same page. Only for GDPR requests that need it."
 }

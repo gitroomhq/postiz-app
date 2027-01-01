@@ -582,8 +582,9 @@ export class AutomationRepository {
     return optOuts
       .filter((p) => accountIds.includes(p.accountId))
       .map(({ id, platform, accountId, senderId }) =>
-        this._automationOptOut.model.automationOptOut.update({
-          where: { id },
+        this._automationOptOut.model.automationOptOut.updateMany({
+          // an admin purge can have overwritten it in the meantime
+          where: { id, accountId },
           data: {
             // the person answered STOP again since, unique for the account
             accountId: optOuts.some(
@@ -595,7 +596,6 @@ export class AutomationRepository {
               ? makeDeleted()
               : hash(accountId),
           },
-          select: { id: true },
         })
       );
   }
@@ -612,6 +612,37 @@ export class AutomationRepository {
       accounts
         .map((p) => p.accountId)
         .filter((accountId) => hashed.includes(hash(accountId)))
+    );
+  }
+
+  // Nothing finds them after it. The accountIds can be md5 already, and so can
+  // the ones of the STOPs
+  async overwriteOptOuts(accountIds: string[]) {
+    const ids = [...accountIds, ...accountIds.map(hash)];
+    const accounts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        select: { accountId: true },
+        distinct: ['accountId'],
+      });
+
+    const optOuts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        where: {
+          accountId: {
+            in: accounts
+              .map((p) => p.accountId)
+              .filter((p) => ids.includes(p) || ids.includes(hash(p))),
+          },
+        },
+        select: { id: true },
+      });
+
+    return optOuts.map(({ id }) =>
+      this._automationOptOut.model.automationOptOut.update({
+        where: { id },
+        data: { accountId: makeDeleted() },
+        select: { id: true },
+      })
     );
   }
 

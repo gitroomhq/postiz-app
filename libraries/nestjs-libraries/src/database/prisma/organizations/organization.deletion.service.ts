@@ -210,9 +210,8 @@ export class OrganizationDeletionService {
     }
 
     await this._organizationDeletionRepository.overwriteChannels(
-      channels.map((channel) => channel.id),
-      // the last chance to find them: an account deleted before this still has
-      // the md5 of its channels' ids
+      channels,
+      // the older STOPs of an account that was deleted before they were hashed
       await this._automationRepository.hashOptOutsOfDeleted(
         channels.map((channel) => channel.internalId)
       )
