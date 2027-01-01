@@ -3,7 +3,10 @@
 import { FC, useCallback, useEffect, useMemo, useState } from 'react';
 import { HttpStatusCode } from 'axios';
 import { useRouter } from 'next/navigation';
-import { Redirect } from '@gitroom/frontend/components/layout/redirect';
+import {
+  Redirect,
+  useRedirect,
+} from '@gitroom/frontend/components/layout/redirect';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { continueProviderList } from '@gitroom/frontend/components/new-launch/providers/continue-provider/list';
@@ -60,6 +63,7 @@ export const ContinueIntegration: FC<{
 }> = (props) => {
   const { provider, searchParams, logged } = props;
   const { push } = useRouter();
+  const redirect = useRedirect();
   const t = useT();
   const fetch = useFetch();
   const { extensionId, backendUrl } = useVariables();
@@ -82,7 +86,7 @@ export const ContinueIntegration: FC<{
         const params = path.includes('?') ? path.split('?')[1] : '';
         // a returnURL of the public API may carry its own query string
         const separator = returnURL.includes('?') ? '&' : '?';
-        push(params ? `${returnURL}${separator}${params}` : returnURL);
+        redirect(params ? `${returnURL}${separator}${params}` : returnURL);
       } else if (logged) {
         // If logged in without returnURL, use normal navigation
         push(path);
@@ -91,7 +95,7 @@ export const ContinueIntegration: FC<{
         setSuccessState({ message: successMessage });
       }
     },
-    [logged, push]
+    [logged, push, redirect]
   );
   const modifiedParams = useMemo(() => {
     if (provider === 'mewe') {

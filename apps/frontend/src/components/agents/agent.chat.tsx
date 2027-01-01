@@ -2,6 +2,7 @@
 
 import React, {
   FC,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -155,6 +156,31 @@ const LoadMessages: FC<{ id: string }> = ({ id }) => {
   return null;
 };
 
+// the media lines the input adds become elements, the rest stays text
+function replaceMedia(text: string) {
+  const mediaRegex = /(Video: http.*mp4|Image: http.*)\n/;
+  return text.split(mediaRegex).map((part, index) => {
+    if (index % 2 === 0) {
+      return part;
+    }
+    const src = part.replace(/^(Video|Image): /, '').trim();
+    return part.startsWith('Video') ? (
+      <video
+        key={index}
+        src={src}
+        controls
+        className="h-[150px] w-[150px] rounded-[8px] mb-[10px]"
+      />
+    ) : (
+      <img
+        key={index}
+        src={src}
+        className="h-[150px] w-[150px] max-w-full border border-newBgColorInner"
+      />
+    );
+  });
+}
+
 const Message: FC<UserMessageProps> = (props) => {
   const convertContentToImagesAndVideo = useMemo(() => {
     const content = props.message?.content || '';
@@ -164,34 +190,25 @@ const Message: FC<UserMessageProps> = (props) => {
         : content.map((p) => (p.type === 'text' ? p.text : '')).join('');
 
     // the message is what someone typed (a teammate's in a shared thread):
-    // it stays text, only the media lines the input adds become tags
+    // it stays text, only the media lines the input adds become elements
     return text
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;')
-      .replace(/Video: (http.*mp4\n)/g, (match, p1) => {
-        return `<video controls class="h-[150px] w-[150px] rounded-[8px] mb-[10px]"><source src="${p1.trim()}" type="video/mp4">Your browser does not support the video tag.</video>`;
-      })
-      .replace(/Image: (http.*\n)/g, (match, p1) => {
-        return `<img src="${p1.trim()}" class="h-[150px] w-[150px] max-w-full border border-newBgColorInner" />`;
-      })
-      .replace(/\[\-\-Media\-\-\](.*)\[\-\-Media\-\-\]/g, (match, p1) => {
-        return `<div class="flex justify-center mt-[20px]">${p1}</div>`;
-      })
-      .replace(
-        /(\[--integrations--\][\s\S]*?\[--integrations--\])/g,
-        (match, p1) => {
-          return ``;
+      .replace(/\[--integrations--\][\s\S]*?\[--integrations--\]/g, '')
+      .split(/\[--Media--\]([\s\S]*?)\[--Media--\]/)
+      .map((part, index) => {
+        if (index % 2 === 0) {
+          return <Fragment key={index}>{replaceMedia(part)}</Fragment>;
         }
-      );
+        return (
+          <div key={index} className="flex justify-center mt-[20px]">
+            {replaceMedia(part)}
+          </div>
+        );
+      });
   }, [props.message?.content]);
   return (
-    <div
-      className="copilotKitMessage copilotKitUserMessage min-w-[300px]"
-      dangerouslySetInnerHTML={{ __html: convertContentToImagesAndVideo }}
-    />
+    <div className="copilotKitMessage copilotKitUserMessage min-w-[300px]">
+      {convertContentToImagesAndVideo}
+    </div>
   );
 };
 const NewInput: FC<InputProps> = (props) => {
