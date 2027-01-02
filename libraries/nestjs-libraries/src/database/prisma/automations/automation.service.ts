@@ -261,7 +261,8 @@ export class AutomationService {
       );
     }
 
-    const name = (body.name || '').trim();
+    // the database refuses a NUL character
+    const name = storableText(body.name, 100).trim();
     if (!name) {
       throw new HttpException('Name is required', 400);
     }
@@ -275,7 +276,9 @@ export class AutomationService {
       reply: clean(body.reply),
       dm: clean(body.dm),
     };
-    const channels = [...new Set(clean(body.channels))];
+    const channels = [
+      ...new Set(clean(body.channels).map((id) => storableText(id, 100))),
+    ];
 
     if (data.trigger.match !== 'any' && !data.trigger.keywords.length) {
       throw new HttpException('Add at least one keyword', 400);
@@ -1024,7 +1027,13 @@ export class AutomationService {
       /** not json **/
     }
 
-    return String(reason || 'Unknown error').slice(0, 400) || 'Unknown error';
+    // the platform can repeat the token it was sent in its error, the reason
+    // is shown to the team and sent by email
+    return (
+      String(reason || 'Unknown error')
+        .replace(/[A-Za-z0-9_\-|.]{30,}/g, '[hidden]')
+        .slice(0, 400) || 'Unknown error'
+    );
   }
 
   // one notification a day for the same problem, a failing channel fails
