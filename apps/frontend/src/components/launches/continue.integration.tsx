@@ -15,6 +15,10 @@ import { newDayjs } from '@gitroom/frontend/components/layout/set.timezone';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { ToolTip } from '@gitroom/frontend/components/layout/top.tip';
 import { Row } from '@gitroom/frontend/components/launches/connect.link';
+import {
+  ReconnectPage,
+  reconnectPagePath,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 import useSWR from 'swr';
 
 interface TwoStepState {
@@ -226,6 +230,7 @@ export const ContinueIntegration: FC<{
         onboarding: resOnboarding,
         pages,
         returnURL,
+        page,
         extensionToken,
         multiAdd,
         maxNew,
@@ -273,10 +278,15 @@ export const ContinueIntegration: FC<{
         return;
       }
 
+      // a reconnect that started on another page goes back to it, a disabled
+      // channel goes to the calendar, which offers to enable it
+      const backTo = reconnectPagePath[page as ReconnectPage];
       navigateOrShow(
-        `/launches?added=${provider}&msg=Channel Updated${
-          onboarding ? '&onboarding=true' : ''
-        }${disabled && !returnURL ? `&reconnected=${id}` : ''}`,
+        backTo && !disabled
+          ? backTo
+          : `/launches?added=${provider}&msg=Channel Updated${
+              onboarding ? '&onboarding=true' : ''
+            }${disabled && !returnURL ? `&reconnected=${id}` : ''}`,
         returnURL,
         'Channel Updated'
       );

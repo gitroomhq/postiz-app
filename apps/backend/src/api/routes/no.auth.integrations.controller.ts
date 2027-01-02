@@ -153,6 +153,11 @@ export class NoAuthIntegrationsController {
       await ioRedis.del(`onboarding:${body.state}`);
     }
 
+    const page = await ioRedis.get(`page:${body.state}`);
+    if (page) {
+      await ioRedis.del(`page:${body.state}`);
+    }
+
     // a sign-in cancelled or denied on the platform comes back without a code
     if (!body.code) {
       console.log(
@@ -532,6 +537,7 @@ export class NoAuthIntegrationsController {
       pages,
       ...(multiAdd ? { multiAdd: true, maxNew } : {}),
       ...(returnURL ? { returnURL } : {}),
+      ...(page ? { page } : {}),
       ...(extensionToken ? { extensionToken } : {}),
     };
   }

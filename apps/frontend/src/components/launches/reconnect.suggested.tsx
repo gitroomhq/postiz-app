@@ -10,6 +10,13 @@ import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 
 export type ReconnectPage = 'calendar' | 'analytics' | 'automations';
 
+// where a reconnect that started on a page goes back to
+export const reconnectPagePath: Record<ReconnectPage, string> = {
+  calendar: '/launches',
+  analytics: '/analytics',
+  automations: '/automations',
+};
+
 export type ReconnectFeature = {
   key: string;
   title: string;
@@ -47,7 +54,7 @@ export const suggestedFeatures = (
         (feature) => page === 'calendar' || feature.pages.includes(page)
       );
 
-export const useReconnect = () => {
+export const useReconnect = (page: ReconnectPage) => {
   const fetch = useFetch();
   const router = useRouter();
 
@@ -65,7 +72,7 @@ export const useReconnect = () => {
         await fetch(
           `/integrations/social/${encodeURIComponent(
             channel.identifier
-          )}?refresh=${encodeURIComponent(channel.internalId)}`
+          )}?refresh=${encodeURIComponent(channel.internalId)}&page=${page}`
         )
       )
         .json()
@@ -74,7 +81,7 @@ export const useReconnect = () => {
         window.location.href = url;
       }
     },
-    []
+    [page]
   );
 };
 
@@ -100,11 +107,12 @@ export const ReconnectBanner: FC<{
 
 // the channels a banner is about, with a button that reconnects them right away
 export const ReconnectChannels: FC<{
+  page: ReconnectPage;
   channels: ReconnectChannel[];
 }> = (props) => {
-  const { channels } = props;
+  const { page, channels } = props;
   const t = useT();
-  const reconnect = useReconnect();
+  const reconnect = useReconnect(page);
 
   return (
     <div className="flex flex-wrap gap-[8px]">
@@ -143,7 +151,7 @@ const ReconnectSuggested: FC<{
 }> = (props) => {
   const { page, channel } = props;
   const t = useT();
-  const reconnect = useReconnect();
+  const reconnect = useReconnect(page);
 
   return (
     <div className="flex flex-col gap-[16px]">

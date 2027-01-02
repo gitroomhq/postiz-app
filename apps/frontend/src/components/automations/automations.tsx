@@ -511,7 +511,7 @@ const AutomationsList: FC<{
             'These channels were connected before automations and miss the permissions they need. Nothing is sent from them until they are reconnected.'
           )}
         >
-          <ReconnectChannels channels={needsReconnect} />
+          <ReconnectChannels page="automations" channels={needsReconnect} />
         </ReconnectBanner>
       )}
       {!automations.length ? (

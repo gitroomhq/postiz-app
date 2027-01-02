@@ -257,6 +257,7 @@ export class IntegrationsController {
     @Query('externalUrl') externalUrl: string,
     @Query('redirectUrl') redirectUrl: string,
     @Query('onboarding') onboarding: string,
+    @Query('page') page: string,
     @GetOrgFromRequest() org: Organization,
     @Req() req: Request,
     @Res({ passthrough: true }) response: Response
@@ -305,6 +306,11 @@ export class IntegrationsController {
 
       if (redirectUrl) {
         await ioRedis.set(`redirect:${state}`, redirectUrl, 'EX', 3600);
+      }
+
+      // the page a reconnect started from, to go back to it afterwards
+      if (['analytics', 'automations'].includes(page)) {
+        await ioRedis.set(`page:${state}`, page, 'EX', 3600);
       }
 
       await ioRedis.set(`organization:${state}`, org.id, 'EX', 3600);
