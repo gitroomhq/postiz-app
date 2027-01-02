@@ -269,6 +269,7 @@ export class PostsRepository {
       group: true,
       creationMethod: true,
       settings: true,
+      automationId: true,
       ...(includeAttachments ? { image: true } : {}),
       tags: {
         where: {
@@ -786,6 +787,22 @@ export class PostsRepository {
       },
       data: {
         note,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
+  // empty removes the automation of the post
+  setAutomation(id: string, orgId: string, automationId: string | null) {
+    return this._post.model.post.update({
+      where: {
+        id,
+        organizationId: orgId,
+      },
+      data: {
+        automationId,
       },
       select: {
         id: true,

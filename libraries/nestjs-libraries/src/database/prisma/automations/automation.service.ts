@@ -99,6 +99,21 @@ export class AutomationService {
       : [];
   }
 
+  // the same without what only the dashboard and the engine need
+  getPublicAutomationTypes() {
+    return this.getAutomationTypes().map((type) => ({
+      identifier: type.identifier,
+      name: type.name.split('\n')[0],
+      actions: type.actions.map((action) => ({
+        type: action.type,
+        title: action.title,
+        description: action.description,
+        maxLength: action.maxLength,
+        linksClickable: action.linksClickable,
+      })),
+    }));
+  }
+
   // the automation actions the permissions of a channel allow, a channel
   // connected before automations must be reconnected to get them
   channelActions(
@@ -322,6 +337,41 @@ export class AutomationService {
     this.subscribePlatformSoon(orgId, body.platform).catch(() => {});
 
     return saved;
+  }
+
+  // Only the passed fields of an existing automation change, and its status
+  // with "activated": a pause alone saves nothing else, so it works without
+  // the plan, like in the dashboard
+  async changeAutomation(
+    orgId: string,
+    id: string,
+    changes: Partial<AutomationDto>
+  ) {
+    const existing = await this.getAutomation(orgId, id);
+    const { activated, ...fields } = changes;
+
+    if (Object.values(fields).some((value) => value !== undefined)) {
+      await this.createOrUpdateAutomation(
+        orgId,
+        {
+          name: fields.name ?? existing.name,
+          platform: existing.platform,
+          trigger: fields.trigger
+            ? { ...existing.trigger, ...fields.trigger }
+            : existing.trigger,
+          reply: fields.reply ?? existing.reply,
+          dm: fields.dm ?? existing.dm,
+          channels: fields.channels ?? existing.channels,
+        },
+        id
+      );
+    }
+
+    if (activated !== undefined && activated !== existing.activated) {
+      await this.changeActivation(orgId, id, activated);
+    }
+
+    return { id };
   }
 
   async changeActivation(orgId: string, id: string, status: boolean) {

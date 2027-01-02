@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { IntegrationService } from '@gitroom/nestjs-libraries/database/prisma/integrations/integration.service';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
 import { AllProvidersSettings } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/all.providers.settings';
 import { Integration } from '@prisma/client';
@@ -71,7 +73,8 @@ dayjs.extend(utc);
 export class IntegrationSchedulePostTool implements AgentToolInterface {
   constructor(
     private _postsService: PostsService,
-    private _integrationService: IntegrationService
+    private _integrationService: IntegrationService,
+    private _automationService: AutomationService
   ) {}
   name = 'integrationSchedulePostTool';
   perPlatform = true;
@@ -196,6 +199,18 @@ If validation fails, the result contains output.errors describing what to fix; t
                     ? 'The settings of the channel, as described by its settings schema'
                     : 'This relies on the integrationSchema tool to get the settings [input:settings]'
                 ),
+              // only where the automation tools are: the endpoints of a single
+              // platform don't have them
+              ...(!platform && automationsEnabled()
+                ? {
+                    automationId: z
+                      .string()
+                      .optional()
+                      .describe(
+                        'The "id" of a comment automation that answers the comments of this post, of the same platform as the channel. Left out for a post without an automation of its own'
+                      ),
+                  }
+                : {}),
             })
           )
           .describe('Individual post'),
@@ -257,6 +272,23 @@ If validation fails, the result contains output.errors describing what to fix; t
             return {
               output: {
                 errors: `Integration with id ${post.integrationId} not found`,
+              },
+            };
+          }
+
+          // creating the post would leave out an automation it can't have,
+          // the caller is told instead
+          if (
+            post.automationId &&
+            !(await this._automationService.canAttach(
+              organizationId,
+              post.automationId,
+              integrations[post.integrationId].providerIdentifier
+            ))
+          ) {
+            return {
+              output: {
+                errors: `Automation with id ${post.automationId} not found, or it is of another platform than the channel`,
               },
             };
           }
@@ -338,6 +370,9 @@ If validation fails, the result contains output.errors describing what to fix; t
               {
                 integration,
                 group: makeId(10),
+                ...(post.automationId
+                  ? { automationId: post.automationId }
+                  : {}),
                 settings: {
                   ...post.settings.reduce(
                     (acc: AllProvidersSettings, s: { key: string; value: any }) => ({

@@ -25,6 +25,11 @@ import { PostAnalyticsTool } from '@gitroom/nestjs-libraries/chat/tools/post.ana
 import { UploadWidgetTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.tool';
 import { UploadWidgetTicketTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.ticket.tool';
 import { UploadWidgetStatusTool } from '@gitroom/nestjs-libraries/chat/tools/upload.widget.status.tool';
+import { AutomationsListTool } from '@gitroom/nestjs-libraries/chat/tools/automations.list.tool';
+import { AutomationSaveTool } from '@gitroom/nestjs-libraries/chat/tools/automation.save.tool';
+import { AutomationDeleteTool } from '@gitroom/nestjs-libraries/chat/tools/automation.delete.tool';
+import { PostAutomationTool } from '@gitroom/nestjs-libraries/chat/tools/post.automation.tool';
+import { PostAutomationRunsTool } from '@gitroom/nestjs-libraries/chat/tools/post.automation.runs.tool';
 
 export const toolList = [
   IntegrationListTool,
@@ -54,4 +59,9 @@ export const toolList = [
   UploadWidgetTool,
   UploadWidgetTicketTool,
   UploadWidgetStatusTool,
+  AutomationsListTool,
+  AutomationSaveTool,
+  AutomationDeleteTool,
+  PostAutomationTool,
+  PostAutomationRunsTool,
 ];

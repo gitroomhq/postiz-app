@@ -1571,6 +1571,81 @@ export class PostsService {
     };
   }
 
+  // The automation answers the comments of the main post, so a published post
+  // can get one too. Without an automation id the post's one is removed.
+  async updatePostAutomation(
+    orgId: string,
+    postId: string,
+    automationId?: string | null
+  ): Promise<{ postId: string; automationId: string | null }> {
+    const root = await this.getMainPost(orgId, postId);
+    const integration = (root as any).integration;
+
+    if (
+      automationId &&
+      !(await this._automationService.canAttach(
+        orgId,
+        automationId,
+        integration.providerIdentifier
+      ))
+    ) {
+      throw new BadRequestException(
+        'Automation not found, or it is of another platform than this post'
+      );
+    }
+
+    await this._postRepository.setAutomation(
+      root.id,
+      orgId,
+      automationId || null
+    );
+
+    // the platform sends the comments only to a subscribed channel
+    if (automationId) {
+      this._automationService
+        .subscribeIntegration(orgId, integration.id)
+        .catch(() => {});
+    }
+
+    return { postId: root.id, automationId: automationId || null };
+  }
+
+  // the automation of a post and the people it reached
+  async getPostAutomation(orgId: string, postId: string) {
+    const root = await this.getMainPost(orgId, postId);
+    const { stats, runs } = await this._automationService.getPostRuns(
+      orgId,
+      root.id
+    );
+
+    return {
+      postId: root.id,
+      automationId: root.automationId || null,
+      stats,
+      // the platform's ids of what was sent stay inside
+      runs: runs.map(({ replyId, messageId, ...run }) => ({
+        ...run,
+        replied: !!replyId,
+        messaged: !!messageId,
+      })),
+    };
+  }
+
+  private async getMainPost(orgId: string, postId: string) {
+    const [root] = await this.getPostsRecursively(postId, true, orgId, true);
+    if (!root) {
+      throw new NotFoundException('Post not found');
+    }
+
+    if (root.parentPostId) {
+      throw new BadRequestException(
+        'This id belongs to a comment, pass the id of the main post'
+      );
+    }
+
+    return root;
+  }
+
   // Ordered as post -> comments, root includes integration and tags.
   private async getUnpublishedPost(orgId: string, postId: string) {
     const ordered = await this.getPostsRecursively(postId, true, orgId, true);

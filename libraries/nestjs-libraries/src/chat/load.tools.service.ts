@@ -9,6 +9,7 @@ import { toolList } from '@gitroom/nestjs-libraries/chat/tools/tool.list';
 import { AgentToolInterface } from '@gitroom/nestjs-libraries/chat/agent.tool.interface';
 import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 import dayjs from 'dayjs';
+import { automationsEnabled } from '@gitroom/helpers/utils/automations.enabled';
 
 export const AgentState = object({
   proverbs: array(string()).default([]),
@@ -98,6 +99,12 @@ export class LoadToolsService {
         - Replace the attachments of a scheduled post or draft that was not published yet (postAttachmentsTool)
         - Move a scheduled post or draft that was not published yet to a new date (postDateTool)
         - Delete a post (deletePostTool)
+      ${renderArray(
+        [
+          'Create, change, pause and delete comment automations, which answer the people who comment on a post with a public reply, a private message or both (automationsListTool, automationSaveTool, automationDeleteTool), set the automation of a post (postAutomationTool) and show who it answered (postAutomationRunsTool)',
+        ],
+        automationsEnabled()
+      )}
         - Generate pictures for posts
         - Generate videos for posts
         - Generate text for posts
@@ -129,6 +136,14 @@ export class LoadToolsService {
       - To change the date of an existing post that was not published yet (scheduled or draft), first find it with postsListTool, then use postDateTool with the post's id and the new date in UTC, or the local time with its IANA timezone when the user gives a time in their own timezone. It only moves the post on that one channel - the content, the settings, the attachments and the state stay as they are - when the same post was created for several channels, ask the user which channels to move and call postDateTool once per post id. A repeating post is listed once per repetition with the same id - moving it moves the start of the series, and all the repetitions follow the new date. Show the user which post and its new date and time and get their confirmation first.
       - Never open the "modal with populated content" to edit an existing post - that modal only CREATES a new post, so using it to edit would duplicate the post. It is only for brand new posts.
       - To delete a post, first find it with postsListTool, then use deletePostTool with the post's id. It deletes the post on that one channel (with its comments) - when the same post was created for several channels, ask the user which channels to delete it from and call deletePostTool once per post id. A repeating post is listed once per repetition with the same id - deleting it deletes all the repetitions. Deleting a published post only removes it from Postiz, it stays live on the social network. Deletion cannot be undone, so show the user which post will be deleted (channel, date and text), mention the two cases above when they apply, and get their confirmation first.
+      ${renderArray(
+        [
+          'To create or change a comment automation, first call automationsListTool: it returns the platforms that can run automations, the actions and the longest text each one accepts, and the existing automations. An automation belongs to one platform and answers the same person at most once a day. Show the user the name, the platform, the trigger and the reply and private message texts and get their confirmation before calling automationSaveTool, because a live automation sends replies and private messages on their channels. With an "id" automationSaveTool only changes the fields you pass, and "activated" false pauses it.',
+          'To make an automation answer the comments of a new post, pass its id as automationId of the post when scheduling it. For an existing post, find the post with postsListTool and call postAutomationTool with the post\'s id and the automation\'s id (an empty automationId removes it). It works for scheduled posts, drafts and published posts, and the automation must be of the platform of the post\'s channel. To show who an automation answered on a post, use postAutomationRunsTool with the post\'s id.',
+          'Deleting an automation with automationDeleteTool cannot be undone, show the user which automation will be deleted and get their confirmation first.',
+        ],
+        automationsEnabled()
+      )}
       - To show the analytics of a channel, use integrationAnalyticsTool with the channel's id. To show the analytics of a published post, first find it with postsListTool, then use postAnalyticsTool with the post's id. The metrics differ per platform, an empty result means there is no data to show.
       - Between tools, we will reference things like: [output:name] and [input:name] to set the information right.
       - When outputting a date for the user, make sure it's human readable with time

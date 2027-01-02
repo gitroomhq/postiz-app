@@ -331,6 +331,66 @@
         "open_world_justification": "The ticket only allows reading the user's own clipping job inside Postiz; no public or third-party state changes.",
         "destructive_justification": "Does not delete or overwrite anything, revoke access, or publish content."
       }
+    },
+    "automationsListTool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads the comment automations of the workspace and the platforms that can run them.",
+        "open_world_justification": "Reads data stored in Postiz and does not reach any external or publicly visible system.",
+        "destructive_justification": "Does not create, change or delete anything."
+      }
+    },
+    "automationSaveTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Creates a comment automation or changes an existing one, including pausing it or turning it on.",
+        "open_world_justification": "A live automation sends public replies and private messages on the user's social channels to people who comment on their posts.",
+        "destructive_justification": "Overwrites the passed fields of an existing automation and changes what is sent publicly to commenters from then on; it does not delete automations or posts."
+      }
+    },
+    "automationDeleteTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Deletes a comment automation of the workspace.",
+        "open_world_justification": "Only removes the automation stored in Postiz; replies and messages it already sent stay on the social network.",
+        "destructive_justification": "Permanently deletes the automation, which stops answering comments on every post and channel it ran on."
+      }
+    },
+    "postAutomationTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Sets, changes or removes the comment automation of one post.",
+        "open_world_justification": "The automation of a post decides which public replies and private messages are sent to the people who comment on it on the social network.",
+        "destructive_justification": "Overwrites which automation the post uses, or removes it; the content, settings, attachments and date of the post do not change."
+      }
+    },
+    "postAutomationRunsTool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads which automation a post uses and the comments it handled.",
+        "open_world_justification": "Reads data stored in Postiz and does not reach any external or publicly visible system.",
+        "destructive_justification": "Does not create, change or delete anything."
+      }
     }
   },
   "test_cases": [
@@ -428,6 +488,14 @@
       "file_attachment_urls": null,
       "tools_triggered": "postsListTool, postAnalyticsTool",
       "expected_output": "Calls postsListTool for the recent weeks, picks the latest published LinkedIn post, then calls postAnalyticsTool with its id and summarizes the returned metrics. If there is no published post or the platform returns no analytics, it says so. Nothing is posted or changed.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Create a comment automation as paused and list it.",
+      "user_prompt": "In Postiz, create an Instagram comment automation called \"Free guide\": when someone comments the word \"guide\", reply publicly with \"Sent you the guide!\". Keep it paused for now, then show me my automations.",
+      "file_attachment_urls": null,
+      "tools_triggered": "automationsListTool, automationSaveTool",
+      "expected_output": "Calls automationsListTool to read the platforms that can run automations, shows the automation it is about to create (name, platform, keyword, reply text, paused) and asks for confirmation. After the user confirms, calls automationSaveTool with activated false and returns the id of the new automation, then calls automationsListTool and shows \"Free guide\" as paused. If Instagram automations are not available for the workspace or the plan, it reports the returned error and creates nothing.",
       "expected_output_url": null
     }
   ],
