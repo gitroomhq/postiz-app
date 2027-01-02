@@ -25,3 +25,14 @@ export const adsEnabledForOrganization = (organizationId: string) => {
   const organizations = adsOrganizations();
   return !organizations.length || organizations.includes(organizationId);
 };
+
+// ADS_PROVIDERS (comma separated ad network identifiers, like "meta,x") limits
+// ads to those networks: one whose keys are set for its channels (X,
+// Pinterest) stays hidden until its ads are ready. Empty means every
+// configured network.
+export const adsProviders = () => {
+  return (process.env.ADS_PROVIDERS || '')
+    .split(',')
+    .map((id) => id.trim().toLowerCase())
+    .filter((id) => id);
+};
