@@ -81,7 +81,21 @@ export class BillingController {
   @Post('/apply-discount')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async applyDiscount(@GetOrgFromRequest() org: Organization) {
-    await (await this.provider(org)).applyDiscount(org);
+    try {
+      const applied = await (await this.provider(org)).applyDiscount(org);
+      console.log('billing_apply_discount', {
+        organization_id: org.id,
+        applied: !!applied,
+      });
+      return { applied: !!applied };
+    } catch (err) {
+      console.error(
+        'billing_apply_discount_failed',
+        { organization_id: org.id },
+        err
+      );
+      throw err;
+    }
   }
 
   @Post('/finish-trial')
@@ -195,6 +209,7 @@ export class BillingController {
   }
 
   @Get('/')
+  @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   getCurrentBilling(@GetOrgFromRequest() org: Organization) {
     return this._paymentService.getSubscription(org.id);
   }
@@ -302,6 +317,10 @@ export class BillingController {
       throw new HttpException('Unauthorized', 400);
     }
 
+    if (user.deletedAt) {
+      throw new HttpException('This account is deleted', 400);
+    }
+
     const granted = await this._subscriptionService.grantCredits(org.id, body);
     if (!granted) {
       throw new HttpException('No subscription found', 404);
@@ -375,7 +394,20 @@ export class BillingController {
   @Get('/chatbase-refund/preview')
   @CheckPolicies([AuthorizationActions.Create, Sections.ADMIN])
   async chatbaseRefundPreview(@GetOrgFromRequest() org: Organization) {
-    return (await this.provider(org)).chatbaseRefundPreview(org.id);
+    console.log('billing_chat_refund_preview_requested', {
+      organization_id: org.id,
+    });
+    const preview = await (
+      await this.provider(org)
+    ).chatbaseRefundPreview(org.id);
+    console.log('billing_chat_refund_preview', {
+      organization_id: org.id,
+      eligible: preview.eligible,
+      reason: preview.reason,
+      charge_id: preview.chargeId,
+      amount: preview.amount,
+    });
+    return preview;
   }
 
   @Post('/chatbase-refund')
@@ -384,7 +416,14 @@ export class BillingController {
     @GetUserFromRequest() user: User,
     @GetOrgFromRequest() org: Organization
   ) {
+    console.log('billing_chat_refund_requested', { organization_id: org.id });
     const refund = await (await this.provider(org)).chatbaseRefund(org.id);
+    console.log('billing_chat_refund_done', {
+      organization_id: org.id,
+      refunded: refund.refunded,
+      reason: refund.reason,
+      amount: refund.amount,
+    });
 
     if (refund.refunded) {
       await this._notificationService.sendEmail(
@@ -406,6 +445,10 @@ export class BillingController {
   ) {
     if (!user.isSuperAdmin) {
       throw new Error('Unauthorized');
+    }
+
+    if (user.deletedAt) {
+      throw new HttpException('This account is deleted', 400);
     }
 
     await this._subscriptionService.addSubscription(

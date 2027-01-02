@@ -173,7 +173,16 @@ export class WhopProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
-  @Tool({ description: 'Companies', dataSchema: [] })
+  @Tool({
+    description: 'Companies',
+    dataSchema: [],
+    mcp: {
+      title: 'List Companies',
+      name: 'companiesList',
+      description:
+        'List the Whop companies of the user',
+    },
+  })
   async companies(accessToken: string, params: any, id: string) {
     try {
       const response = await fetch(
@@ -196,7 +205,23 @@ export class WhopProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'Experiences', dataSchema: [] })
+  @Tool({
+    description: 'Experiences',
+    dataSchema: [],
+    mcp: {
+      title: 'List Forums',
+      name: 'experiencesList',
+      description:
+        'List the forums (experiences) of a Whop company a post can be published to',
+      dataSchema: [
+        {
+          key: 'id',
+          type: 'string',
+          description: 'The id of the company',
+        },
+      ],
+    },
+  })
   async experiences(accessToken: string, params: any, id: string) {
     try {
       if (!params?.id) return [];

@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { MediaService } from '@gitroom/nestjs-libraries/database/prisma/media/media.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
 
 // Meant for the upload widget itself: visibility "app" asks the host to keep it
 // away from the model, so the upload credential stays out of the conversation.
@@ -12,12 +13,15 @@ import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
 export class UploadWidgetTicketTool implements AgentToolInterface {
   constructor(private _mediaService: MediaService) {}
   name = 'uploadWidgetTicketTool';
+  perPlatform = true;
   mcpOnly = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'uploadWidgetTicketTool',
-      description: `Used by the upload widget to get a short-lived upload ticket for the sessionId returned by uploadWidgetTool.`,
+      description: platform
+        ? `Returns a short-lived upload ticket for the sessionId of an upload widget. It is called by the widget itself.`
+        : `Used by the upload widget to get a short-lived upload ticket for the sessionId returned by uploadWidgetTool.`,
       mcp: {
         annotations: {
           title: 'Upload Widget Ticket',
@@ -35,7 +39,11 @@ export class UploadWidgetTicketTool implements AgentToolInterface {
       inputSchema: z.object({
         sessionId: z
           .string()
-          .describe('The sessionId returned by uploadWidgetTool'),
+          .describe(
+            platform
+              ? 'The sessionId of the upload widget'
+              : 'The sessionId returned by uploadWidgetTool'
+          ),
       }),
       outputSchema: z.object({
         ticket: z.string().optional(),

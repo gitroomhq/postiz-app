@@ -126,8 +126,11 @@ export class CreatePostDto {
   @IsDateString()
   date: string;
 
+  // with no @Type the implicit conversion makes an Array out of an object,
+  // Object and not Tags as the editor sends a new tag the way it was stored
   @IsArray()
   @IsDefined()
+  @Type(() => Object)
   @ValidateNested({ each: true })
   tags: Tags[];
 

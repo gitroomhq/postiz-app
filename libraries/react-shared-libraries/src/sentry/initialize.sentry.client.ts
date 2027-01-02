@@ -20,6 +20,26 @@ export const setSentryUser = (
   }
 };
 
+// Tells which script left Reflect incomplete (see layout.context.tsx), beforeSend
+// adds what the page loaded, the delay lets the injected script make its own calls
+export const reportInjectedReflect = (defineMetadata: string) => {
+  if (!defineMetadata) {
+    return;
+  }
+
+  try {
+    Sentry.setContext('reflect_metadata', { defineMetadata });
+    setTimeout(() => {
+      Sentry.captureMessage('Injected Reflect polyfill is incomplete', {
+        level: 'warning',
+        tags: { injected_reflect: true },
+      });
+    }, 10000);
+  } catch (err) {
+    /* never let telemetry break the app */
+  }
+};
+
 export const initializeSentryClient = (environment: string, dsn: string) => {
   // A remounted layout must not build a second replay integration, Sentry throws on it
   if (Sentry.getClient()) {

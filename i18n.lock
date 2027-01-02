@@ -202,6 +202,16 @@ checksums:
     to_your_telegram_group_channel_and_click_here: 7e24ad4b10c176d1b4b2571c02dd1c17
     connect_telegram: 9bd23c05b468f59d2674a9b378d3fb15
     please_add_the_following_command_in_your_chat: 91cf09291659b1293786f0cf5ac50408
+    telegram_channel_tab: 89535a22807168b618310afdf02be9a3
+    telegram_group_tab: f21779a23c82c0eebd40d6ac403f360e
+    telegram_option_qr: e264d6359578336c55e9a9b4fa649737
+    telegram_option_link: 4f81fa437ddf59447a606f8f9c50b70a
+    telegram_option_search_channel: d94172610913f51e5f30cee56b3687b4
+    telegram_option_search_group: 628953175417c810681242b43342a734
+    telegram_search_risk: 4d5f7bf0d21dcf9b61a7676c524556ee
+    telegram_open_in_telegram: eaa9211c761f9e0f29ae9ca1e5900493
+    telegram_bot_added: eda7b336d6e826b03a4285eeeddc8b9b
+    telegram_still_waiting: ca0695985747effa7faa55081db56df7
     copy: 627c00d2c850b9b45f7341a6ac01b6bb
     settings: 8df6777277469c1fd88cc18dde2f1cc3
     integrations: 0ccce343287704cd90150c32e2fcad36
@@ -508,6 +518,7 @@ checksums:
     change_language: c798f65b78e23b2cf8fc29a1a24a182f
     that_a_wrap: 0ecf5b5a1fbac9c2653f2642baf5d4a5
     post_as_images_carousel: 2f82f0f6adbf03abfeec3389800d7232
+    link_preview_url: 2254d0fbde1a4138ab61c6669620e497
     save_set: e9c633bf57da897086a7bfd5108e445b
     separate_post: 8c4bbcbabb5200898d1dec0fbdbc96a0
     label_who_can_reply_to_this_post: 4d8913296a1fc3f197cb0aead34af73d
@@ -515,6 +526,7 @@ checksums:
     start_writing_your_post: 471efc4f2a7e2cf02a065a2de34e7213
     billing_other_account_subscribed: 6c12b4a726d55ee88b0594bd22ec556c
     billing_stripe_load_failed: b578d90bcd0abe8bacc2c1e6d37ddc1a
+    billing_checkout_failed: 7fd96db7cf63122d321847a3a767f74c
     already_subscribed: 3694e02bcb0a41286ea6b79615e6cdbf
     ok: e2d6579a83aba07c4180c21c5fe9893d
     billing_join_over: 6e1c237241ba00ddbb07fd603344c5c3
@@ -586,6 +598,8 @@ checksums:
     billing_downgrade: 91f6c79623592b9dc186159b3b665b65
     billing_switch_to_yearly: 4c70dcc918ed45af62c8374117aa1a16
     billing_switch_to_monthly: dc4ca8b36aa6d3b6fef9a65c9ade75cf
+    billing_team_members_lose_access: e8e0bc10aea9b993063ba0808612ac3a
+    billing_yearly_to_monthly_credit: ab8f17f299faa01a2a387c1a6243782b
     billing_purchase: 8047e4f1fa2c312dde88dc0f7003eb4b
     billing_downgrade_on: 23e133b7c3a3098b7a27d3b304708e32
     billing_payment_method: 84bb851608b200dc843c7801218ca039
@@ -603,6 +617,7 @@ checksums:
     billing_action: c92af0bdf1698b0d10cf5b28d2ad4945
     billing_invoice: eeda4ece45623519011ea5c83091f431
     billing_status_paid: 5e2fa7af50cd5d877d9c54fd87bb3bb5
+    billing_status_paid_with_credit: 0cdc5259b931c4362860f0645f18d90a
     billing_status_open: 030a6f3395d5d4efddd3cc67d6009039
     billing_status_failed: 99f87615af1fffa2b8802866b096705a
     billing_status_void: 244428fc68aa883114c61ab85ff8fdd8
@@ -664,6 +679,7 @@ checksums:
     sets: a8e00731555775ef06d2d8933898c457
     invitation_link_sent: 3d67ff64ec205998378cf7c8f124799f
     could_not_send_invitation: 808475fc63732c879eb30eac5c288d6b
+    invitation_email_failed_link_copied: 24d076222b934697d820430c1b3c5d66
     send_invitation_link: 8eccac7afd966c2bf358b9e04fb02ee8
     copy_link: 57a37acfe6d7ed71d00fbbc8079fbb35
     are_you_sure_remove_team_member: fdd24783fdaefbfcd8150d51d088cc9d
@@ -671,6 +687,7 @@ checksums:
     yes_change_it: 632b14f375334e8a133b7277845ad84c
     role_updated: 73606ae9c35101f1bb518961f68559d0
     could_not_update_role: ee9296bb7a6e4bcbc08097ef1b0ea9b0
+    role_updated_email_failed: fad0e2b4313450b15b5c90bbe9ed33a0
     admin: 90eb20f1400db82ab874744e47836dc6
     super_admin: 6f8651907beb1156db8c3bb5a7d5d791
     update_webhook: 7c761650a21097d9738cdef4a382a9d4
@@ -925,11 +942,14 @@ checksums:
     label_description: e17686a22ffad04cc7bb70524ed4478b
     youtube_description_is_post_text: 0948f6da11be24f138ed3f3d8c97e16d
     refund_charges_failed: 2357f7192f6ba7492229efb9109f275c
+    account_credit: 813ee44a572086f143d155d07a493b57
+    account_credit_refund_notice: 3e1d8ddb959eecb76d594162749c92aa
     disputed: 608edc2188a1228d0f4b2a5969ee1c5b
     charge_disputed_no_refund: 64dd2aab66faa782f4d7c8db5199341a
     billing_discount_modal_still_active: e0b46754f967bac21c5201a13fce5c87
     billing_subscription_not_cancelled: 7b1dab8acf6420daa58a5ffea6ffe6e9
     billing_cancel_failed: 00e2666f61f4bbea8c3fbc6d622bde22
+    billing_discount_failed: 0a5a8d9ff68d5d17261c237144e322e6
     no_analytics_to_show_for_this_channel: a19af696374d03aa7c7dc1e9968e0d71
     no_ai_credits_ask_admin: ceea67311bb15d9567ffec3c5427c91b
     connect_link_title: 28192d3c14d0a02125889004b908e4fd
@@ -944,8 +964,12 @@ checksums:
     connect_link_secured_by: 9a5dc58668d380ad412347d6de2200be
     connect_link_expired: f536192f63445c31ddf1ac9ce2bf343c
     connect_link_expired_description: 5171dc0e2b33e37c1d570c8ec332d641
+    connect_confirm_title: 6a0184a5653d68c526d52992c3a3f4c6
+    connect_confirm_trust: a861fee38c64c05a0a52088a715ec3f5
+    connect_confirm_workspace: 67c6f59a22305c13f92a61adf0ae10fa
+    connect_confirm_continue: e446fde1fc68963a40e5d609b803ccf4
     label_made_with_ai: 2802faf2fece45bea413db4008f61bb1
-    facebook_made_with_ai: ec14128e3b4ab3994911459d13af5488
+    label_paid_partnership: 523f5c8a7c22bd7971f7d8cc46c0b44a
     youtube_made_with_ai: c855dc83c510abfb1f773a0ee7c4d15e
     back_to_postiz: 2c345531696b5e9868c6598c769b275b
     not_selectable_page_not_granted_to_postiz: b316de8fbb94acdaae87f8d5f2f78a13
@@ -1130,6 +1154,68 @@ checksums:
     granted_type: c3d252ad64c88fa3a8248ca377ef77af
     credits_usage_tab: 9ee126f9eeb9a2ecc83946e21c61eedb
     grant_credits_tab: 5b6e1ec53bae9af5086f1321d40f0a91
+    review_ask_title: a36df45354e3d3195c35b73b3d444e27
+    review_ask_description: 2938d365c1ee0c7ba1df332f0139ac83
+    review_ask_button: 56c5c6244b49efbab1c3ab03abc78633
+    review_ask_stop_title: 89d73a853ac2206d14ef4d18d88dfae9
+    review_ask_stop_button: 910d48d31e7c7ce132cc521836e25aa5
+    review_ask_stop_done: c0e2183d886d5a72d873efd99b0109ce
+    review_ask_link_invalid: 207db961156ccd178de206c9b600a37f
+    play: 027e225503c43b6e9cc9698e70c2736a
+    stop: 4c4b4d44708ba05fe8726cbc80122228
+    tiktok_music_library_only: 579057f214606ce46f6687a390e08b58
+    tiktok_music_preview_unavailable: 5a96edd920b6cde71032b178decdc71b
+    instagram_audio_preview_unavailable: 5a96edd920b6cde71032b178decdc71b
+    billing_cancel_unpaid_confirmation: afc5520e1d1336c4da720f773351f6a5
+    reconnect_suggested: 1fd10c8df1ac4eafaa633c86d22a306f
+    reconnect_suggested_title: e78f45f7aa3c65645b6788c1e2c3ff4c
+    reconnect_suggested_description: d4666f4265414eccb9763a87d4191124
+    reconnect_for_updates: 85d387a6729bd40c1c9233289228e65f
+    impersonating: 94c9381c5146e350ba4d4a172f42d27f
+    impersonated_user: b9195c3b427628c2400b8b84564e79cc
+    email: e7f34943a0c2fb849db1839ff6ef5cb5
+    organization: 3dc8489af7e74121f65ce6d9677bc94d
+    role: 53743bbb6ca938f5b893552e839d067f
+    plan: c6a08c771f97d86b02cf10d8f5f2d788
+    auth_method: 892a8e3fd87c44bf68197efe53f84555
+    send_deletion_link: 4dbe4917ba39bb8fc98575792e4a1af3
+    send_deletion_link_confirm: 2a27847e963ae04d8c9af15924acc517
+    yes_send_deletion_link: d326ece43a31475b0fc731741d46203c
+    could_not_send_deletion_link: 5a5d41d84f0048a4e2f8389b2a03790d
+    deletion_link_sent: d339f8822a8c9b182664451134491e36
+    no_email_for_deletion_link: 886d52610aa7684733c2106dedd4d16d
+    delete_account: f5f7b88ff3122fb0d3a330e2b99d7e3d
+    deletion_link_valid_until: 8c3752cbeffa2a24541a2ae3fe6a3013
+    deletion_link_expired: 6e0191885e647c66fc7f8c711858ca13
+    deletion_link_account: 8406284bc6233bea6fd09d6ee8f45685
+    account_deleted: 8c8d944e07388c5877effdb2c2803dcf
+    could_not_delete_account: e0cf62173369ac09e1515caa1a7cdaaf
+    go_to_dashboard: c4b348a14f73861a0d68dead81d0ebbe
+    account_already_deleted: 310ec07b576539abe6c810517059066e
+    reconnect_to_fix_note: c6ef4b71383db39adc8be042968a01a4
+    link_preview_cards: 2c27406d9382263d81668876daada184
+    auto_link_preview: 45f3011d722248fb56cf0974f615c1e9
+    auto_link_preview_description: b142ab630f6a8065bc7d3cdff8935292
+    auto_link_preview_note: dffebec7362e00cbe31119ea4d61fc60
+    moltbook_reconnect_description: 6ce399516ca92c65027c70b3d96fc913
+    moltbook_have_api_key: a97833899a64112bf91433e3c360f2cc
+    moltbook_api_key_description: cab3050edc9adfa736335b6105b20802
+    moltbook_api_key_not_usable: 195ce3c12c14e60f550582f2aea39f8f
+    on_the_facebook_screen_click_edit_settings_and_tick_your_pages: ea54f62c04987735ebcbc450b52f9ae3
+    channel_reconnected: cbba7c21966c511882583e86174e7bae
+    enable: 463972a7a95f50f3105d09b92508f2cd
+    not_now: e25303a722815bc94d86bdcffd0fd7d1
+    channel_reconnected_enable: 6d1e2f8157b95cef534c2a8d5f8a8b93
+    channel_reconnected_limit: 2e2c42f8b74ed1d2cf6f9de7cca2042c
+    channel_enable_failed: 395fa96ea8dc6a0363b0255d1d3ffbf7
+    deleted: 898398c23aff0db53651598af2f4428f
+    purge_data: 24dd0ab9c732785ee6560f78c10ff742
+    purge_data_title: e08fba98f4244d5fd6cf19500482a7a9
+    purge_data_confirm: 94eb414706b38740f0646525df0ad5a4
+    yes_purge_data: 90b6b06a470808fb52ca9c90ac50182d
+    could_not_start_purge: b1a3e399e52ded5e2304a0786d8e7417
+    purge_started: d955078064ef63f37e7597b470a8fa80
+    purge_safety_nets: 59ee20ffeaaba4f5f349f5d7bd579359
     ads_billed_directly: f5c362d2eeff8b4647deddf73bec8c32
     ads_bulk_turn_on_title: 9d2e1654871eca26003e1137ca755014
     ads_bulk_waiting_approval: feea1bae1fae7491db4d44285d6ff0e4

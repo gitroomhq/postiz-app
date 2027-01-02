@@ -240,11 +240,19 @@ export class AuthController {
 
   @Get('/oauth/:provider')
   async oauthLink(
+    @Req() req: Request,
     @Param('provider') provider: string,
     @Query() query: any,
     @Res({ passthrough: true }) response: Response
   ) {
-    const state = `login-${makeSecureId(16)}`;
+    // keep the state of a sign-in this browser already started: a second click
+    // or tab replacing it would fail the first one when it comes back. Never
+    // for a wallet: it signs the state, so the caller must not choose it
+    const state =
+      provider !== 'WALLET' &&
+      req?.cookies?.oauth_state?.startsWith?.('login-')
+        ? req.cookies.oauth_state
+        : `login-${makeSecureId(16)}`;
     response.cookie('oauth_state', state, {
       domain: getCookieUrlFromDomain(process.env.FRONTEND_URL!),
       ...(!process.env.NOT_SECURED

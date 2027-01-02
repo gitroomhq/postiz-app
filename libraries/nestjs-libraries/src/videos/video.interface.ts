@@ -22,7 +22,9 @@ export abstract class VideoAbstract<T> {
 
   abstract process(
     output: 'vertical' | 'horizontal',
-    customParams?: T
+    customParams?: T,
+    // called with every file stored on the way to the video
+    onStoredFile?: (path: string) => Promise<void>
   ): Promise<URL>;
 }
 

@@ -21,6 +21,7 @@ model Organization {
   allowTrial          Boolean              @default(false)
   isTrailing          Boolean              @default(false)
   shortlink           ShortLinkPreference  @default(ASK)
+  autoLinkPreview     Boolean              @default(false)
   autoPost            AutoPost[]
   Comments            Comments[]
   credits             Credits[]
@@ -124,6 +125,14 @@ model User {
   sendSuccessEmails     Boolean              @default(true)
   sendFailureEmails     Boolean              @default(true)
   sendStreakEmails      Boolean              @default(true)
+  sendInfoEmails        Boolean              @default(true)
+  reviewAskCount        Int                  @default(0)
+  reviewAskedAt         DateTime?
+  reviewClickedAt       DateTime?
+  reviewOptOutAt        DateTime?
+  reviewBannerClosedAt  DateTime?
+  // sign-in tokens issued before it are refused (password reset, activation)
+  sessionsValidAfter    DateTime?
   oauthAuthorizations   OAuthAuthorization[]
 
   @@unique([email, providerName])
@@ -498,6 +507,7 @@ model Post {
   lastMessageId              String?
   intervalInDays             Int?
   error                      String?
+  note                       String?
   createdAt                  DateTime                  @default(now())
   updatedAt                  DateTime                  @updatedAt
   deletedAt                  DateTime?
@@ -713,7 +723,8 @@ model AutomationRun {
 }
 
 // A person that answered STOP to an automated message of an account, kept
-// by the platform's account id so it survives a reconnect of the channel
+// by the md5 of the platform's account id so it survives a reconnect of the
+// channel
 model AutomationOptOut {
   id        String   @id @default(uuid())
   platform  String
@@ -1818,6 +1829,7 @@ model OAuthAuthorization {
   codeChallenge       String?
   codeChallengeMethod String?
   redirectUri         String?
+  platform            String?
   revokedAt           DateTime?
   createdAt           DateTime     @default(now())
   updatedAt           DateTime     @updatedAt
@@ -2201,4 +2213,10 @@ model AdAgentAccess {
   organization     Organization       @relation(fields: [organizationId], references: [id])
 
   @@unique([organizationId, oauthAppId])
+}
+
+model BlockedEmailDomain {
+  id        String   @id @default(uuid())
+  domain    String   @unique
+  createdAt DateTime @default(now())
 }

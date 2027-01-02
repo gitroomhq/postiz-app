@@ -4,6 +4,8 @@ const KUTT_API_ENDPOINT = process.env.KUTT_API_ENDPOINT || 'https://kutt.it/api/
 const KUTT_SHORT_LINK_DOMAIN = process.env.KUTT_SHORT_LINK_DOMAIN || 'kutt.it';
 
 const getOptions = () => ({
+  // a followed redirect would hand X-API-Key to whichever host it names
+  redirect: 'error' as const,
   headers: {
     'X-API-Key': process.env.KUTT_API_KEY,
     'Content-Type': 'application/json',
@@ -20,7 +22,7 @@ export class Kutt implements ShortLinking {
         
         try {
           const response = await fetch(
-            `${KUTT_API_ENDPOINT}/links/${linkId}/stats`,
+            `${KUTT_API_ENDPOINT}/links/${encodeURIComponent(linkId)}/stats`,
             getOptions()
           );
           
@@ -74,7 +76,7 @@ export class Kutt implements ShortLinking {
     
     try {
       const response = await fetch(
-        `${KUTT_API_ENDPOINT}/links/${linkId}/stats`,
+        `${KUTT_API_ENDPOINT}/links/${encodeURIComponent(linkId)}/stats`,
         getOptions()
       );
 

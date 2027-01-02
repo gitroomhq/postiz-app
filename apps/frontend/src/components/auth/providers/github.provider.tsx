@@ -1,12 +1,22 @@
-import { useCallback } from 'react';
+import { useCallback, useRef } from 'react';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 export const GithubProvider = () => {
   const fetch = useFetch();
   const t = useT();
+  const loading = useRef(false);
   const gotoLogin = useCallback(async () => {
-    const link = await (await fetch('/auth/oauth/GITHUB')).text();
-    window.location.href = link;
+    // a double click would start two sign-ins and fail the first
+    if (loading.current) {
+      return;
+    }
+    loading.current = true;
+    try {
+      const link = await (await fetch('/auth/oauth/GITHUB')).text();
+      window.location.href = link;
+    } finally {
+      loading.current = false;
+    }
   }, []);
   return (
     <div

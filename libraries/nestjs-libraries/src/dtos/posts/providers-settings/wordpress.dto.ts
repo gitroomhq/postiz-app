@@ -32,11 +32,13 @@ export class WordpressDto {
 
   @IsOptional()
   @IsArray()
+  @Type(() => Number)
   @IsNumber({}, { each: true })
   categories?: number[];
 
   @IsOptional()
   @IsArray()
+  @Type(() => Number)
   @IsNumber({}, { each: true })
   tags?: number[];
 

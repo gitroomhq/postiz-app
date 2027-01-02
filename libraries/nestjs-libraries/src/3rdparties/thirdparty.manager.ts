@@ -35,6 +35,20 @@ export class ThirdPartyManager {
     return { ...thirdParty, instance: this._moduleRef.get(thirdParty.target) };
   }
 
+  // POST /third-party/function runs a provider method by name with the
+  // decrypted API key as its first argument, so only the methods marked
+  // @DashboardFunction may be run that way
+  isDashboardCallable(instance: ThirdPartyAbstract, methodName: string) {
+    return (
+      typeof instance?.[methodName] === 'function' &&
+      !!Reflect.getMetadata(
+        'custom:dashboard_function',
+        instance.constructor.prototype,
+        methodName
+      )
+    );
+  }
+
   deleteIntegration(org: string, id: string) {
     return this._thirdPartyService.deleteIntegration(org, id);
   }

@@ -5,10 +5,14 @@ import {
   HttpException,
   Param,
   Post,
+  Req,
+  Res,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
+import { Request, Response } from 'express';
+import { connectBrowser } from '@gitroom/backend/services/auth/auth.middleware';
 import { ioRedis } from '@gitroom/nestjs-libraries/redis/redis.service';
 import { ConnectIntegrationDto } from '@gitroom/nestjs-libraries/dtos/integrations/connect.integration.dto';
 import { IntegrationManager } from '@gitroom/nestjs-libraries/integrations/integration.manager';
@@ -50,7 +54,27 @@ export class NoAuthIntegrationsController {
   @UseFilters(new NotEnoughScopesFilter())
   async connectSocialMedia(
     @Param('integration') integration: string,
-    @Body() body: ConnectIntegrationDto
+    @Body() body: ConnectIntegrationDto,
+    @Req() req: Request
+  ) {
+    try {
+      return await this.connectSocialInternal(integration, body, req);
+    } catch (err) {
+      // A link with a redirect URL sends the person back with the reason
+      if (err instanceof NotEnoughScopes) {
+        throw new NotEnoughScopes(
+          err.message,
+          (await ioRedis.get(`redirect:${body.state}`)) || undefined
+        );
+      }
+      throw err;
+    }
+  }
+
+  private async connectSocialInternal(
+    integration: string,
+    body: ConnectIntegrationDto,
+    req: Request
   ) {
     if (
       !this._integrationManager
@@ -63,23 +87,49 @@ export class NoAuthIntegrationsController {
     const integrationProvider =
       this._integrationManager.getSocialIntegration(integration);
 
+    // Every connect starts from an auth URL, which stored a code verifier and
+    // the provider under the state: a state only connects that provider, and
+    // credential providers (which don't use the verifier) still need it, so
+    // their state can't be reused once it connected a channel
+    const storedVerifier = await ioRedis.get(`login:${body.state}`);
+    const stateProvider = await ioRedis.get(`provider:${body.state}`);
     const getCodeVerifier = integrationProvider.customFields
       ? 'none'
-      : await ioRedis.get(`login:${body.state}`);
-    if (!getCodeVerifier) {
+      : storedVerifier;
+    const organization = await ioRedis.get(`organization:${body.state}`);
+    if (!storedVerifier || (stateProvider && stateProvider !== integration)) {
       // The state expires after an hour and is deleted once used (page reload)
+      console.log(
+        `Connect link expired or already used for ${integration} in organization ${organization}`
+      );
       throw new HttpException(
         'This connection link expired or was already used, please connect the channel again',
         400
       );
     }
 
-    const organization = await ioRedis.get(`organization:${body.state}`);
     if (!organization) {
       throw new Error('Organization not found');
     }
 
     const org = await this._organizationService.getOrgById(organization);
+
+    // The dashboard and the connect link page leave a cookie in the browser
+    // that asked for the connection. A browser without it was only sent the
+    // platform's link, so its owner is told where the channel goes and asked
+    // first. Nothing of the state is used up, the page sends it again.
+    // Without HTTPS the frontend and the backend share no cookies
+    const browser = await ioRedis.get(`browser:${body.state}`);
+    if (
+      !process.env.NOT_SECURED &&
+      !body.confirmed &&
+      (!browser || browser !== req.cookies?.connect)
+    ) {
+      throw new HttpException(
+        { confirm: { platform: integrationProvider.name, workspace: org?.name } },
+        428
+      );
+    }
 
     if (!integrationProvider.customFields) {
       await ioRedis.del(`login:${body.state}`);
@@ -101,6 +151,19 @@ export class NoAuthIntegrationsController {
     const onboarding = await ioRedis.get(`onboarding:${body.state}`);
     if (onboarding) {
       await ioRedis.del(`onboarding:${body.state}`);
+    }
+
+    const page = await ioRedis.get(`page:${body.state}`);
+    if (page) {
+      await ioRedis.del(`page:${body.state}`);
+    }
+
+    // a sign-in cancelled or denied on the platform comes back without a code
+    if (!body.code) {
+      console.log(
+        `Connect rejected for ${integration} in organization ${org.id}: no code in the callback`
+      );
+      throw new NotEnoughScopes('Authentication failed');
     }
 
     // the login that did a reconnect, the channel's root moves to it
@@ -200,6 +263,11 @@ export class NoAuthIntegrationsController {
     });
 
     if (error) {
+      console.log(
+        `Connect rejected for ${integration} in organization ${org.id}${
+          refresh ? `, reconnect of channel ${refresh}` : ''
+        }: ${error}`
+      );
       throw new NotEnoughScopes(error);
     }
 
@@ -243,6 +311,13 @@ export class NoAuthIntegrationsController {
         if (fetchMethod) {
           // @ts-ignore - dynamic method call
           pages = await integrationProvider[fetchMethod](accessToken);
+          if (!pages?.some((page) => !page.disabledReason)) {
+            console.log(
+              `No selectable pages for ${integration} in organization ${
+                org.id
+              }: ${pages?.length || 0} listed`
+            );
+          }
         }
       } catch (err) {
         console.log('Failed to fetch pages:', err);
@@ -261,12 +336,20 @@ export class NoAuthIntegrationsController {
       // profile and moved in place. Throws for anything else. Runs after every
       // check that can reject the connect, so a rejection can never leave a
       // half-migrated channel behind.
-      await this._integrationService.migrateIntegration(
-        org.id,
-        refresh,
-        integration,
-        { id: String(id), username }
-      );
+      try {
+        await this._integrationService.migrateIntegration(
+          org.id,
+          refresh,
+          integration,
+          { id: String(id), username }
+        );
+      } catch (err) {
+        console.log(
+          `Reconnect rejected for ${integration} channel ${refresh} in organization ${org.id}, connected account ${id}:`,
+          err
+        );
+        throw err;
+      }
     } else if (!refresh) {
       // A fresh connect of a migration target for an account the org already
       // has on the source provider adopts that channel instead of creating a
@@ -278,14 +361,31 @@ export class NoAuthIntegrationsController {
       );
     }
 
+    const existing = await this._integrationService.getIntegrationByInternalId(
+      org.id,
+      String(id)
+    );
+
+    // The save matches a channel by its id alone, so an id the workspace
+    // already has on another provider would take that channel over. Credential
+    // and web3 providers get the id from what the person typed or from a
+    // server they chose, not from the platform, so they never replace a
+    // channel of another provider
+    if (
+      existing &&
+      existing.providerIdentifier !== integration &&
+      (integrationProvider.customFields ||
+        integrationProvider.isWeb3 ||
+        integrationProvider.externalUrl)
+    ) {
+      throw new NotEnoughScopes(
+        'This account is already connected to this workspace as another channel'
+      );
+    }
+
     // The guard skips this route (no org on the request), and the plan was
     // checked when the auth URL was made, up to an hour ago
-    if (
-      !(await this._integrationService.getIntegrationByInternalId(
-        org.id,
-        String(id)
-      ))
-    ) {
+    if (!existing) {
       const ability = await this._permissionsService.check(
         org.id,
         org.createdAt,
@@ -337,12 +437,26 @@ export class NoAuthIntegrationsController {
             : undefined)
       );
 
+    // a credential provider's state stays usable while the typed details are
+    // wrong, and is used up by the connect that saved a channel
+    if (integrationProvider.customFields) {
+      await ioRedis.del(`login:${body.state}`);
+    }
+
     // lets the dashboard ask for a reconnect when a feature needs more
     if (scopes) {
       await this._integrationService
         .saveScopes(org.id, createUpdate.id, scopes)
         .catch(() => {});
     }
+
+    await this._integrationService
+      .clearAnalyticsCache(
+        org.id,
+        createUpdate.id,
+        integrationProvider.analyticsDays?.() || []
+      )
+      .catch(() => {});
 
     this._refreshIntegrationService
       .startRefreshWorkflow(org.id, createUpdate.id, integrationProvider)
@@ -423,6 +537,7 @@ export class NoAuthIntegrationsController {
       pages,
       ...(multiAdd ? { multiAdd: true, maxNew } : {}),
       ...(returnURL ? { returnURL } : {}),
+      ...(page ? { page } : {}),
       ...(extensionToken ? { extensionToken } : {}),
     };
   }
@@ -474,7 +589,11 @@ export class NoAuthIntegrationsController {
   @UseGuards(ThrottlerRealIpGuard)
   @Throttle({ default: { limit: 30, ttl: 3600000 } })
   @Post('/public/connect/:token')
-  async startConnectLink(@Param('token') token: string) {
+  async startConnectLink(
+    @Param('token') token: string,
+    @Req() req: Request,
+    @Res({ passthrough: true }) response: Response
+  ) {
     // There is no org on the request for @CheckPolicies, and the link can be
     // older than the last channel the plan allows (or come from the MCP)
     const org = await this._organizationService.getOrgById(
@@ -500,7 +619,10 @@ export class NoAuthIntegrationsController {
       );
     }
 
-    return this._integrationService.startConnectLink(token);
+    return this._integrationService.startConnectLink(
+      token,
+      connectBrowser(req, response)
+    );
   }
 
   @Post('/extension-refresh')

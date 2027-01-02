@@ -98,6 +98,166 @@ export class MediaService {
     return this._mediaRepository.deleteMedia(org, id);
   }
 
+  // Removes one page of files: the cursor of the next page, or null when there
+  // are no more, and how many files of this one could not be removed. Removing
+  // a file twice is harmless, so the workflow can run the same page again
+  async deleteOrganizationMediaPage(org: string, cursor?: string) {
+    const media = await this._mediaRepository.getDeletedOrganizationMedia(
+      org,
+      cursor
+    );
+
+    const removed: string[] = [];
+    for (let i = 0; i < media.length; i += 50) {
+      await Promise.all(
+        media.slice(i, i + 50).map(async ({ id, path, thumbnail }) => {
+          try {
+            await this.storage.removeFile(path);
+            // the thumbnail url comes from the client and can point at a file
+            // of someone else, only the one rendered next to a clip is ours
+            if (thumbnail && thumbnail === path.replace(/\.mp4$/, '.jpg')) {
+              await this.storage.removeFile(thumbnail);
+            }
+            removed.push(id);
+          } catch (err) {
+            console.error(`Could not remove the file of media ${id}:`, err);
+          }
+        })
+      );
+    }
+
+    await this._mediaRepository.markMediaDeleted(org, removed);
+    // the older custom thumbnails have no media record of their own
+    const failed = await this.removeUnrecordedFiles(
+      org,
+      media.map((m) => m.thumbnail)
+    );
+    return {
+      cursor: media.length ? media[media.length - 1].id : null,
+      failed: media.length - removed.length + failed,
+    };
+  }
+
+  // The older files that have no media record, only a post knows them: the JPEG
+  // copies updateMedia made of PNG files, the pictures of an auto post and the
+  // thumbnails a video had when the post was saved
+  async deleteOrganizationPostFilesPage(org: string, cursor?: string) {
+    const posts = await this._mediaRepository.getDeletedOrganizationPostImages(
+      org,
+      cursor
+    );
+    const files = posts
+      .flatMap((post) => {
+        try {
+          return JSON.parse(post.image || '[]') as {
+            id?: string;
+            path?: string;
+            url?: string;
+            name?: string;
+            type?: string;
+            thumbnail?: string;
+            organizationId?: string;
+          }[];
+        } catch (err) {
+          return [];
+        }
+      })
+      .filter((p) => typeof p?.id === 'string' && typeof p?.path === 'string');
+
+    const sources = new Map(
+      (
+        await this._mediaRepository.getOrganizationMediaPaths(org, [
+          ...new Set(files.map((p) => p.id!)),
+        ])
+      ).map((m) => [m.id, m.path])
+    );
+    // the API takes any id, updateMedia also leaves these fields on its copy
+    const isCopy = (p: (typeof files)[number]) =>
+      /\.jpe?g$/i.test(p.path!) &&
+      (/\.png$/i.test(sources.get(p.id!) || '') ||
+        (p.type === 'image' &&
+          p.url === p.path &&
+          p.name === p.path!.split('/').pop()));
+
+    const failed = await this.removeUnrecordedFiles(
+      org,
+      files.flatMap((p) => [
+        isCopy(p) || p.organizationId === org ? p.path : null,
+        sources.has(p.id!) ? p.thumbnail : null,
+      ])
+    );
+
+    return { cursor: posts.length ? posts[posts.length - 1].id : null, failed };
+  }
+
+  // Removes the files only the rows of a deleted organization point at, returns
+  // how many could not be removed. A link in a row can come from the client, so
+  // a file someone else uses stays. The ones with a media record go with it
+  async removeUnrecordedFiles(
+    org: string,
+    urls: (string | null | undefined)[]
+  ) {
+    const found = [...new Set(urls)].filter(
+      (p): p is string => typeof p === 'string' && this.storage.isStoredUrl(p)
+    );
+    if (!found.length) {
+      return 0;
+    }
+
+    // with a slash at the end of the bucket url the same file has two links
+    const links = (path: string) => {
+      const name = path.split('/').pop();
+      const base = path.slice(0, path.lastIndexOf('/')).replace(/\/+$/, '');
+      return [`${base}/${name}`, `${base}//${name}`];
+    };
+    const recorded = new Set(
+      (
+        await this._mediaRepository.getOrganizationMediaByPaths(
+          org,
+          found.flatMap(links)
+        )
+      ).map((m) => m.path)
+    );
+    const paths = found.filter(
+      (path) => !links(path).some((p) => recorded.has(p))
+    );
+    if (!paths.length) {
+      return 0;
+    }
+
+    const others = new Set(
+      await this._mediaRepository.getPathsOfOthers(org, paths.flatMap(links))
+    );
+    let failed = 0;
+    const own = paths.filter((path) => !links(path).some((p) => others.has(p)));
+    for (let i = 0; i < own.length; i += 50) {
+      await Promise.all(
+        own.slice(i, i + 50).map(async (path) => {
+          try {
+            await this.storage.removeFile(path);
+          } catch (err) {
+            failed++;
+            console.error(`Could not remove the file ${path}:`, err);
+          }
+        })
+      );
+    }
+
+    return failed;
+  }
+
+  // A Sentry alert matches on this text
+  reportMediaDeletionIncomplete(org: string, reason: unknown) {
+    console.error(
+      `Media deletion incomplete for organization ${org}, to run it again start a workflow in Temporal with workflow id delete_organization_${org}, task queue main, type deleteOrganizationWorkflow and input {"organizationId":"${org}"}:`,
+      reason
+    );
+  }
+
+  getMediaByPath(org: string, path: string) {
+    return this._mediaRepository.getMediaByPath(org, path);
+  }
+
   getMediaById(id: string) {
     return this._mediaRepository.getMediaById(id);
   }
@@ -305,6 +465,10 @@ export class MediaService {
     ).filter((f) => f);
   }
 
+  saveHiddenFile(org: string, filePath: string) {
+    return this._mediaRepository.saveHiddenFile(org, filePath);
+  }
+
   async getMediaStatus(org: string, id: string) {
     const media = await this._mediaRepository.getMediaStatus(org, id);
     if (!media) {
@@ -461,6 +625,16 @@ export class MediaService {
       return true;
     }
 
+    // the original is overwritten or removed, so its size is only known here
+    const { source, output, actions } = result;
+    console.log(
+      `Media ${mediaId} converted (${actions.join(', ')}): ${source?.width}x${
+        source?.height
+      } ${source?.bytes} bytes to ${output?.width}x${output?.height} ${
+        output?.bytes
+      } bytes`
+    );
+
     const outputName = this.normalizedName(media.name);
     await this._mediaRepository.finishProcessing(org, mediaId, {
       name: outputName,
@@ -475,6 +649,15 @@ export class MediaService {
         await this.storage.removeFile(media.name);
       } catch (err) {
         console.error(`Could not remove original media ${media.name}:`, err);
+      }
+    }
+
+    // the account was deleted while the file was processed
+    if (await this._mediaRepository.isAccountDeleted(mediaId)) {
+      try {
+        await this.storage.removeFile(outputName);
+      } catch (err) {
+        this.reportMediaDeletionIncomplete(org, err);
       }
     }
     return true;
@@ -562,7 +745,8 @@ export class MediaService {
         async (creditId) => {
           const loadedData = await video.instance.process(
             body.output,
-            body.customParams
+            body.customParams,
+            (path) => this.saveHiddenFile(org.id, path)
           );
 
           const file = await this.storage.uploadSimple(loadedData);

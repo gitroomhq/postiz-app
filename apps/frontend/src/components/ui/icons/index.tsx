@@ -356,6 +356,36 @@ export const TagIcon: FC<IconProps> = ({ className, ...props }) => (
   </svg>
 );
 
+// Play Icon
+export const PlayIcon: FC<IconProps> = ({ size = 16, className, ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    className={className}
+    {...props}
+  >
+    <path d="M4.66602 2.66699L12.666 8.00033L4.66602 13.3337V2.66699Z" fill="currentColor" />
+  </svg>
+);
+
+// Stop Icon
+export const StopIcon: FC<IconProps> = ({ size = 16, className, ...props }) => (
+  <svg
+    xmlns="http://www.w3.org/2000/svg"
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    className={className}
+    {...props}
+  >
+    <rect x="3.33398" y="3.33301" width="9.33333" height="9.33333" rx="1.5" fill="currentColor" />
+  </svg>
+);
+
 // Plus Icon
 export const PlusIcon: FC<IconProps> = ({ size = 16, className, ...props }) => (
   <svg

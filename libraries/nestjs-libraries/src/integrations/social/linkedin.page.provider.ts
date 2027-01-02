@@ -525,7 +525,9 @@ export class LinkedinPageProvider
     // so no timeIntervals is sent and elements come back without a timeRange.
     const shareStatsUrl = `https://api.linkedin.com/v2/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(
       `urn:li:organization:${integrationId}`
-    )}&shares=List(${encodeURIComponent(postId)})`;
+    )}&${
+      postId.startsWith('urn:li:ugcPost:') ? 'ugcPosts' : 'shares'
+    }=List(${encodeURIComponent(postId)})`;
 
     const { elements: shareElements }: { elements: PostShareStatElement[] } =
       await (
@@ -773,8 +775,10 @@ export class LinkedinPageProvider
           body: JSON.stringify({
             actor: `urn:li:organization:${integration.internalId}`,
             object: id,
+            // a comment is plain text, the escaping of fixText is only for the
+            // little text of a post and would be published as is (\_ in links)
             message: {
-              text: this.fixText(fields.post),
+              text: fields.post,
             },
           }),
         }

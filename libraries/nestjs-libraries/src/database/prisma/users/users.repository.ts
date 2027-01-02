@@ -3,18 +3,28 @@ import {
   PrismaTransaction,
 } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
-import { createHash } from 'crypto';
-import { Provider, Role } from '@prisma/client';
+import { Prisma, Provider, Role } from '@prisma/client';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import {
+  DELETED_DATE,
+  makeDeleted,
+  makeId,
+} from '@gitroom/nestjs-libraries/services/make.is';
 
 @Injectable()
 export class UsersRepository {
   constructor(
     private _user: PrismaRepository<'user'>,
+    private _comments: PrismaRepository<'comments'>,
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>,
+    private _itemUser: PrismaRepository<'itemUser'>,
+    private _agency: PrismaRepository<'socialMediaAgency'>,
+    private _agencyNiche: PrismaRepository<'socialMediaAgencyNiche'>,
+    private _organization: PrismaRepository<'organization'>,
+    private _userOrg: PrismaRepository<'userOrganization'>,
     private _transaction: PrismaTransaction
   ) {}
 
@@ -112,8 +122,19 @@ export class UsersRepository {
     });
   }
 
-  getUserByEmail(email: string) {
-    return this._user.model.user.findFirst({
+  async isAccountDeleted(id: string) {
+    const user = await this._user.model.user.findUnique({
+      where: { id },
+      select: { deletedAt: true },
+    });
+    return !!user?.deletedAt;
+  }
+
+  async getUserByEmail(email: string) {
+    // Postgres compares an insensitive equals with ILIKE, where "%" and "_"
+    // (valid in an email) match any characters: only the address itself
+    // counts
+    const users = await this._user.model.user.findMany({
       where: {
         email: {
           equals: email,
@@ -130,7 +151,13 @@ export class UsersRepository {
           },
         },
       },
+      take: 50,
     });
+
+    return (
+      users.find((user) => user.email.toLowerCase() === email.toLowerCase()) ||
+      null
+    );
   }
 
   getUserWithActiveSubscriptionByEmail(email: string, excludeUserId: string) {
@@ -159,6 +186,11 @@ export class UsersRepository {
       },
       data: {
         activated: true,
+        // the activation link is a sign-in token too: it stops there
+        sessionsValidAfter: new Date(),
+      },
+      select: {
+        id: true,
       },
     });
   }
@@ -173,7 +205,13 @@ export class UsersRepository {
     });
   }
 
-  async deleteAccount(userId: string) {
+  // Everything is written together: when it fails the account stays as it was,
+  // so the user can still sign in and try again
+  async deleteAccount(
+    userId: string,
+    organizations: string[],
+    writes: Prisma.PrismaPromise<unknown>[]
+  ) {
     const user = await this._user.model.user.findUnique({
       where: {
         id: userId,
@@ -184,30 +222,185 @@ export class UsersRepository {
       return;
     }
 
-    const hash = (value: string) =>
-      createHash('md5').update(value).digest('hex');
+    await this._transaction.model.$transaction([
+      ...writes,
+      // the members of its organizations, and the user in those of others
+      this._userOrg.model.userOrganization.deleteMany({
+        where: {
+          OR: [
+            { organizationId: { in: organizations }, userId: { not: userId } },
+            {
+              userId,
+              organizationId: { notIn: organizations },
+              organization: { deletedAt: null },
+            },
+          ],
+        },
+      }),
+      this._organization.model.organization.updateMany({
+        where: { id: { in: organizations } },
+        data: { deletedAt: new Date() },
+      }),
+      ...(await this.overwriteUserDetails(userId, organizations)),
+      this._user.model.user.update({
+        where: {
+          id: userId,
+        },
+        data: {
+          ...this.overwrittenUser(),
+          deletedAt: new Date(),
+        },
+      }),
+    ]);
+  }
 
-    // Hash the identifying fields instead of removing the row, the random
-    // suffix keeps [email, providerName] unique if the same email is deleted
-    // more than once
-    return this._user.model.user.update({
+  // The same for an account that was deleted before, deletedAt stays
+  async overwriteDeletedAccount(
+    userId: string,
+    organizations: string[],
+    writes: Prisma.PrismaPromise<unknown>[]
+  ) {
+    const user = await this._user.model.user.findUnique({
       where: {
         id: userId,
       },
-      data: {
-        email: `deleted_${hash(user.email.toLowerCase())}_${makeId(5)}`,
-        password: null,
-        name: user.name ? hash(user.name) : null,
-        lastName: user.lastName ? hash(user.lastName) : null,
-        providerId: user.providerId ? hash(user.providerId) : null,
-        bio: null,
-        ip: null,
-        agent: null,
-        account: null,
-        pictureId: null,
-        deletedAt: new Date(),
-      },
     });
+
+    if (!user?.deletedAt) {
+      return;
+    }
+
+    await this._transaction.model.$transaction([
+      ...writes,
+      ...(await this.overwriteUserDetails(userId, organizations)),
+      this._user.model.user.update({
+        where: {
+          id: userId,
+        },
+        data: this.overwrittenUser(),
+      }),
+    ]);
+  }
+
+  private overwrittenUser(): Prisma.UserUncheckedUpdateInput {
+    return {
+      email: makeDeleted(),
+      password: null,
+      providerName: Provider.LOCAL,
+      name: null,
+      lastName: null,
+      isSuperAdmin: false,
+      bio: null,
+      audience: 0,
+      pictureId: null,
+      providerId: null,
+      timezone: 0,
+      timezoneName: null,
+      lastReadNotifications: DELETED_DATE,
+      inviteId: null,
+      activated: false,
+      account: null,
+      connectedAccount: false,
+      lastOnline: DELETED_DATE,
+      ip: null,
+      agent: null,
+      sendSuccessEmails: false,
+      sendFailureEmails: false,
+      sendStreakEmails: false,
+      sendInfoEmails: false,
+      reviewAskCount: 0,
+      reviewAskedAt: null,
+      reviewClickedAt: null,
+      reviewOptOutAt: null,
+      reviewBannerClosedAt: null,
+      sessionsValidAfter: null,
+      createdAt: DELETED_DATE,
+      updatedAt: DELETED_DATE,
+    };
+  }
+
+  // The rows of a deleted user outside of an organization, and the ones in the
+  // organizations of others
+  private async overwriteUserDetails(userId: string, organizations: string[]) {
+    const dates = { createdAt: DELETED_DATE, updatedAt: DELETED_DATE };
+    const items = await this._itemUser.model.itemUser.findMany({
+      where: { userId },
+      select: { id: true },
+    });
+    const niches = await this._agencyNiche.model.socialMediaAgencyNiche.findMany(
+      { where: { agency: { userId } } }
+    );
+
+    return [
+      // the replies of others to these review comments stay in the review
+      this._comments.model.comments.updateMany({
+        where: {
+          parent: { userId },
+          OR: [{ userId: null }, { userId: { not: userId } }],
+        },
+        data: { parentId: null },
+      }),
+      this._comments.model.comments.updateMany({
+        where: { userId },
+        data: {
+          content: makeDeleted(),
+          displayName: null,
+          anchorStart: null,
+          anchorEnd: null,
+          anchorQuote: null,
+          resolvedAt: null,
+          deletedAt: new Date(),
+          ...dates,
+        },
+      }),
+      this._oauthAuth.model.oAuthAuthorization.updateMany({
+        where: { OR: [{ userId }, { organizationId: { in: organizations } }] },
+        data: {
+          accessToken: null,
+          authorizationCode: null,
+          codeExpiresAt: null,
+          codeChallenge: null,
+          codeChallengeMethod: null,
+          redirectUri: null,
+          platform: null,
+          revokedAt: new Date(),
+          ...dates,
+        },
+      }),
+      ...items.map(({ id }) =>
+        this._itemUser.model.itemUser.update({
+          where: { id },
+          data: { key: makeDeleted() },
+        })
+      ),
+      // the name is part of the key, a second purge can have changed it
+      ...niches.map((niche) =>
+        this._agencyNiche.model.socialMediaAgencyNiche.updateMany({
+          where: niche,
+          data: { niche: makeDeleted() },
+        })
+      ),
+      this._agency.model.socialMediaAgency.updateMany({
+        where: { userId },
+        data: {
+          name: makeDeleted(),
+          logoId: null,
+          website: null,
+          slug: null,
+          facebook: null,
+          instagram: null,
+          twitter: null,
+          linkedIn: null,
+          youtube: null,
+          tiktok: null,
+          otherSocialMedia: null,
+          shortDescription: makeDeleted(),
+          description: makeDeleted(),
+          approved: false,
+          ...dates,
+        },
+      }),
+    ];
   }
 
   updatePassword(id: string, password: string) {
@@ -218,6 +411,11 @@ export class UsersRepository {
       },
       data: {
         password: AuthService.hashPassword(password),
+        // a new password signs out every session (and reset link) before it
+        sessionsValidAfter: new Date(),
+      },
+      select: {
+        id: true,
       },
     });
   }
@@ -284,6 +482,7 @@ export class UsersRepository {
         sendSuccessEmails: true,
         sendFailureEmails: true,
         sendStreakEmails: true,
+        sendInfoEmails: true,
       },
     });
   }
@@ -297,6 +496,60 @@ export class UsersRepository {
         sendSuccessEmails: body.sendSuccessEmails,
         sendFailureEmails: body.sendFailureEmails,
         sendStreakEmails: body.sendStreakEmails,
+        sendInfoEmails: body.sendInfoEmails,
+      },
+    });
+  }
+
+  getReviewAsk(userId: string) {
+    return this._user.model.user.findUnique({
+      where: {
+        id: userId,
+        deletedAt: null,
+      },
+      select: {
+        createdAt: true,
+        reviewAskCount: true,
+        reviewAskedAt: true,
+        reviewClickedAt: true,
+        reviewOptOutAt: true,
+        reviewBannerClosedAt: true,
+      },
+    });
+  }
+
+  // Only one of the digests sent at the same time to a user of many
+  // organizations claims the ask
+  async claimReviewAsk(
+    userId: string,
+    lastAskedAt: Date | null,
+    reviewAskCount: number
+  ) {
+    const { count } = await this._user.model.user.updateMany({
+      where: {
+        id: userId,
+        reviewAskedAt: lastAskedAt,
+      },
+      data: {
+        reviewAskedAt: new Date(),
+        reviewAskCount,
+      },
+    });
+
+    return count > 0;
+  }
+
+  async setReviewAsk(
+    userId: string,
+    field: 'reviewClickedAt' | 'reviewOptOutAt' | 'reviewBannerClosedAt'
+  ) {
+    await this._user.model.user.updateMany({
+      where: {
+        id: userId,
+        [field]: null,
+      },
+      data: {
+        [field]: new Date(),
       },
     });
   }

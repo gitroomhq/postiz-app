@@ -42,7 +42,7 @@ const Wrapper: FC<{ children: ReactNode }> = ({ children }) => (
   </div>
 );
 
-const Row: FC<{ icon: ReactNode; children: ReactNode }> = ({
+export const Row: FC<{ icon: ReactNode; children: ReactNode }> = ({
   icon,
   children,
 }) => (

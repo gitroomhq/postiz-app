@@ -18,6 +18,7 @@ import { MediaStatusTool } from '@gitroom/nestjs-libraries/chat/tools/media.stat
 import { PostsListTool } from '@gitroom/nestjs-libraries/chat/tools/posts.list.tool';
 import { PostSettingsTool } from '@gitroom/nestjs-libraries/chat/tools/post.settings.tool';
 import { PostAttachmentsTool } from '@gitroom/nestjs-libraries/chat/tools/post.attachments.tool';
+import { PostDateTool } from '@gitroom/nestjs-libraries/chat/tools/post.date.tool';
 import { DeletePostTool } from '@gitroom/nestjs-libraries/chat/tools/delete.post.tool';
 import { IntegrationAnalyticsTool } from '@gitroom/nestjs-libraries/chat/tools/integration.analytics.tool';
 import { PostAnalyticsTool } from '@gitroom/nestjs-libraries/chat/tools/post.analytics.tool';
@@ -36,6 +37,11 @@ import { AdCampaignCreateTool } from '@gitroom/nestjs-libraries/chat/tools/ad.ca
 import { AdCreateTool } from '@gitroom/nestjs-libraries/chat/tools/ad.create.tool';
 import { AdChangesListTool } from '@gitroom/nestjs-libraries/chat/tools/ad.changes.list.tool';
 import { AdSpendLimitTool } from '@gitroom/nestjs-libraries/chat/tools/ad.spend.limit.tool';
+import { AutomationsListTool } from '@gitroom/nestjs-libraries/chat/tools/automations.list.tool';
+import { AutomationSaveTool } from '@gitroom/nestjs-libraries/chat/tools/automation.save.tool';
+import { AutomationDeleteTool } from '@gitroom/nestjs-libraries/chat/tools/automation.delete.tool';
+import { PostAutomationTool } from '@gitroom/nestjs-libraries/chat/tools/post.automation.tool';
+import { PostAutomationRunsTool } from '@gitroom/nestjs-libraries/chat/tools/post.automation.runs.tool';
 
 export const toolList = [
   IntegrationListTool,
@@ -47,6 +53,7 @@ export const toolList = [
   PostsListTool,
   PostSettingsTool,
   PostAttachmentsTool,
+  PostDateTool,
   DeletePostTool,
   IntegrationAnalyticsTool,
   PostAnalyticsTool,
@@ -76,4 +83,9 @@ export const toolList = [
   AdCreateTool,
   AdChangesListTool,
   AdSpendLimitTool,
+  AutomationsListTool,
+  AutomationSaveTool,
+  AutomationDeleteTool,
+  PostAutomationTool,
+  PostAutomationRunsTool,
 ];

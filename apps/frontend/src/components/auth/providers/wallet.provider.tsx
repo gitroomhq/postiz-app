@@ -148,7 +148,9 @@ const InnerWallet = () => {
           publicKey: wallet?.publicKey?.toString(),
         })
       ).toString('base64');
-      window.location.href = `/auth?provider=WALLET&code=${info}`;
+      window.location.href = `/auth?provider=WALLET&code=${encodeURIComponent(
+        info
+      )}&state=${challenge}`;
     } catch (err) {
       walletModal.setVisible(false);
       wallet.select(null);

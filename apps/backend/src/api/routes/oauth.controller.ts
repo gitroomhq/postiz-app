@@ -65,11 +65,14 @@ export class OAuthController {
       app: {
         name: app.name,
         description: app.description,
-        picture: app.picture,
+        // the consent screen shows the picture, the rest of the media row
+        // (its organization) stays here
+        picture: app.picture ? { path: app.picture.path } : null,
         clientId: app.clientId,
         redirectUrl: app.redirectUrl,
       },
       state: query.state,
+      platform: this._oauthService.resourcePlatform(query.resource)?.name,
       selfHosted,
       selfHostedEmail:
         selfHosted && this._oauthService.selfHostedRequiresEmail(app),
@@ -250,7 +253,8 @@ export class OAuthAuthorizedController {
         codeChallenge: body.code_challenge,
         codeChallengeMethod: body.code_challenge_method,
         redirectUri: body.redirect_uri,
-      })
+      }),
+      this._oauthService.resourcePlatform(body.resource)?.identifier
     );
 
     const redirectUrl = new URL(redirectTarget);

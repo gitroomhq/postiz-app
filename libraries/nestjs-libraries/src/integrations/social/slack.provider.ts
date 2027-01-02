@@ -132,6 +132,12 @@ export class SlackProvider extends SocialAbstract implements SocialProvider {
   @Tool({
     description: 'Get list of channels',
     dataSchema: [],
+    mcp: {
+      title: 'List Channels',
+      name: 'channelsList',
+      description:
+        'List the public channels of the Slack workspace a message can be posted to',
+    },
   })
   async channels(accessToken: string, params: any, id: string) {
     const list = await (

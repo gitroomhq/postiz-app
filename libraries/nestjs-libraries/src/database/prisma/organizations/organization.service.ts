@@ -72,6 +72,26 @@ export class OrganizationService {
     return !!superAdmin && !privilegedOther;
   }
 
+  // Admins see the API key, except in an organization of a platform super
+  // admin: once no other admin is left that key becomes the super-admin API
+  // (every organization), and an admin who copied it would keep it after
+  // leaving
+  async canSeeApiKey(
+    orgId: string,
+    isSuperAdmin: boolean,
+    role: 'USER' | 'ADMIN' | 'SUPERADMIN'
+  ) {
+    if (role !== 'SUPERADMIN' && role !== 'ADMIN') {
+      return false;
+    }
+
+    if (isSuperAdmin || role === 'SUPERADMIN') {
+      return true;
+    }
+
+    return !(await this._organizationRepository.getSuperAdminUser(orgId));
+  }
+
   getUserOrg(id: string) {
     return this._organizationRepository.getUserOrg(id);
   }
@@ -117,11 +137,16 @@ export class OrganizationService {
       const inviter = user.name
         ? `${user.name} (${user.email})`
         : user.email;
-      await this._notificationsService.sendEmail(
-        body.email,
-        `${user.name || user.email} invited you to join "${org.name}"`,
-        `${inviter} has invited you to join the "${org.name}" team.<br /><a href="${url}">Accept the invitation</a> to get started.<br />The link will expire in 2 days.`
-      );
+      try {
+        await this._notificationsService.sendEmail(
+          body.email,
+          `${user.name || user.email} invited you to join "${org.name}"`,
+          `${inviter} has invited you to join the "${org.name}" team.<br /><a href="${url}">Accept the invitation</a> to get started.<br />The link will expire in 2 days.`
+        );
+      } catch (err) {
+        console.error('Could not send the team invitation email:', err);
+        return { url, emailFailed: true };
+      }
     }
     return { url };
   }
@@ -215,13 +240,18 @@ export class OrganizationService {
       role
     );
 
-    await this._notificationsService.sendEmail(
-      member.user.email,
-      'Your role has been changed',
-      `Your role in the organization "${org.name}" has been changed to ${
-        role === 'ADMIN' ? 'Admin' : 'User'
-      }.`
-    );
+    try {
+      await this._notificationsService.sendEmail(
+        member.user.email,
+        'Your role has been changed',
+        `Your role in the organization "${org.name}" has been changed to ${
+          role === 'ADMIN' ? 'Admin' : 'User'
+        }.`
+      );
+    } catch (err) {
+      console.error('Could not send the role change email:', err);
+      return { role, emailFailed: true };
+    }
 
     return { role };
   }
@@ -255,6 +285,17 @@ export class OrganizationService {
 
   getShortlinkPreference(orgId: string) {
     return this._organizationRepository.getShortlinkPreference(orgId);
+  }
+
+  getAutoLinkPreview(orgId: string) {
+    return this._organizationRepository.getAutoLinkPreview(orgId);
+  }
+
+  updateAutoLinkPreview(orgId: string, autoLinkPreview: boolean) {
+    return this._organizationRepository.updateAutoLinkPreview(
+      orgId,
+      autoLinkPreview
+    );
   }
 
   updateShortlinkPreference(orgId: string, shortlink: ShortLinkPreference) {

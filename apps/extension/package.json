@@ -1,6 +1,6 @@
 {
   "name": "postiz-extension",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Postiz browser extension for cookie-based platform authentication",
   "scripts": {
     "build": "rm -rf dist && vite build && cp manifest.json dist/manifest.json && cd dist && zip -r ../extension.zip .",

@@ -1,7 +1,11 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
   HttpException,
+  Param,
+  Post,
   Query,
 } from '@nestjs/common';
 import { GetUserFromRequest } from '@gitroom/nestjs-libraries/user/user.from.request';
@@ -9,6 +13,8 @@ import { User } from '@prisma/client';
 import { ApiTags } from '@nestjs/swagger';
 import { ErrorsService } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.service';
 import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { BlockedDomainsService } from '@gitroom/nestjs-libraries/database/prisma/blocked-domains/blocked-domains.service';
+import { BlockedDomainDto } from '@gitroom/nestjs-libraries/dtos/blocked-domains/blocked.domain.dto';
 import dayjs from 'dayjs';
 
 @ApiTags('Admin')
@@ -16,7 +22,8 @@ import dayjs from 'dayjs';
 export class AdminController {
   constructor(
     private _errorsService: ErrorsService,
-    private _adminStatsService: AdminStatsService
+    private _adminStatsService: AdminStatsService,
+    private _blockedDomainsService: BlockedDomainsService
   ) {}
 
   private assertSuperAdmin(user: User) {
@@ -67,5 +74,29 @@ export class AdminController {
       to: toDate.endOf('day').toDate(),
       unknownOnly: unknownOnly === 'true' || unknownOnly === '1',
     });
+  }
+
+  @Get('/blocked-domains')
+  async getBlockedDomains(@GetUserFromRequest() user: User) {
+    this.assertSuperAdmin(user);
+    return this._blockedDomainsService.getBlockedDomains();
+  }
+
+  @Post('/blocked-domains')
+  async createBlockedDomain(
+    @GetUserFromRequest() user: User,
+    @Body() body: BlockedDomainDto
+  ) {
+    this.assertSuperAdmin(user);
+    return this._blockedDomainsService.createBlockedDomain(body);
+  }
+
+  @Delete('/blocked-domains/:id')
+  async deleteBlockedDomain(
+    @GetUserFromRequest() user: User,
+    @Param('id') id: string
+  ) {
+    this.assertSuperAdmin(user);
+    return this._blockedDomainsService.deleteBlockedDomain(id);
   }
 }

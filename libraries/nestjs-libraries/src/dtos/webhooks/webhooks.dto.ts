@@ -1,6 +1,9 @@
 import { IsDefined, IsOptional, IsString, IsUrl } from 'class-validator';
 import { Type } from 'class-transformer';
-import { IsSafeWebhookUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
+import {
+  IsNotOwnUrl,
+  IsSafeWebhookUrl,
+} from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 
 export class WebhooksIntegrationDto {
   @IsString()
@@ -22,6 +25,7 @@ export class WebhooksDto {
     message:
       'Webhook URL must be a public HTTPS URL and cannot point to internal network addresses',
   })
+  @IsNotOwnUrl()
   url: string;
 
   @Type(() => WebhooksIntegrationDto)
@@ -37,6 +41,19 @@ export class OnlyURL {
     message:
       'URL must be a public HTTPS URL and cannot point to internal network addresses',
   })
+  url: string;
+}
+
+// OnlyURL also reads this server's own media, these requests go to others only
+export class OutsideURL {
+  @IsString()
+  @IsUrl()
+  @IsDefined()
+  @IsSafeWebhookUrl({
+    message:
+      'URL must be a public HTTPS URL and cannot point to internal network addresses',
+  })
+  @IsNotOwnUrl()
   url: string;
 }
 
@@ -56,6 +73,7 @@ export class UpdateDto {
     message:
       'Webhook URL must be a public HTTPS URL and cannot point to internal network addresses',
   })
+  @IsNotOwnUrl()
   url: string;
 
   @Type(() => WebhooksIntegrationDto)

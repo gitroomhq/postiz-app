@@ -17,6 +17,10 @@ import { useIntegration } from '@gitroom/frontend/components/launches/helpers/us
 import { FacebookPreview } from '@gitroom/frontend/components/new-launch/providers/facebook/facebook.preview';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 import { useEffect } from 'react';
+import {
+  AutoLinkPreviewNote,
+  useAutoLinkPreviewUrl,
+} from '@gitroom/frontend/components/new-launch/providers/link.preview.card';
 
 const postType = [
   {
@@ -35,6 +39,7 @@ export const FacebookSettings = () => {
   const { value } = useIntegration();
   const postCurrentType = watch('post_type');
   const preset = watch('text_format_preset_id');
+  const autoLink = useAutoLinkPreviewUrl(postCurrentType !== 'story');
 
   // Facebook background presets only render on text-only Page posts (no media).
   const hasMedia = !!value?.some((p) => !!p.image?.length);
@@ -72,29 +77,31 @@ export const FacebookSettings = () => {
       {postCurrentType !== 'story' && (
         <>
           <Input
-            label={'Embedded URL (only for text Post)'}
+            label={t(
+              'link_preview_url',
+              'Link preview URL (only for posts without media)'
+            )}
             {...register('url')}
           />
+          {autoLink && <AutoLinkPreviewNote />}
           <Input
             label={'Video Title (only for video Post)'}
             {...register('title')}
           />
-          <div className="mb-[18px]">
-            <Checkbox
-              label={t(
-                'facebook_made_with_ai',
-                'Made with AI (only for text and photo posts)'
-              )}
-              {...register('made_with_ai')}
-            />
-          </div>
         </>
       )}
+
+      <div className="mb-[18px]">
+        <Checkbox
+          label={t('label_made_with_ai', 'Made with AI')}
+          {...register('made_with_ai')}
+        />
+      </div>
 
       {presetAvailable && (
         <>
           <Select
-            label="Background (applies to text-only posts shorter than 130 characters)"
+            label="Background (applies to text-only posts shorter than 130 characters, without a link preview URL)"
             hideErrors
             {...register('text_format_preset_id')}
             style={

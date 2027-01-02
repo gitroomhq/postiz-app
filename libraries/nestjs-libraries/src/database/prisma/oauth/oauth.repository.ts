@@ -166,6 +166,7 @@ export class OAuthRepository {
     codeChallenge?: string;
     codeChallengeMethod?: string;
     redirectUri?: string;
+    platform?: string;
   }) {
     return this._oauthAuth.model.oAuthAuthorization.upsert({
       where: {
@@ -184,6 +185,7 @@ export class OAuthRepository {
         codeChallenge: data.codeChallenge || null,
         codeChallengeMethod: data.codeChallengeMethod || null,
         redirectUri: data.redirectUri || null,
+        platform: data.platform || null,
       },
       update: {
         authorizationCode: data.authorizationCode,
@@ -191,6 +193,7 @@ export class OAuthRepository {
         codeChallenge: data.codeChallenge || null,
         codeChallengeMethod: data.codeChallengeMethod || null,
         redirectUri: data.redirectUri || null,
+        platform: data.platform || null,
         accessToken: null,
         revokedAt: null,
       },
@@ -215,7 +218,18 @@ export class OAuthRepository {
           select: {
             paymentId: true,
           }
-        }
+        },
+        user: {
+          select: {
+            isSuperAdmin: true,
+            organizations: {
+              select: {
+                organizationId: true,
+                role: true,
+              },
+            },
+          },
+        },
       },
       data: {
         accessToken: encryptedToken,
@@ -233,6 +247,12 @@ export class OAuthRepository {
       where: {
         accessToken: encryptedToken,
         revokedAt: null,
+        organization: {
+          deletedAt: null,
+        },
+        user: {
+          deletedAt: null,
+        },
       },
       include: {
         oauthApp: {
@@ -259,6 +279,15 @@ export class OAuthRepository {
             id: true,
             email: true,
             activated: true,
+            organizations: {
+              where: {
+                disabled: false,
+              },
+              select: {
+                organizationId: true,
+                role: true,
+              },
+            },
           },
         },
       },
@@ -272,10 +301,20 @@ export class OAuthRepository {
         revokedAt: null,
         accessToken: { not: null },
       },
-      include: {
+      // what the approved apps list shows: the rows hold the token and the
+      // app its (encrypted) client secret
+      select: {
+        id: true,
+        createdAt: true,
         oauthApp: {
-          include: {
-            picture: true,
+          select: {
+            name: true,
+            description: true,
+            picture: {
+              select: {
+                path: true,
+              },
+            },
           },
         },
       },

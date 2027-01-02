@@ -86,7 +86,16 @@ export class MediumProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'List of publications', dataSchema: [] })
+  @Tool({
+    description: 'List of publications',
+    dataSchema: [],
+    mcp: {
+      title: 'List Publications',
+      name: 'publicationsList',
+      description:
+        'List the Medium publications of the user a story can be published to',
+    },
+  })
   async publications(accessToken: string, _: any, id: string) {
     const { data } = await (
       await fetch(`https://api.medium.com/v1/users/${id}/publications`, {

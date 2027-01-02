@@ -118,7 +118,15 @@ export class ListmonkProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'List of available lists', dataSchema: [] })
+  @Tool({
+    description: 'List of available lists',
+    dataSchema: [],
+    mcp: {
+      title: 'List Mailing Lists',
+      name: 'mailingLists',
+      description: 'List the ListMonk mailing lists a campaign can be sent to',
+    },
+  })
   async list(
     token: string,
     data: any,
@@ -145,7 +153,15 @@ export class ListmonkProvider extends SocialAbstract implements SocialProvider {
     return postTypes.data.results.map((p: any) => ({ id: p.id, name: p.name }));
   }
 
-  @Tool({ description: 'List of available templates', dataSchema: [] })
+  @Tool({
+    description: 'List of available templates',
+    dataSchema: [],
+    mcp: {
+      title: 'List Templates',
+      name: 'templatesList',
+      description: 'List the ListMonk templates a campaign can use',
+    },
+  })
   async templates(
     token: string,
     data: any,
@@ -282,7 +298,7 @@ export class ListmonkProvider extends SocialAbstract implements SocialProvider {
         id: postDetails[0].id,
         status: 'completed',
         releaseURL: `${body.url}/api/campaigns/${campaignId}/preview`,
-        postId,
+        postId: typeof postId === 'string' ? postId : '',
       },
     ];
   }

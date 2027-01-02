@@ -63,7 +63,19 @@ export const AddMember = () => {
         );
         return;
       }
-      const { url } = await response.json();
+      const { url, emailFailed } = await response.json();
+      if (emailFailed) {
+        copy(url);
+        modals.closeAll();
+        toast.show(
+          t(
+            'invitation_email_failed_link_copied',
+            'The invitation email could not be sent. The link was copied to your clipboard'
+          ),
+          'warning'
+        );
+        return;
+      }
       if (values.sendEmail) {
         modals.closeAll();
         toast.show(t('invitation_link_sent', 'Invitation link sent'));
@@ -186,7 +198,18 @@ export const TeamsComponent = () => {
           await mutate();
           return;
         }
-        toast.show(t('role_updated', 'Role updated'));
+        const { emailFailed } = await response.json();
+        if (emailFailed) {
+          toast.show(
+            t(
+              'role_updated_email_failed',
+              'Role updated, but the notification email could not be sent'
+            ),
+            'warning'
+          );
+        } else {
+          toast.show(t('role_updated', 'Role updated'));
+        }
         await mutate();
       },
     [t]

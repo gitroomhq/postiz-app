@@ -130,7 +130,16 @@ export class SkoolProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'Groups', dataSchema: [] })
+  @Tool({
+    description: 'Groups',
+    dataSchema: [],
+    mcp: {
+      title: 'List Groups',
+      name: 'groupsList',
+      description:
+        'List the Skool groups of the user a post can be published to',
+    },
+  })
   async groups(accessToken: string, params: any, id: string, integration: Integration) {
     try {
       const { client_id, auth_token } = this.getCookies(integration);
@@ -154,7 +163,23 @@ export class SkoolProvider extends SocialAbstract implements SocialProvider {
     }
   }
 
-  @Tool({ description: 'Label', dataSchema: [] })
+  @Tool({
+    description: 'Label',
+    dataSchema: [],
+    mcp: {
+      title: 'List Group Labels',
+      name: 'labelsList',
+      description:
+        'List the labels a post in a Skool group can have',
+      dataSchema: [
+        {
+          key: 'id',
+          type: 'string',
+          description: 'The id of the group',
+        },
+      ],
+    },
+  })
   async label(accessToken: string, params: any, id: string, integration: Integration) {
     try {
       const { client_id, auth_token } = this.getCookies(integration);

@@ -2,6 +2,7 @@ import {
   IsOptional,
   IsString,
   IsNumber,
+  MaxLength,
   Min,
   MinLength,
   IsArray,
@@ -10,8 +11,11 @@ import {
 import { Transform } from 'class-transformer';
 
 export class SearchPostsDto {
+  // keep at 80: includes() in the search is linear only up to 250 UTF-16 units
+  // and MaxLength counts up to 3 units (emoji + variation selector) as 1 char
   @IsString()
   @MinLength(2)
+  @MaxLength(80)
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
   keywords: string;
 

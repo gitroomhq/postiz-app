@@ -169,8 +169,9 @@ export class PostsRepository {
   // bad_body failures whose message came from a provider handleErrors
   // mapping or a hand-written provider throw (unmapped API responses carry
   // the 'Unknown Error' placeholder instead). Internal debug strings (e.g.
-  // 'Refresh channel needed') and unmapped failures come out as null, except
-  // the two unconfirmed-post strings, which get the notification's text.
+  // 'No Post') and unmapped failures come out as null, except the two
+  // unconfirmed-post strings and timeouts, which get the notification's text,
+  // and the reconnect / disabled channel stops, which get a fixed text.
   private curatedError(
     error?: string | null,
     integration?: { providerIdentifier: string; name: string }
@@ -179,24 +180,44 @@ export class PostsRepository {
       return null;
     }
     // the post may be live, but the platform never gave a final status
+    const unconfirmed = `Your post was sent to ${capitalize(
+      integration?.providerIdentifier
+    )}, but we couldn't confirm it was published. Please check your ${
+      integration?.name
+    } account before posting again to avoid duplicates.`;
     if (
       error === 'Could not confirm the post status' ||
       error === 'Could not publish after several attempts'
     ) {
-      return `Your post was sent to ${capitalize(
+      return unconfirmed;
+    }
+    const reconnect = `We couldn't post to ${capitalize(
+      integration?.providerIdentifier
+    )} because your ${
+      integration?.name
+    } channel needs to be reconnected.`;
+    if (error === 'Refresh channel needed') {
+      return reconnect;
+    }
+    if (error === 'Channel disabled') {
+      return `We couldn't post to ${capitalize(
         integration?.providerIdentifier
-      )}, but we couldn't confirm it was published. Please check your ${
-        integration?.name
-      } account before posting again to avoid duplicates.`;
+      )} because your ${integration?.name} channel is disabled.`;
     }
     try {
       const parsed = JSON.parse(error);
+      if (parsed?.failure?.cause?.timeoutFailureInfo) {
+        return unconfirmed;
+      }
       const [type, message] = parsed?.cause?.failure?.message
         ? [parsed?.cause?.type, parsed?.cause?.failure?.message]
         : [
             parsed?.failure?.cause?.applicationFailureInfo?.type,
             parsed?.failure?.cause?.message,
           ];
+      if (type === 'refresh_token') {
+        return reconnect;
+      }
       return type === 'bad_body' && message && message !== 'Unknown Error'
         ? message
         : null;
@@ -205,7 +226,12 @@ export class PostsRepository {
     }
   }
 
-  async getPosts(orgId: string, query: GetPostsDto) {
+  async getPosts(
+    orgId: string,
+    query: GetPostsDto,
+    includeAttachments = false,
+    providers?: string[]
+  ) {
     // Use the provided start and end dates directly
     const startDate = dayjs.utc(query.startDate).toDate();
     const endDate = dayjs.utc(query.endDate).toDate();
@@ -224,6 +250,7 @@ export class PostsRepository {
         deletedAt: null as any,
         organizationId: orgId,
         ...(query.customer ? { customerId: query.customer } : {}),
+        ...(providers ? { providerIdentifier: { in: providers } } : {}),
       },
       deletedAt: null as Date | null,
       parentPostId: null as string | null,
@@ -237,10 +264,13 @@ export class PostsRepository {
       releaseId: true,
       state: true,
       error: true,
+      note: true,
       intervalInDays: true,
       group: true,
       creationMethod: true,
       settings: true,
+      automationId: true,
+      ...(includeAttachments ? { image: true } : {}),
       tags: {
         where: {
           tag: {
@@ -719,6 +749,67 @@ export class PostsRepository {
     });
   }
 
+  async channelHasOtherNote(id: string) {
+    const post = await this._post.model.post.findUnique({
+      where: {
+        id,
+      },
+      select: {
+        integrationId: true,
+      },
+    });
+
+    if (!post?.integrationId) {
+      return false;
+    }
+
+    return !!(await this._post.model.post.findFirst({
+      where: {
+        integrationId: post.integrationId,
+        id: {
+          not: id,
+        },
+        note: {
+          not: null,
+        },
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    }));
+  }
+
+  setNote(id: string, note: string) {
+    return this._post.model.post.update({
+      where: {
+        id,
+      },
+      data: {
+        note,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
+  // empty removes the automation of the post
+  setAutomation(id: string, orgId: string, automationId: string | null) {
+    return this._post.model.post.update({
+      where: {
+        id,
+        organizationId: orgId,
+      },
+      data: {
+        automationId,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   updateReleaseId(
     id: string,
     orgId: string,
@@ -823,6 +914,7 @@ export class PostsRepository {
               state: isDraft ? 'DRAFT' : 'QUEUE',
               releaseId: null,
               releaseURL: null,
+              note: null,
             }
           : {}),
       },
@@ -1426,12 +1518,19 @@ export class PostsRepository {
   }
 
   async getPostByForWebhookId(postId: string, integrationId: string) {
+    // The id comes from the platform's answer and is only typed, not checked:
+    // Prisma leaves out, or treats as a filter, a value that is not a string
+    if (typeof postId !== 'string') {
+      return [];
+    }
+
     const select = {
       id: true,
       content: true,
       publishDate: true,
       releaseURL: true,
       state: true,
+      note: true,
       integration: {
         select: {
           id: true,
@@ -1446,6 +1545,7 @@ export class PostsRepository {
     const posts = await this._post.model.post.findMany({
       where: {
         id: postId,
+        integrationId,
         deletedAt: null,
         parentPostId: null,
       },

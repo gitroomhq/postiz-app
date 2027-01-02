@@ -29,6 +29,13 @@ import { GetPostsDto } from '@gitroom/nestjs-libraries/dtos/posts/get.posts.dto'
 import { ChangePostStatusDto } from '@gitroom/nestjs-libraries/dtos/posts/change.post.status.dto';
 import { UpdatePostSettingsDto } from '@gitroom/nestjs-libraries/dtos/posts/update.post.settings.dto';
 import { UpdatePostAttachmentsDto } from '@gitroom/nestjs-libraries/dtos/posts/update.post.attachments.dto';
+import { UpdatePostDateDto } from '@gitroom/nestjs-libraries/dtos/posts/update.post.date.dto';
+import { UpdatePostAutomationDto } from '@gitroom/nestjs-libraries/dtos/posts/update.post.automation.dto';
+import {
+  AutomationActivationDto,
+  AutomationDto,
+} from '@gitroom/nestjs-libraries/dtos/automations/automation.dto';
+import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
 import {
   AuthorizationActions,
   Sections,
@@ -76,7 +83,8 @@ export class PublicIntegrationsController {
     private _adminStatsService: AdminStatsService,
     private _organizationService: OrganizationService,
     private _clippingService: ClippingService,
-    private _subscriptionService: SubscriptionService
+    private _subscriptionService: SubscriptionService,
+    private _automationService: AutomationService
   ) {}
 
   @Post('/upload')
@@ -138,11 +146,7 @@ export class PublicIntegrationsController {
     @Query() query: GetPostsDto
   ) {
     Sentry.metrics.count('public_api-request', 1);
-    const posts = await this._postsService.getPosts(org.id, query);
-    return {
-      posts,
-      // comments,
-    };
+    return this._postsService.getPostsPage(org.id, query, 100);
   }
 
   @Post('/posts')
@@ -156,10 +160,9 @@ export class PublicIntegrationsController {
       {
         ...rawBody,
         // a date per channel is a dashboard feature, the public API keeps one
-        // date for the whole request. Automations are not part of the public
-        // API yet.
+        // date for the whole request
         posts: Array.isArray(rawBody?.posts)
-          ? rawBody.posts.map((post: any) => omit(post, 'date', 'automationId'))
+          ? rawBody.posts.map((post: any) => omit(post, 'date'))
           : rawBody?.posts,
       },
       org.id,
@@ -334,7 +337,10 @@ export class PublicIntegrationsController {
         identifier: integration.providerIdentifier,
         picture: integration.picture,
         disabled: integration.disabled,
+        refreshNeeded: integration.refreshNeeded,
         profile: integration.profile,
+        reconnectSuggested:
+          this._integrationService.reconnectSuggested(integration),
         customer: integration.customer
           ? {
               id: integration.customer.id,
@@ -401,6 +407,12 @@ export class PublicIntegrationsController {
 
       await ioRedis.set(`organization:${state}`, org.id, 'EX', 3600);
       await ioRedis.set(`login:${state}`, codeVerifier, 'EX', 3600);
+      await ioRedis.set(
+        `provider:${state}`,
+        integrationProvider.identifier,
+        'EX',
+        3600
+      );
 
       return { url };
     } catch (err) {
@@ -688,6 +700,105 @@ export class PublicIntegrationsController {
     );
   }
 
+  @Put('/posts/:id/date')
+  async updatePostDate(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdatePostDateDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._postsService.updatePostDate(
+      org.id,
+      id,
+      body.date,
+      body.timezone
+    );
+  }
+
+  // the automation of a post and the people it reached
+  @Get('/posts/:id/automation')
+  async getPostAutomation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._postsService.getPostAutomation(org.id, id);
+  }
+
+  @Put('/posts/:id/automation')
+  async updatePostAutomation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: UpdatePostAutomationDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._postsService.updatePostAutomation(
+      org.id,
+      id,
+      body.automationId
+    );
+  }
+
+  // the platforms that can run automations and their actions
+  @Get('/automations/types')
+  async getAutomationTypes() {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.getPublicAutomationTypes();
+  }
+
+  @Get('/automations')
+  async getAutomations(@GetOrgFromRequest() org: Organization) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.getAutomations(org.id);
+  }
+
+  @Get('/automations/:id')
+  async getAutomation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.getAutomation(org.id, id);
+  }
+
+  @Post('/automations')
+  async createAutomation(
+    @GetOrgFromRequest() org: Organization,
+    @Body() body: AutomationDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.createOrUpdateAutomation(org.id, body);
+  }
+
+  @Put('/automations/:id')
+  async updateAutomation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: AutomationDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.createOrUpdateAutomation(org.id, body, id);
+  }
+
+  @Put('/automations/:id/activate')
+  async changeAutomationActivation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string,
+    @Body() body: AutomationActivationDto
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.changeActivation(org.id, id, body.status);
+  }
+
+  @Delete('/automations/:id')
+  async deleteAutomation(
+    @GetOrgFromRequest() org: Organization,
+    @Param('id') id: string
+  ) {
+    Sentry.metrics.count('public_api-request', 1);
+    return this._automationService.deleteAutomation(org.id, id);
+  }
+
   @Put('/posts/:id/status')
   async changePostStatus(
     @GetOrgFromRequest() org: Organization,
@@ -770,6 +881,20 @@ export class PublicIntegrationsController {
       throw new HttpException({ msg: 'Tool not found' }, 404);
     }
 
+    if (
+      this._integrationService.pageNeverSelected(
+        getIntegration,
+        integrationProvider
+      )
+    ) {
+      throw new HttpException(
+        {
+          msg: 'The connection of this channel was not finished. Please finish connecting it and select the page or account to post to, then try again.',
+        },
+        400
+      );
+    }
+
     while (true) {
       try {
         // @ts-ignore
@@ -784,14 +909,11 @@ export class PublicIntegrationsController {
       } catch (err) {
         if (err instanceof RefreshToken) {
           const data = await this._refreshIntegrationService.refresh(
-            getIntegration
+            getIntegration,
+            err.message
           );
 
           if (!data) {
-            await this._integrationService.disconnectChannel(
-              org.id,
-              getIntegration
-            );
             throw new HttpException(
               { msg: 'Channel disconnected due to expired token' },
               401
@@ -810,6 +932,13 @@ export class PublicIntegrationsController {
             continue;
           }
         }
+        console.error('Public API integration-trigger failed:', {
+          integration: getIntegration.id,
+          provider: integrationProvider.identifier,
+          methodName: body.methodName,
+          error: (err as any)?.message,
+          response: (err as any)?.details?.[0]?.json,
+        });
         throw new HttpException({ msg: 'Unexpected error' }, 500);
       }
     }

@@ -241,17 +241,24 @@ export const Agent: FC<{ children: ReactNode }> = ({ children }) => {
   );
 };
 
-const Threads: FC = () => {
+const useThreads = () => {
   const fetch = useFetch();
+  return useSWR('threads', async () => {
+    const list = (await (await fetch('/copilot/list')).json()).threads;
+    // a thread id is picked by whoever started the chat and becomes part of a
+    // router link below: leave out any id that is not a plain token, so the
+    // link cannot point outside /agents
+    return list?.filter((p: any) => /^[\w-]+$/.test(p.id));
+  });
+};
+
+const Threads: FC = () => {
   const router = useRouter();
   const pathname = usePathname();
   const t = useT();
-  const threads = useCallback(async () => {
-    return (await fetch('/copilot/list')).json();
-  }, []);
   const { id } = useParams<{ id: string }>();
 
-  const { data } = useSWR('threads', threads);
+  const { data } = useThreads();
 
   return (
     <div
@@ -288,7 +295,7 @@ const Threads: FC = () => {
           </Link>
         </div>
         <div className="flex flex-col gap-[1px] mobile:flex-row mobile:gap-[4px]">
-          {data?.threads?.map((p: any) => (
+          {data?.map((p: any) => (
             <Link
               className={clsx(
                 'overflow-ellipsis overflow-hidden whitespace-nowrap hover:bg-newBgColor px-[10px] py-[6px] rounded-[10px] cursor-pointer mobile:shrink-0 mobile:max-w-[180px] mobile:border mobile:border-newTableBorder',

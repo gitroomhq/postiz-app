@@ -38,6 +38,19 @@ export class WebhooksRepository {
     });
   }
 
+  getWebhook(orgId: string, id: string) {
+    return this._webhooks.model.webhooks.findFirst({
+      where: {
+        id,
+        organizationId: orgId,
+        deletedAt: null,
+      },
+      select: {
+        id: true,
+      },
+    });
+  }
+
   deleteWebhook(orgId: string, id: string) {
     return this._webhooks.model.webhooks.update({
       where: {

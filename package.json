@@ -7,7 +7,7 @@
   "keywords": [],
   "author": "",
   "engines": {
-    "node": "22.23.4"
+    "node": "22.24.0"
   },
   "packageManager": "pnpm@10.6.1",
   "scripts": {
@@ -149,10 +149,12 @@
     "cookie-parser": "^1.4.7",
     "copy-to-clipboard": "^3.3.3",
     "dayjs": "1.11.19",
+    "disposable-email-domains-js": "^2.11.0",
     "dotenv": "^16.5.0",
     "dotenv-cli": "^8.0.0",
     "emoji-picker-react": "^4.12.0",
     "evp_bytestokey": "^1.0.3",
+    "fakefilter": "^1.1.1770",
     "file-type": "^22.0.2",
     "google-auth-library": "^9.11.0",
     "googleapis": "^137.1.0",
@@ -226,7 +228,7 @@
     "utf-8-validate": "^5.0.10",
     "uuid": "^10.0.0",
     "viem": "^2.22.9",
-    "ws": "^8.22.0",
+    "ws": "^8.23.1",
     "yargs": "^17.7.2",
     "yup": "^1.4.0",
     "zod": "^3.25.76",
@@ -296,9 +298,9 @@
       "@modelcontextprotocol/node": "2.1.1",
       "@ai-sdk/provider-utils@3>undici": "^6.29.1",
       "@walletconnect/universal-provider>lodash": "^4.18.1",
-      "engine.io-client>ws": "^8.22.0",
+      "engine.io-client>ws": "^8.23.1",
       "request>form-data": "^2.5.6",
-      "viem>ws": "^8.22.0"
+      "viem>ws": "^8.23.1"
     },
     "onlyBuiltDependencies": [
       "bcrypt"

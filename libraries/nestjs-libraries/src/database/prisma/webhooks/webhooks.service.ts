@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { WebhooksRepository } from '@gitroom/nestjs-libraries/database/prisma/webhooks/webhooks.repository';
-import { WebhooksDto } from '@gitroom/nestjs-libraries/dtos/webhooks/webhooks.dto';
+import {
+  UpdateDto,
+  WebhooksDto,
+} from '@gitroom/nestjs-libraries/dtos/webhooks/webhooks.dto';
 
 @Injectable()
 export class WebhooksService {
@@ -15,6 +18,17 @@ export class WebhooksService {
   }
 
   createWebhook(orgId: string, body: WebhooksDto) {
+    return this._webhooksRepository.createWebhook(orgId, body);
+  }
+
+  // the plan limit is checked when a webhook is created, so an update only
+  // changes a webhook the organization already has
+  async updateWebhook(orgId: string, body: UpdateDto) {
+    const webhook = await this._webhooksRepository.getWebhook(orgId, body.id);
+    if (!webhook) {
+      throw new NotFoundException('Webhook not found');
+    }
+
     return this._webhooksRepository.createWebhook(orgId, body);
   }
 

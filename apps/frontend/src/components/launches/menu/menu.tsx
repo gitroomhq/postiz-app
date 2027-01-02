@@ -24,9 +24,14 @@ import { CustomerModal } from '@gitroom/frontend/components/launches/customer.mo
 import { Integration } from '@prisma/client';
 import { SettingsModal } from '@gitroom/frontend/components/launches/settings.modal';
 import { CustomVariables } from '@gitroom/frontend/components/launches/add.provider.component';
+import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
 import { useRouter } from 'next/navigation';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  suggestedFeatures,
+  useReconnectSuggested,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
 import { AddEditModal } from '@gitroom/frontend/components/new-launch/add.edit.modal';
 import { fromUtc } from '@gitroom/frontend/components/layout/set.timezone';
 import { ModalWrapperComponent } from '@gitroom/frontend/components/new-launch/modal.wrapper.component';
@@ -100,6 +105,7 @@ export const Menu: FC<{
   const { integrations, reloadCalendarView } = useCalendar();
   const toast = useToaster();
   const modal = useModals();
+  const reconnectSuggested = useReconnectSuggested('calendar');
   const [show, setShow] = useState<false | { x: number; y: number }>(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const ref = useClickOutside<HTMLDivElement>(() => {
@@ -139,6 +145,12 @@ export const Menu: FC<{
   const findIntegration: any = useMemo(() => {
     return integrations.find((integration) => integration.id === id);
   }, [integrations, id]);
+  const web3Reconnect =
+    !findIntegration?.refreshNeeded &&
+    web3List.some(
+      (item) =>
+        item.identifier === findIntegration?.identifier && !!item.reconnect
+    );
   const changeShow: MouseEventHandler<HTMLDivElement> = useCallback(
     (e) => {
       e.stopPropagation();
@@ -219,12 +231,19 @@ export const Menu: FC<{
   }, [t, extensionId, id]);
 
   const enableChannel = useCallback(async () => {
-    await fetch('/integrations/enable', {
+    const response = await fetch('/integrations/enable', {
       method: 'POST',
       body: JSON.stringify({
         id,
       }),
     });
+    if (!response.ok) {
+      toast.show(
+        t('channel_enable_failed', 'Could not enable the channel'),
+        'warning'
+      );
+      return;
+    }
     toast.show(t('channel_enabled', 'Channel Enabled'), 'success');
     setShow(false);
     onChange(false);
@@ -361,6 +380,10 @@ export const Menu: FC<{
     });
     setShow(false);
   }, [integrations, t]);
+  const suggestReconnect = useCallback(() => {
+    reconnectSuggested(findIntegration)();
+    setShow(false);
+  }, [findIntegration, reconnectSuggested]);
   const renameChannel = useCallback(() => {
     const findIntegration = integrations.find(
       (integration) => integration.id === id
@@ -490,8 +513,20 @@ export const Menu: FC<{
             </div>
             <div className="text-[14px]">{t('copy_id', 'Copy Channel ID')}</div>
           </div>
-          {canDisable &&
-            findIntegration?.refreshNeeded &&
+          {!!suggestedFeatures('calendar', findIntegration).length && (
+            <div
+              className="flex gap-[12px] items-center py-[8px] px-[10px]"
+              onClick={suggestReconnect}
+            >
+              <div className="w-[18px] h-[18px] rounded-full bg-amber-600 text-white font-bold text-[11px] flex justify-center items-center">
+                ↻
+              </div>
+              <div className="text-[14px]">
+                {t('reconnect_for_updates', 'Reconnect for the latest updates')}
+              </div>
+            </div>
+          )}
+          {findIntegration?.refreshNeeded &&
             !findIntegration.customFields && (
               <div
                 className="flex gap-[12px] items-center py-[8px] px-[10px]"
@@ -516,10 +551,14 @@ export const Menu: FC<{
                 </div>
               </div>
             )}
-          {!!findIntegration?.isCustomFields && (
+          {(!!findIntegration?.isCustomFields || web3Reconnect) && (
             <div
               className="flex gap-[12px] items-center py-[8px] px-[10px]"
-              onClick={updateCredentials}
+              onClick={
+                web3Reconnect
+                  ? refreshChannel(findIntegration)
+                  : updateCredentials
+              }
             >
               <div>
                 <svg

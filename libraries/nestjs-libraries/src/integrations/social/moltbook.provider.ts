@@ -5,7 +5,10 @@ import {
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
-import { SocialAbstract } from '@gitroom/nestjs-libraries/integrations/social.abstract';
+import {
+  RefreshToken,
+  SocialAbstract,
+} from '@gitroom/nestjs-libraries/integrations/social.abstract';
 import { MoltbookDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settings/moltbook.dto';
 import dayjs from 'dayjs';
 import { Integration } from '@prisma/client';
@@ -94,7 +97,15 @@ export class MoltbookProvider extends SocialAbstract implements SocialProvider {
   }) {
     const apiKey = params.code;
 
-    const profile = await this.getAgentProfile(apiKey);
+    let profile: any;
+    try {
+      profile = await this.getAgentProfile(apiKey);
+    } catch (err: any) {
+      // not thrown: the connect route logs the error, and its request holds the key
+      return err?.response?.status === 401
+        ? 'Invalid API key'
+        : 'Authentication failed';
+    }
 
     return {
       id: profile.name || profile.id,
@@ -105,6 +116,19 @@ export class MoltbookProvider extends SocialAbstract implements SocialProvider {
       picture: '',
       username: profile.name,
     };
+  }
+
+  // The key was replaced on Moltbook: the channel has to be reconnected
+  private rejectedKey(err: any): never {
+    if (err?.response?.status === 401) {
+      throw new RefreshToken(
+        this.identifier,
+        JSON.stringify(err.response.data || {}),
+        '{}'
+      );
+    }
+
+    throw err;
   }
 
   async post(
@@ -127,16 +151,14 @@ export class MoltbookProvider extends SocialAbstract implements SocialProvider {
         content: post.message,
       };
 
-      const response = await this.getSsrfSafeAxios().post(
-        `${MOLTBOOK_API_BASE}/posts`,
-        postData,
-        {
+      const response = await this.getSsrfSafeAxios()
+        .post(`${MOLTBOOK_API_BASE}/posts`, postData, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'Content-Type': 'application/json',
           },
-        }
-      );
+        })
+        .catch((err) => this.rejectedKey(err));
 
       if (!response.data.success) {
         throw new Error(response.data.error || 'Failed to create post');
@@ -173,16 +195,14 @@ export class MoltbookProvider extends SocialAbstract implements SocialProvider {
         commentData.parent_id = lastCommentId;
       }
 
-      const response = await this.getSsrfSafeAxios().post(
-        `${MOLTBOOK_API_BASE}/posts/${postId}/comments`,
-        commentData,
-        {
+      const response = await this.getSsrfSafeAxios()
+        .post(`${MOLTBOOK_API_BASE}/posts/${postId}/comments`, commentData, {
           headers: {
             Authorization: `Bearer ${accessToken}`,
             'Content-Type': 'application/json',
           },
-        }
-      );
+        })
+        .catch((err) => this.rejectedKey(err));
 
       if (!response.data.success) {
         throw new Error(response.data.error || 'Failed to create comment');

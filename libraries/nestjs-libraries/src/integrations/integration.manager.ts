@@ -79,6 +79,14 @@ export const socialIntegrationList: Array<SocialAbstract & SocialProvider> = [
   // new MastodonCustomProvider(),
 ];
 
+// A platform and the providers of its channels, LinkedIn: linkedin and
+// linkedin-page
+export interface SocialPlatform {
+  identifier: string;
+  name: string;
+  providers: string[];
+}
+
 @Injectable()
 export class IntegrationManager {
   // Both are env-driven so cloud and self-hosted instances can differ:
@@ -160,12 +168,56 @@ export class IntegrationManager {
     return socialIntegrationList.reduce(
       (all, current) => ({
         ...all,
-        [current.identifier]:
+        // mcp is for getPlatformTools, not for the readers of this list
+        [current.identifier]: (
           Reflect.getMetadata('custom:tool', current.constructor.prototype) ||
-          [],
+          []
+        ).map(({ mcp, ...tool }: any) => tool),
       }),
       {}
     );
+  }
+
+  // The @Tool methods of a platform, each one as a tool of its own. providers
+  // are the ones that have it: instagram-standalone can't search audio
+  getPlatformTools(platform: SocialPlatform) {
+    return socialIntegrationList
+      .filter((p) => platform.providers.includes(p.identifier))
+      .reduce(
+        (all, current) => {
+          for (const { mcp, ...tool } of Reflect.getMetadata(
+            'custom:tool',
+            current.constructor.prototype
+          ) || []) {
+            const name = mcp.name || tool.methodName;
+            const exists = all.find(
+              (p) => p.name === name && p.methodName === tool.methodName
+            );
+            if (exists) {
+              exists.providers.push(current.identifier);
+              continue;
+            }
+
+            all.push({
+              ...tool,
+              ...mcp,
+              name,
+              providers: [current.identifier],
+            });
+          }
+
+          return all;
+        },
+        [] as {
+          name: string;
+          title: string;
+          description: string;
+          dataSchema: { key: string; type: string; description: string }[];
+          methodName: string;
+          optional?: string[];
+          providers: string[];
+        }[]
+      );
   }
 
   // POST /integrations/function runs a provider method by name with the
@@ -263,6 +315,29 @@ export class IntegrationManager {
 
   getAllowedSocialsIntegrations() {
     return socialIntegrationList.map((p) => p.identifier);
+  }
+
+  // The providers grouped by platform: the part before the dash, the same one
+  // that names the task queue of a post
+  getPlatforms(): SocialPlatform[] {
+    return socialIntegrationList.reduce((all, current) => {
+      const identifier = current.identifier.split('-')[0].toLowerCase();
+      const platform = all.find((p) => p.identifier === identifier);
+      if (platform) {
+        platform.providers.push(current.identifier);
+        return all;
+      }
+
+      return [
+        ...all,
+        {
+          identifier,
+          // some names carry the login type on a second line
+          name: current.name.split('\n')[0],
+          providers: [current.identifier],
+        },
+      ];
+    }, [] as SocialPlatform[]);
   }
 
   // Providers that connect with a plain redirect to the platform - nothing to

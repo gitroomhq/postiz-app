@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpException,
   Param,
   Post,
   Query,
@@ -28,18 +29,26 @@ import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/we
 import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { CreatePublicCommentDto } from '@gitroom/nestjs-libraries/dtos/comments/add.comment.dto';
 import { AutomationService } from '@gitroom/nestjs-libraries/database/prisma/automations/automation.service';
+import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
+import { AuthService as AccountAuthService } from '@gitroom/backend/services/auth/auth.service';
+import { ReviewAskLinkDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
+import { DeletionLinkDto } from '@gitroom/nestjs-libraries/dtos/users/deletion-link.dto';
+import { UploadFactory } from '@gitroom/nestjs-libraries/upload/upload.factory';
 
 const pump = promisify(pipeline);
 
 @ApiTags('Public')
 @Controller('/public')
 export class PublicController {
+  private storage = UploadFactory.createStorage();
   constructor(
     private _trackService: TrackService,
     private _agentGraphInsertService: AgentGraphInsertService,
     private _postsService: PostsService,
     private _subscriptionService: SubscriptionService,
-    private _automationService: AutomationService
+    private _automationService: AutomationService,
+    private _usersService: UsersService,
+    private _accountAuthService: AccountAuthService
   ) {}
   @Post('/agent')
   async createAgent(@Body() body: { text: string; apiKey: string }) {
@@ -110,13 +119,45 @@ export class PublicController {
     }
   }
 
+  // Sent by the page that the links of the review ask email open
+  @Post('/review-ask/:action')
+  async reviewAskLink(
+    @Param('action') action: string,
+    @Body() body: ReviewAskLinkDto
+  ) {
+    const opened = await this._usersService.reviewAskLinkOpened(action, body);
+    if (!opened) {
+      throw new HttpException('Not found', 404);
+    }
+
+    return opened;
+  }
+
+  // Sent by the page of a deletion link, also once the account is gone
+  @Post('/delete-account-link')
+  deletionLinkStatus(@Body() body: DeletionLinkDto) {
+    return this._accountAuthService.getDeletionLink(body.token);
+  }
+
+  // The link is the proof, so the page works without signing in
+  @Post('/delete-account-link/delete')
+  async deleteAccountFromLink(@Body() body: DeletionLinkDto) {
+    await this._accountAuthService.deleteAccountFromLink(body.token);
+  }
+
   @Get(`/posts/:id`)
   async getPreview(@Param('id') id: string) {
+    const posts = await this._postsService.getPostsRecursively(id, true);
+    // comments carry the same settings, the card belongs to the post
+    const linkPreview = posts.length
+      ? await this._postsService.getPreviewLinkCard(posts[0])
+      : null;
     // the batch only links the posts in the dashboard, it stays out of the
     // public preview
-    return (await this._postsService.getPostsRecursively(id, true)).map(
-      ({ childrenPost, batchId, automationId, ...p }) => ({
+    return posts.map(
+      ({ childrenPost, batchId, automationId, ...p }, index) => ({
         ...p,
+        ...(index === 0 && linkPreview?.title ? { linkPreview } : {}),
         ...(p.integration
           ? {
               integration: {
@@ -229,6 +270,12 @@ export class PublicController {
       return res.status(400).send('Invalid video URL');
     }
 
+    // Only the videos of this server's storage (the media settings read their
+    // frames through here), any other URL would make it an open proxy
+    if (!this.storage.isStoredUrl(url)) {
+      return res.status(400).send('Invalid video URL');
+    }
+
     const ac = new AbortController();
     const onClose = () => ac.abort();
     req.on('aborted', onClose);
@@ -248,6 +295,7 @@ export class PublicController {
       r = await fetch(currentUrl, {
         signal: ac.signal,
         redirect: 'manual',
+        headers: { 'accept-encoding': 'identity' },
         // @ts-ignore — undici option, not in lib.dom fetch types
         dispatcher: ssrfSafeDispatcher,
       });
@@ -281,14 +329,24 @@ export class PublicController {
       throw new Error(`Upstream error: ${r.statusText}`);
     }
 
-    const type = r.headers.get('content-type') ?? 'application/octet-stream';
-    res.setHeader('Content-Type', type);
+    // The URL is anyone's, so its server's content type can't be trusted: an
+    // HTML answer would run as a page of this origin, with the visitor's
+    // cookies. Only ever an mp4, never sniffed, never a document
+    res.setHeader('Content-Type', 'video/mp4');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'none'; sandbox; frame-ancestors 'none'"
+    );
 
     const contentRange = r.headers.get('content-range');
     if (contentRange) res.setHeader('Content-Range', contentRange);
 
+    const encoding = r.headers.get('content-encoding');
     const len = r.headers.get('content-length');
-    if (len) res.setHeader('Content-Length', len);
+    if (len && (!encoding || encoding.toLowerCase() === 'identity')) {
+      res.setHeader('Content-Length', len);
+    }
 
     const acceptRanges = r.headers.get('accept-ranges') ?? 'bytes';
     res.setHeader('Accept-Ranges', acceptRanges);

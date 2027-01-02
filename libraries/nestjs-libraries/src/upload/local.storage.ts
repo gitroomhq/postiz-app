@@ -1,4 +1,5 @@
 import { IUploadProvider, UploadedStream } from './upload.interface';
+import { randomBytes } from 'crypto';
 import { createWriteStream, mkdirSync, unlink, writeFileSync } from 'fs';
 import { resolve, sep } from 'path';
 import { Readable } from 'stream';
@@ -37,10 +38,7 @@ export class LocalStorage implements IUploadProvider {
     const dir = `${this.uploadDirectory}${innerPath}`;
     mkdirSync(dir, { recursive: true });
 
-    const randomName = Array(32)
-      .fill(null)
-      .map(() => Math.round(Math.random() * 16).toString(16))
-      .join('');
+    const randomName = randomBytes(16).toString('hex');
 
     const filename = `${randomName}.${ext}`;
     return {
@@ -138,6 +136,16 @@ export class LocalStorage implements IUploadProvider {
     }
   }
 
+  isStoredUrl(url: string) {
+    const path = url.slice(process.env.FRONTEND_URL?.length);
+    return (
+      !!process.env.FRONTEND_URL &&
+      url.startsWith(process.env.FRONTEND_URL + '/uploads/') &&
+      // only the exact link of a file
+      resolve(path) === path
+    );
+  }
+
   // Accepts either the public URL or the filesystem path. Callers can pass a
   // stored media name or path, so only a file inside the upload directory is
   // ever deleted: resolve() collapses any `..` segments before the comparison
@@ -155,7 +163,8 @@ export class LocalStorage implements IUploadProvider {
     // Logic to remove the file from the filesystem goes here
     return new Promise((resolve, reject) => {
       unlink(localPath, (err) => {
-        if (err) {
+        // already gone, the same as removing a missing key from cloud storage
+        if (err && err.code !== 'ENOENT') {
           reject(err);
         } else {
           resolve();

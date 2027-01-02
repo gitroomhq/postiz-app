@@ -103,7 +103,7 @@ export const FACEBOOK_PRESETS: FacebookPreset[] = [
 export class FacebookDto {
   @JSONSchema({
     description:
-      'Link to attach as a preview card (image, title, domain), used only for text posts without media. A URL inside the content alone shows as plain text with no card',
+      'Link to attach as a preview card (image, title, domain), used only for text posts without media. A URL inside the content alone shows as plain text with no card, unless the organization turned on automatic link preview cards: then a post without url gets the first link of its content; send an empty string for no card',
   })
   @IsOptional()
   @ValidateIf(p => p.url)
@@ -132,7 +132,7 @@ export class FacebookDto {
   @IsBoolean()
   @JSONSchema({
     description:
-      'Labels the post as AI generated. Text, link and photo posts only - Facebook has no AI label for the video posts and stories published here, so it is discarded for those.',
+      'Labels the post or story as AI generated.',
   })
   made_with_ai?: boolean;
 }

@@ -2,6 +2,8 @@ import { Global, Module } from '@nestjs/common';
 import { PrismaRepository, PrismaService, PrismaTransaction } from './prisma.service';
 import { OrganizationRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.repository';
 import { OrganizationService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.service';
+import { OrganizationDeletionService } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.deletion.service';
+import { OrganizationDeletionRepository } from '@gitroom/nestjs-libraries/database/prisma/organizations/organization.deletion.repository';
 import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/users.service';
 import { UsersRepository } from '@gitroom/nestjs-libraries/database/prisma/users/users.repository';
 import { SubscriptionService } from '@gitroom/nestjs-libraries/database/prisma/subscriptions/subscription.service';
@@ -70,6 +72,8 @@ import { ErrorsRepository } from '@gitroom/nestjs-libraries/database/prisma/erro
 import { ErrorsService } from '@gitroom/nestjs-libraries/database/prisma/errors/errors.service';
 import { AdminStatsRepository } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.repository';
 import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/admin-stats/admin-stats.service';
+import { BlockedDomainsRepository } from '@gitroom/nestjs-libraries/database/prisma/blocked-domains/blocked-domains.repository';
+import { BlockedDomainsService } from '@gitroom/nestjs-libraries/database/prisma/blocked-domains/blocked-domains.service';
 
 @Global()
 @Module({
@@ -83,6 +87,8 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     UsersRepository,
     OrganizationService,
     OrganizationRepository,
+    OrganizationDeletionService,
+    OrganizationDeletionRepository,
     SubscriptionService,
     SubscriptionRepository,
     NotificationService,
@@ -149,6 +155,8 @@ import { AdminStatsService } from '@gitroom/nestjs-libraries/database/prisma/adm
     ErrorsService,
     AdminStatsRepository,
     AdminStatsService,
+    BlockedDomainsRepository,
+    BlockedDomainsService,
   ],
   get exports() {
     return this.providers;

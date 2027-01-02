@@ -504,5 +504,6 @@
     "label_who_can_reply_to_this_post": "ვის შეუძლია პასუხის გაცემა ამ პოსტზე?",
     "delete_integration": "ინტეგრაციის წაშლა",
     "start_writing_your_post": "დაიწყეთ თქვენი პოსტის წერა წინასწარი ხედვისთვის",
-    "faq_can_i_trust_postiz_gitroom": "Შემიძლია ვენდო Postiz-ს?"
+    "faq_can_i_trust_postiz_gitroom": "Შემიძლია ვენდო Postiz-ს?",
+  "sign_in_failed_try_again": "შესვლა ვერ მოხერხდა. შესაძლოა, შესვლას ვადა გაუვიდა ან სხვა ბრაუზერში გაგრძელდა. გთხოვთ, სცადოთ თავიდან."
 }

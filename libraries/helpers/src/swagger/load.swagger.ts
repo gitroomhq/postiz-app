@@ -9,5 +9,9 @@ export const loadSwagger = (app: INestApplication) => {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('docs', app, document);
+  // "Execute" acts with the visitor's session and asks for no confirmation,
+  // and a link can open it on any operation, so only reads can be run here
+  SwaggerModule.setup('docs', app, document, {
+    swaggerOptions: { supportedSubmitMethods: ['get'] },
+  });
 };

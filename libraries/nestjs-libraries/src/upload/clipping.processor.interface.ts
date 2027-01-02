@@ -14,14 +14,10 @@ export interface IngestJob {
   reference: string;
   source: {
     url: string;
-    via: 'direct' | 'ytdlp' | 'oxylabs';
-    max_height?: number;
-    start_seconds?: number;
-    end_seconds?: number;
+    via: 'direct';
   };
   video?: { url: string };
-  audio?: { url: string; unless_transcript?: boolean };
-  transcript?: { url: string; languages: string[] };
+  audio?: { url: string };
   limits?: {
     max_input_bytes?: number;
     max_duration_seconds?: number;
@@ -35,22 +31,11 @@ export interface IngestResult {
   reference: string;
   status: 'completed' | 'failed';
   source?: {
-    title?: string | null;
-    description?: string | null;
-    uploader?: string | null;
-    thumbnail_url?: string | null;
     duration_seconds?: number | null;
     trim?: { start_seconds: number; end_seconds: number } | null;
   } | null;
   video?: { bytes: number; duration_seconds?: number | null } | null;
   audio?: { bytes: number; duration_seconds?: number | null } | null;
-  transcript?: {
-    language: string;
-    origin: 'auto_generated' | 'uploader_provided';
-    word_level: boolean;
-    segments: number;
-    words: number;
-  } | null;
   failure?: ProcessorFailure | null;
 }
 
@@ -60,12 +45,11 @@ export interface ClippingWord {
   end: number;
 }
 
-// The transcript file the ingest job writes; a transcription of the audio is
-// stored in the same shape so everything downstream reads one format
+// The transcription of the audio, stored as a file next to it
 export interface ClippingTranscript {
   version: 1;
   language: string;
-  origin: 'auto_generated' | 'uploader_provided' | 'transcribed';
+  origin: 'transcribed';
   word_level: boolean;
   segments: { start: number; end: number; text: string }[];
   words: ClippingWord[];

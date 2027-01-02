@@ -1,3 +1,4 @@
+import { LinkPreviewCard } from '@gitroom/frontend/components/new-launch/providers/link.preview.card';
 import { useIntegration } from '@gitroom/frontend/components/launches/helpers/use.integration';
 import { useLaunchStore } from '@gitroom/frontend/components/new-launch/store';
 import { useMediaDirectory } from '@gitroom/react/helpers/use.media.directory';
@@ -72,8 +73,10 @@ export const FacebookPreview: FC<{
 
   // Facebook only renders the background on text-only posts up to 130 chars, so
   // reflect the real outcome here: the background shows when it will actually be
-  // applied, and disappears (plain text) when it would be dropped.
+  // applied, and disappears (plain text) when it would be dropped. A link
+  // preview URL also drops it: Facebook publishes the link card instead.
   const control = useFormContext()?.control;
+  const linkUrl = useWatch({ control, name: 'url' }) as string | undefined;
   const preset = useWatch({ control, name: 'text_format_preset_id' }) as
     | string
     | undefined;
@@ -84,6 +87,7 @@ export const FacebookPreview: FC<{
   );
   const background =
     !!preset &&
+    !linkUrl?.trim() &&
     !topValue?.[0]?.image?.length &&
     firstText.length <= FACEBOOK_PRESET_MAX_CHARS
       ? getPresetBackground(preset)
@@ -187,6 +191,9 @@ export const FacebookPreview: FC<{
             </a>
           ))}
         </div>
+      )}
+      {!renderContent?.[0]?.images?.length && (
+        <LinkPreviewCard url={linkUrl} />
       )}
       <div className="flex text-textLinkedin text-[12px] font-[400] items-center">
         <div className="flex flex-1 gap-[10px] items-center">

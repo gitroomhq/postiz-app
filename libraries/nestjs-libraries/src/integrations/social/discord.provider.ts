@@ -121,7 +121,16 @@ export class DiscordProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
-  @Tool({ description: 'Channels', dataSchema: [] })
+  @Tool({
+    description: 'Channels',
+    dataSchema: [],
+    mcp: {
+      title: 'List Channels',
+      name: 'channelsList',
+      description:
+        'List the channels of the connected Discord server a message can be posted to',
+    },
+  })
   async channels(accessToken: string, params: any, id: string) {
     const list = await (
       await this.fetch(`https://discord.com/api/guilds/${id}/channels`, {

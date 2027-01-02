@@ -36,12 +36,12 @@ export const InstagramContinue = withContinueProvider<
       text: "We couldn't find any business connected to the selected pages.",
     },
     {
-      key: 'we_recommend_you_to_connect_all_the_pages_and_all_the_businesses',
-      text: 'We recommend you to connect all the pages and all the businesses.',
-    },
-    {
       key: 'please_close_this_dialog_delete_your_integration_and_add_a_new_channel_again',
       text: 'Please close this dialog, delete your integration and add a new channel again.',
+    },
+    {
+      key: 'on_the_facebook_screen_click_edit_settings_and_tick_your_pages',
+      text: 'On the Facebook screen, click Edit settings instead of Continue, choose to opt in to current Pages only, and tick the Pages you want to connect and any business that owns them.',
     },
   ],
   getDisabledMessage: (item) =>

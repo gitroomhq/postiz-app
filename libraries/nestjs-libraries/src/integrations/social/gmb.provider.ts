@@ -104,7 +104,7 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
       return {
         type: 'refresh-token',
         value:
-          'Token expired or invalid, please reconnect your YouTube account.',
+          'Token expired or invalid, please reconnect your Google My Business account.',
       };
     }
 
@@ -229,6 +229,13 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
       });
       const accountsData = await accountsResponse.json();
 
+      if (!accountsResponse.ok) {
+        console.error(
+          `Failed to fetch GMB accounts (${accountsResponse.status}):`,
+          JSON.stringify(accountsData)
+        );
+      }
+
       if (accountsData.accounts) {
         allAccounts.push(...accountsData.accounts);
       }
@@ -273,6 +280,13 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
             }
           );
           const locationsData = await locationsResponse.json();
+
+          if (!locationsResponse.ok) {
+            console.error(
+              `Failed to fetch GMB locations for account ${accountName} (${locationsResponse.status}):`,
+              JSON.stringify(locationsData)
+            );
+          }
 
           if (locationsData.locations) {
             for (const location of locationsData.locations) {
@@ -405,6 +419,9 @@ export class GmbProvider extends SocialAbstract implements SocialProvider {
     const findPage = pages.find((p) => p.id === requiredId);
 
     if (!findPage) {
+      console.error(
+        `GMB location ${requiredId} not found among ${pages.length} listed locations`
+      );
       throw new Error('Location not found');
     }
 

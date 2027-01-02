@@ -108,7 +108,11 @@ const useCredits = (type: (typeof creditTypes)[number]) => {
 
 const useRenewal = () => {
   const fetch = useFetch();
-  return useSWR<{ renewsAt: number | null; trialing: boolean }>(
+  return useSWR<{
+    renewsAt: number | null;
+    trialing: boolean;
+    unpaid: boolean;
+  }>(
     '/billing/renewal',
     async () => {
       const response = await fetch('/billing/renewal');
@@ -391,12 +395,26 @@ const Accept: FC<{ resolve: (res: boolean) => void }> = ({ resolve }) => {
 
   const apply = useCallback(async () => {
     setLoading(true);
-    await fetch('/billing/apply-discount', {
-      method: 'POST',
-    });
-
-    resolve(true);
-    toaster.show('50% discount applied successfully');
+    try {
+      const { applied } = await (
+        await fetch('/billing/apply-discount', {
+          method: 'POST',
+        })
+      ).json();
+      if (applied) {
+        resolve(true);
+        toaster.show('50% discount applied successfully');
+        return;
+      }
+    } catch (err) {}
+    toaster.show(
+      t(
+        'billing_discount_failed',
+        'We could not apply the discount. Please contact support.'
+      ),
+      'warning'
+    );
+    setLoading(false);
   }, []);
 
   return (
@@ -490,6 +508,7 @@ export const MainBillingComponent: FC<{
     setSubscription(sub);
   }, [sub]);
   const loadCredits = useLoadCredits();
+  const { data: renewal } = useRenewal();
   // credits follow the plan stored by the Stripe webhook: wait for it, then
   // show the new plan's totals and credits together
   const showConfirmedPlan = useCallback(
@@ -577,26 +596,50 @@ export const MainBillingComponent: FC<{
           }
           if (hasMembers) {
             messages.push(
-              `Your team members will be disabled and lose access to your organization until you upgrade to a plan that includes team members again`
+              t(
+                'billing_team_members_lose_access',
+                'Your team members will lose access to your organization until you move to a plan that includes team members again.'
+              )
             );
           }
+        }
+        if (subscription?.period === 'YEARLY' && monthlyOrYearly === 'off') {
+          messages.unshift(
+            t(
+              'billing_yearly_to_monthly_credit',
+              "Your unused yearly balance becomes account credit and pays for your monthly billing until it runs out. It isn't refunded to your card. To ask for a refund, contact support before switching."
+            )
+          );
         }
         if (billing === 'FREE') {
           if (
             subscription?.cancelAt ||
             (await deleteDialog(
-              `Are you sure you want to cancel your subscription?
+              `${
+                renewal?.unpaid
+                  ? t(
+                      'billing_cancel_unpaid_confirmation',
+                      'Your last payment did not go through, so cancelling takes effect immediately: you will lose access to Postiz as soon as you confirm, are you sure?'
+                    )
+                  : 'Are you sure you want to cancel your subscription?'
+              }
               ${messages.join(', ')}`,
               'Yes, cancel',
               'Cancel Subscription',
               'No, keep it'
             ))
           ) {
+            setLoading(true);
             try {
-              const checkDiscount = await (
-                await fetch('/billing/check-discount')
-              ).json();
-              if (checkDiscount.offerCoupon) {
+              // the offer is optional: a slow or failed check must not block the cancel
+              const checkDiscount = await Promise.race([
+                fetch('/billing/check-discount')
+                  .then((res) => res.json())
+                  .catch(() => null),
+                timer(5000).then(() => null),
+              ]);
+              if (checkDiscount?.offerCoupon) {
+                setLoading(false);
                 const info = await new Promise((res) => {
                   modal.openModal({
                     title: 'Before you cancel',
@@ -635,6 +678,10 @@ export const MainBillingComponent: FC<{
                 throw new Error(`status ${response.status}`);
               }
               const { cancel_at } = await response.json();
+              if (!subscription?.cancelAt && renewal?.unpaid) {
+                window.location.reload();
+                return;
+              }
               setSubscription((subs) => ({
                 ...subs!,
                 cancelAt: cancel_at,
@@ -659,7 +706,7 @@ export const MainBillingComponent: FC<{
         }
         if (
           messages.length &&
-          !(await deleteDialog(messages.join(', '), 'Yes, continue'))
+          !(await deleteDialog(messages.join(' '), 'Yes, continue'))
         ) {
           return;
         }
@@ -747,7 +794,7 @@ export const MainBillingComponent: FC<{
         }
         setLoading(false);
       },
-    [monthlyOrYearly, subscription, user, utm, paymentAction]
+    [monthlyOrYearly, subscription, user, utm, paymentAction, renewal]
   );
   if (user?.isLifetime) {
     router.replace('/');
@@ -940,7 +987,7 @@ export const MainBillingComponent: FC<{
           canceled={!!subscription.cancelAt}
         />
       )}
-      {!!subscription?.id && (
+      {!!subscription?.id && (!renewal || !!renewal.renewsAt) && (
         <div className="flex items-center gap-[16px] rounded-[12px] border border-newTableBorder bg-newBgColorInner shadow-previewShadow px-[24px] py-[20px] mobile:flex-col mobile:items-stretch mobile:p-[16px]">
           <div className="w-[48px] h-[48px] rounded-full bg-[#612bd3]/10 text-[#612bd3] flex items-center justify-center shrink-0 mobile:hidden">
             <svg

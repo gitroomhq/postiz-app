@@ -4,6 +4,7 @@ import {
   PendingCheckResponse,
   PostDetails,
   PostResponse,
+  ProviderFeature,
   SocialProvider,
 } from '@gitroom/nestjs-libraries/integrations/social/social.integrations.interface';
 import dayjs from 'dayjs';
@@ -47,6 +48,19 @@ export class TiktokBusinessProvider
     'video.list',
     'video.upload',
     'video.publish',
+    'user.insights',
+  ];
+  // business/get answers followers_count as a daily metric too, which needs
+  // user.insights; without it the whole account stats request fails
+  features: ProviderFeature[] = [
+    {
+      key: 'account_insights',
+      title: 'Account insights',
+      description:
+        'Followers, following, total likes and video count in the channel analytics.',
+      scopes: ['user.insights'],
+      pages: ['analytics'],
+    },
   ];
   override maxConcurrentJob = 10000;
   dto = TikTokDto;
@@ -442,6 +456,7 @@ export class TiktokBusinessProvider
       expiresIn: dayjs().add(23, 'hours').unix() - dayjs().unix(),
       picture: profile_image || '',
       username: username,
+      scopes: String(scope || '').split(',').filter(Boolean),
     };
   }
 
@@ -656,12 +671,12 @@ export class TiktokBusinessProvider
 
     // Random music wins over an explicitly selected track: the UI hides the
     // music selector while "add random music" is on, so a stale selection must
-    // not silently override it.
+    // not silently override it. Drafts always get a random track: TikTok
+    // rejects photo drafts without one, and the app replaces it with its own
+    // suggestion when the draft is opened.
     const musicId =
-      firstPost.settings.autoAddMusic === 'yes'
-        ? !isDraft
-          ? await this.pickRandomMusicId(accessToken, businessId)
-          : undefined
+      isDraft || firstPost.settings.autoAddMusic === 'yes'
+        ? await this.pickRandomMusicId(accessToken, businessId)
         : firstPost.settings.music?.id;
 
     return {
@@ -680,7 +695,12 @@ export class TiktokBusinessProvider
           firstPost.settings.brand_content_toggle
         ),
         ...(isDraft
-          ? { is_draft: true }
+          ? {
+              is_draft: true,
+              ...(musicId
+                ? { music_sound_info: { music_sound_id: musicId } }
+                : {}),
+            }
           : {
               privacy_level:
                 firstPost.settings.privacy_level || 'PUBLIC_TO_EVERYONE',
@@ -848,6 +868,10 @@ export class TiktokBusinessProvider
           'Genre to filter the tracks by (for example POP, ROCK, ELECTRONIC), leave empty for all genres',
       },
     ],
+    mcp: {
+      title: 'List Trending Music',
+      optional: ['genre'],
+    },
   })
   async musicSearch(accessToken: string, data: { genre?: string }, id: string) {
     const music = await (
@@ -914,6 +938,9 @@ export class TiktokBusinessProvider
         description: 'Search query for the location',
       },
     ],
+    mcp: {
+      title: 'Search Locations',
+    },
   })
   async locationSearch(accessToken: string, data: { q: string }, id: string) {
     if (!data?.q) {
@@ -1079,8 +1106,8 @@ export class TiktokBusinessProvider
 
       // Every value is a snapshot taken now (lifetime account counts and the
       // lifetime counts of the latest videos), hence 'latest'. The daily
-      // business/get metrics that could load a previous period need the
-      // user.insights scope, which this provider does not request.
+      // business/get metrics that could load a previous period are not
+      // loaded.
       const result: AnalyticsData[] = [];
 
       if (userStats) {
@@ -1261,15 +1288,13 @@ export class TiktokBusinessProvider
     const post = JSON.parse(body);
     this.throwIfTokenError(post);
 
-    if (draft && post?.data?.status === 'FAILED') {
-      // an inbox item TikTok confirmed and then failed - the only trace of it
-      console.log(`TikTok inbox upload ${publishId} failed later: ${body}`);
-    }
-
     const publicPostId = this.publicPostId(body);
     if (!publicPostId) {
       // a draft with no public post (not published yet, or published as
       // non-public) keeps opening the inbox instead of asking to retry
+      if (draft) {
+        console.log(`TikTok inbox upload ${publishId} status: ${body}`);
+      }
       return draft ? undefined : { pending: true as const };
     }
 

@@ -90,7 +90,15 @@ export class DribbbleProvider extends SocialAbstract implements SocialProvider {
     };
   }
 
-  @Tool({ description: 'Teams list', dataSchema: [] })
+  @Tool({
+    description: 'Teams list',
+    dataSchema: [],
+    mcp: {
+      title: 'List Teams',
+      name: 'teamsList',
+      description: 'List the Dribbble teams of the user',
+    },
+  })
   async teams(accessToken: string) {
     const { teams } = await (
       await this.fetch('https://api.dribbble.com/v2/user', {

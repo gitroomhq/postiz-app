@@ -11,6 +11,7 @@ import {
 } from 'class-validator';
 
 export class ClippingDto {
+  // url of a video in the media library
   @IsUrl({ require_protocol: true, protocols: ['http', 'https'] })
   url: string;
 

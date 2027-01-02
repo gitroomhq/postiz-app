@@ -15,6 +15,7 @@ import { ssrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf
 import { isSafePublicHttpsUrl } from '@gitroom/nestjs-libraries/dtos/webhooks/webhook.url.validator';
 import { OAuthService } from '@gitroom/nestjs-libraries/database/prisma/oauth/oauth.service';
 import { LoadToolsService } from '@gitroom/nestjs-libraries/chat/load.tools.service';
+import { getCookieUrlFromDomain } from '@gitroom/helpers/subdomain/subdomain.management';
 
 export interface SelfHostedInstance {
   mcpUrl: string;
@@ -108,11 +109,28 @@ export class McpRelayService {
       );
     }
 
+    // Our own domain is not a self-hosted instance, the relay would only call us
+    if (
+      getCookieUrlFromDomain(url.origin) ===
+      getCookieUrlFromDomain(process.env.FRONTEND_URL!)
+    ) {
+      throw new HttpException(
+        'This is the address of Postiz Cloud, not of a self-hosted instance. Go back and connect with your Postiz account',
+        HttpStatus.BAD_REQUEST
+      );
+    }
+
     // The MCP URL from Settings > Agents carries the API key:
     // <backend>/mcp/<key>
     const fromSettings = url.pathname.match(/^(.*?)\/mcp\/([^/]+)\/?$/);
-    const key =
-      apiKey?.trim() || (fromSettings && decodeURIComponent(fromSettings[2]));
+    let key = apiKey?.trim();
+    if (!key && fromSettings) {
+      try {
+        key = decodeURIComponent(fromSettings[2]);
+      } catch {
+        // a malformed % sequence, there is no key to read
+      }
+    }
     if (!key) {
       throw new HttpException(
         'Enter the API key of your Postiz instance',

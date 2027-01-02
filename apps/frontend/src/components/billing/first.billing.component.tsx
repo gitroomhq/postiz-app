@@ -229,11 +229,14 @@ export const FirstBillingComponent = () => {
             <AttachToFeedbackIcon />
             <DeveloperIconComponent />
             {/*<NotificationComponent />*/}
-            <div className="hover:text-newTextColor">
-              {user?.tier.current === 'FREE' && (
-                <LogoutComponent isIcon={true} />
-              )}
-            </div>
+            {user?.tier.current === 'FREE' && (
+              <>
+                <div className="w-[1px] h-[20px] bg-blockSeparator" />
+                <div className="hover:text-newTextColor">
+                  <LogoutComponent isShort={true} />
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>
@@ -254,6 +257,13 @@ export const FirstBillingComponent = () => {
               {t(
                 'billing_stripe_load_failed',
                 'The payment form could not be loaded. Please disable ad blockers or privacy extensions for this page and reload.'
+              )}
+            </div>
+          ) : !isLoading && data && !data.client_secret ? (
+            <div className="mt-[24px] p-[24px] rounded-[20px] border-[1.5px] border-newColColor text-[16px] font-[500]">
+              {t(
+                'billing_checkout_failed',
+                'The payment form could not be loaded. Please refresh the page, or contact support if it keeps happening.'
               )}
             </div>
           ) : !isLoading && data && stripe ? (

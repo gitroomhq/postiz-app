@@ -1,9 +1,13 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Role, ShortLinkPreference, SubscriptionTier } from '@prisma/client';
 import { Injectable } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { AuthService } from '@gitroom/helpers/auth/auth.service';
 import { CreateOrgUserDto } from '@gitroom/nestjs-libraries/dtos/auth/create.org.user.dto';
-import { makeId } from '@gitroom/nestjs-libraries/services/make.is';
+import {
+  DELETED_DATE,
+  makeId,
+} from '@gitroom/nestjs-libraries/services/make.is';
 import { makeSecureId } from '@gitroom/nestjs-libraries/services/make.secure.id';
 
 @Injectable()
@@ -11,7 +15,8 @@ export class OrganizationRepository {
   constructor(
     private _organization: PrismaRepository<'organization'>,
     private _userOrg: PrismaRepository<'userOrganization'>,
-    private _user: PrismaRepository<'user'>
+    private _user: PrismaRepository<'user'>,
+    private _oauthAuth: PrismaRepository<'oAuthAuthorization'>
   ) {}
 
   createMaxUser(id: string, name: string, saasName: string, email: string) {
@@ -75,11 +80,14 @@ export class OrganizationRepository {
     return this._organization.model.organization.count();
   }
 
+  // The org's owner (an invite only ever grants USER or ADMIN), so inviting a
+  // super admin into an org can't turn its API key into the super-admin API
   getSuperAdminUser(orgId: string) {
     return this._userOrg.model.userOrganization.findFirst({
       where: {
         organizationId: orgId,
         disabled: false,
+        role: Role.SUPERADMIN,
         user: {
           isSuperAdmin: true,
           deletedAt: null,
@@ -135,6 +143,10 @@ export class OrganizationRepository {
   }
 
   getImpersonateUser(name: string) {
+    // the older deleted accounts have a hashed email and name
+    const hash = (value: string) =>
+      createHash('md5').update(value).digest('hex');
+
     return this._userOrg.model.userOrganization.findMany({
       where: {
         OR: [
@@ -195,6 +207,21 @@ export class OrganizationRepository {
                     contains: name,
                   },
                 },
+                {
+                  deletedAt: { not: null },
+                  OR: [
+                    {
+                      email: {
+                        startsWith: `deleted_${hash(
+                          name.trim().toLowerCase()
+                        )}_`,
+                      },
+                    },
+                    {
+                      name: hash(name.trim()),
+                    },
+                  ],
+                },
               ],
             },
           },
@@ -242,6 +269,9 @@ export class OrganizationRepository {
       },
       data: {
         apiKey: AuthService.fixedEncryption(makeSecureId(20)),
+      },
+      select: {
+        id: true,
       },
     });
   }
@@ -450,6 +480,8 @@ export class OrganizationRepository {
       return false;
     }
 
+    await this.revokeOAuthAuthorizations(orgId, userId);
+
     const create = await this._userOrg.model.userOrganization.create({
       data: {
         role,
@@ -645,21 +677,11 @@ export class OrganizationRepository {
                 id: true,
                 sendSuccessEmails: true,
                 sendFailureEmails: true,
+                sendInfoEmails: true,
               },
             },
           },
         },
-      },
-    });
-  }
-
-  deleteOrganization(orgId: string) {
-    return this._organization.model.organization.update({
-      where: {
-        id: orgId,
-      },
-      data: {
-        deletedAt: new Date(),
       },
     });
   }
@@ -681,7 +703,36 @@ export class OrganizationRepository {
     });
   }
 
+  private revokeOAuthAuthorizations(orgId: string, userId: string) {
+    return this._oauthAuth.model.oAuthAuthorization.updateMany({
+      where: {
+        organizationId: orgId,
+        userId,
+        revokedAt: null,
+      },
+      data: {
+        revokedAt: new Date(),
+      },
+    });
+  }
+
+  // The role is overwritten too, the date tells when that already happened
+  getDeletedOrgsOfAccount(userId: string) {
+    return this._organization.model.organization.findMany({
+      where: {
+        deletedAt: { not: null },
+        OR: [
+          { users: { some: { userId, role: Role.SUPERADMIN } } },
+          { users: { some: { userId } }, createdAt: DELETED_DATE },
+        ],
+      },
+      select: { id: true },
+    });
+  }
+
   async deleteTeamMember(orgId: string, userId: string) {
+    await this.revokeOAuthAuthorizations(orgId, userId);
+
     return this._userOrg.model.userOrganization.delete({
       where: {
         userId_organizationId: {
@@ -717,6 +768,31 @@ export class OrganizationRepository {
     });
   }
 
+  getAutoLinkPreview(orgId: string) {
+    return this._organization.model.organization.findUnique({
+      where: {
+        id: orgId,
+      },
+      select: {
+        autoLinkPreview: true,
+      },
+    });
+  }
+
+  updateAutoLinkPreview(orgId: string, autoLinkPreview: boolean) {
+    return this._organization.model.organization.update({
+      where: {
+        id: orgId,
+      },
+      data: {
+        autoLinkPreview,
+      },
+      select: {
+        autoLinkPreview: true,
+      },
+    });
+  }
+
   updateShortlinkPreference(orgId: string, shortlink: ShortLinkPreference) {
     return this._organization.model.organization.update({
       where: {
@@ -724,6 +800,9 @@ export class OrganizationRepository {
       },
       data: {
         shortlink,
+      },
+      select: {
+        shortlink: true,
       },
     });
   }

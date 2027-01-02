@@ -55,8 +55,9 @@ export class NotificationService {
       try {
         await this._temporalService.client
           .getRawClient()
-          ?.workflow.signalWithStart('digestEmailWorkflow', {
-            workflowId: 'digest_email_workflow_' + orgId,
+          ?.workflow.signalWithStart('digestEmailWorkflowV2', {
+            // a new id, a signal to the old id reaches the running digestEmailWorkflow
+            workflowId: 'digest_email_workflow_v2_' + orgId,
             signal: 'email',
             signalArgs: [
               [
@@ -93,15 +94,15 @@ export class NotificationService {
   ) {
     const userOrg = await this._organizationRepository.getAllUsersOrgs(orgId);
     for (const user of userOrg?.users || []) {
-      // 'info' type is always sent regardless of preferences
-      if (type !== 'info') {
-        // Filter users based on their email preferences
-        if (type === 'success' && !user.user.sendSuccessEmails) {
-          continue;
-        }
-        if (type === 'fail' && !user.user.sendFailureEmails) {
-          continue;
-        }
+      // Filter users based on their email preferences
+      if (type === 'success' && !user.user.sendSuccessEmails) {
+        continue;
+      }
+      if (type === 'fail' && !user.user.sendFailureEmails) {
+        continue;
+      }
+      if (type === 'info' && !user.user.sendInfoEmails) {
+        continue;
       }
       await this.sendEmail(user.user.email, subject, message);
     }

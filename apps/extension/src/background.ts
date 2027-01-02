@@ -2,18 +2,41 @@ import { ExtensionRequest, GetCookiesResponse, ProviderInfo, StoredRefreshEntry 
 import { getAllProviders, getProvider } from './providers/provider.registry';
 import { CookieProvider } from './providers/cookie-provider.interface';
 
-const EXTENSION_VERSION = '2.0.0';
+const EXTENSION_VERSION = '2.0.1';
 const REFRESH_ALARM_NAME = 'cookie-refresh';
 const STORAGE_KEY = 'refreshEntries';
 
-const ALLOWED_ORIGIN_PATTERNS = [
-  /^https?:\/\/localhost(:\d+)?$/,
-  /^https?:\/\/([a-z0-9-]+\.)*postiz\.com$/,
+// The Postiz web apps the extension answers, each with the API it sends the
+// refreshed cookies to: a page of another site (or of another postiz.com
+// subdomain) can't read the cookies, nor have them sent to its own server.
+// localhost is for self-hosted and local installs, so whatever runs on the
+// user's own machine is trusted like before
+const ALLOWED_APPS = [
+  {
+    origin: /^https?:\/\/localhost(:\d+)?$/,
+    backend: /^https?:\/\/localhost(:\d+)?(\/[^?#]*)?$/,
+  },
+  {
+    origin: /^https:\/\/platform\.postiz\.com$/,
+    backend: /^https:\/\/api\.postiz\.com\/?$/,
+  },
 ];
 
-function isOriginAllowed(origin: string | undefined): boolean {
-  if (!origin) return false;
-  return ALLOWED_ORIGIN_PATTERNS.some((pattern) => pattern.test(origin));
+type AllowedApp = (typeof ALLOWED_APPS)[number];
+
+function findApp(origin: string | undefined): AllowedApp | undefined {
+  if (!origin) return undefined;
+  return ALLOWED_APPS.find((app) => app.origin.test(origin));
+}
+
+function isBackendAllowed(
+  backendUrl: unknown,
+  apps: AllowedApp[] = ALLOWED_APPS
+): boolean {
+  return (
+    typeof backendUrl === 'string' &&
+    apps.some((app) => app.backend.test(backendUrl))
+  );
 }
 
 async function extractCookies(provider: CookieProvider): Promise<GetCookiesResponse> {
@@ -81,6 +104,9 @@ async function refreshAllCookies(): Promise<void> {
       const provider = getProvider(entry.provider);
       if (!provider) continue;
 
+      // an entry stored by an older version can point anywhere
+      if (!isBackendAllowed(entry.backendUrl)) continue;
+
       const cookieResult = await extractCookies(provider);
       if (!cookieResult.success) continue;
 
@@ -122,8 +148,10 @@ chrome.runtime.onMessageExternal.addListener(
     sender: chrome.runtime.MessageSender,
     sendResponse: (response: unknown) => void
   ) => {
-    const origin = sender.origin ?? sender.url;
-    if (!isOriginAllowed(origin)) {
+    const origin =
+      sender.origin ?? (sender.url ? new URL(sender.url).origin : undefined);
+    const app = findApp(origin);
+    if (!app) {
       sendResponse({ error: 'Unauthorized origin' });
       return true;
     }
@@ -171,6 +199,11 @@ chrome.runtime.onMessageExternal.addListener(
       }
 
       case 'STORE_REFRESH_TOKEN': {
+        if (!isBackendAllowed(message.backendUrl, [app])) {
+          sendResponse({ success: false });
+          break;
+        }
+
         (async () => {
           const entries = await getStoredEntries();
           entries[message.integrationId] = {

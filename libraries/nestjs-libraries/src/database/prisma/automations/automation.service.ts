@@ -99,6 +99,21 @@ export class AutomationService {
       : [];
   }
 
+  // the same without what only the dashboard and the engine need
+  getPublicAutomationTypes() {
+    return this.getAutomationTypes().map((type) => ({
+      identifier: type.identifier,
+      name: type.name.split('\n')[0],
+      actions: type.actions.map((action) => ({
+        type: action.type,
+        title: action.title,
+        description: action.description,
+        maxLength: action.maxLength,
+        linksClickable: action.linksClickable,
+      })),
+    }));
+  }
+
   // the automation actions the permissions of a channel allow, a channel
   // connected before automations must be reconnected to get them
   channelActions(
@@ -246,7 +261,8 @@ export class AutomationService {
       );
     }
 
-    const name = (body.name || '').trim();
+    // the database refuses a NUL character
+    const name = storableText(body.name, 100).trim();
     if (!name) {
       throw new HttpException('Name is required', 400);
     }
@@ -260,7 +276,9 @@ export class AutomationService {
       reply: clean(body.reply),
       dm: clean(body.dm),
     };
-    const channels = [...new Set(clean(body.channels))];
+    const channels = [
+      ...new Set(clean(body.channels).map((id) => storableText(id, 100))),
+    ];
 
     if (data.trigger.match !== 'any' && !data.trigger.keywords.length) {
       throw new HttpException('Add at least one keyword', 400);
@@ -322,6 +340,41 @@ export class AutomationService {
     this.subscribePlatformSoon(orgId, body.platform).catch(() => {});
 
     return saved;
+  }
+
+  // Only the passed fields of an existing automation change, and its status
+  // with "activated": a pause alone saves nothing else, so it works without
+  // the plan, like in the dashboard
+  async changeAutomation(
+    orgId: string,
+    id: string,
+    changes: Partial<AutomationDto>
+  ) {
+    const existing = await this.getAutomation(orgId, id);
+    const { activated, ...fields } = changes;
+
+    if (Object.values(fields).some((value) => value !== undefined)) {
+      await this.createOrUpdateAutomation(
+        orgId,
+        {
+          name: fields.name ?? existing.name,
+          platform: existing.platform,
+          trigger: fields.trigger
+            ? { ...existing.trigger, ...fields.trigger }
+            : existing.trigger,
+          reply: fields.reply ?? existing.reply,
+          dm: fields.dm ?? existing.dm,
+          channels: fields.channels ?? existing.channels,
+        },
+        id
+      );
+    }
+
+    if (activated !== undefined && activated !== existing.activated) {
+      await this.changeActivation(orgId, id, activated);
+    }
+
+    return { id };
   }
 
   async changeActivation(orgId: string, id: string, status: boolean) {
@@ -974,7 +1027,13 @@ export class AutomationService {
       /** not json **/
     }
 
-    return String(reason || 'Unknown error').slice(0, 400) || 'Unknown error';
+    // the platform can repeat the token it was sent in its error, the reason
+    // is shown to the team and sent by email
+    return (
+      String(reason || 'Unknown error')
+        .replace(/[A-Za-z0-9_\-|.]{30,}/g, '[hidden]')
+        .slice(0, 400) || 'Unknown error'
+    );
   }
 
   // one notification a day for the same problem, a failing channel fails

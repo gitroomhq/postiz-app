@@ -1,7 +1,10 @@
 'use client';
 
 import React, { FC, useCallback, useEffect, useRef, useState } from 'react';
-import { Web3ProviderInterface } from '@gitroom/frontend/components/launches/web3/web3.provider.interface';
+import {
+  Web3ProviderInterface,
+  Web3ReconnectInterface,
+} from '@gitroom/frontend/components/launches/web3/web3.provider.interface';
 import { useFetch } from '@gitroom/helpers/utils/custom.fetch';
 import { timer } from '@gitroom/helpers/utils/timer';
 import { Input } from '@gitroom/react/form/input';
@@ -10,16 +13,51 @@ import copy from 'copy-to-clipboard';
 import { useToaster } from '@gitroom/react/toaster/toaster';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
 
+const MoltbookApiKey: FC<{
+  button: string;
+  onSubmit: (apiKey: string) => void;
+  loading?: boolean;
+}> = (props) => {
+  const { button, onSubmit, loading } = props;
+  const [apiKey, setApiKey] = useState('');
+  const t = useT();
+
+  return (
+    <>
+      <Input
+        label={t('label_api_key', 'API Key')}
+        value={apiKey}
+        name="apiKey"
+        type="password"
+        autoComplete="off"
+        disableForm={true}
+        onChange={(e) => setApiKey(e.target.value)}
+      />
+      <Button
+        className="w-full"
+        disabled={!apiKey.trim()}
+        loading={loading}
+        onClick={() => onSubmit(apiKey.trim())}
+      >
+        {button}
+      </Button>
+    </>
+  );
+};
+
 export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
   const { onComplete, nonce } = props;
   const fetch = useFetch();
   const stop = useRef(false);
-  const [step, setStep] = useState<'init' | 'registering' | 'waiting' | 'error'>('init');
+  const [step, setStep] = useState<
+    'init' | 'registering' | 'waiting' | 'error' | 'key'
+  >('init');
   const [agentName, setAgentName] = useState('');
   const [agentDescription, setAgentDescription] = useState('');
   const [claimUrl, setClaimUrl] = useState('');
   const [apiKey, setApiKey] = useState('');
   const [error, setError] = useState('');
+  const [checking, setChecking] = useState(false);
   const toaster = useToaster();
   const t = useT();
 
@@ -80,6 +118,32 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
     }
   };
 
+  const connectWithKey = async (key: string) => {
+    setChecking(true);
+    try {
+      const response = await fetch(
+        `/integrations/moltbook/status?apiKey=${encodeURIComponent(key)}`
+      );
+      const data = await response.json();
+
+      if (data.claimed) {
+        onComplete(key, nonce);
+        return;
+      }
+    } catch (err) {
+      // shown as a key that could not be used
+    }
+
+    setChecking(false);
+    toaster.show(
+      t(
+        'moltbook_api_key_not_usable',
+        'This API key is not valid, or its agent is not claimed yet'
+      ),
+      'warning'
+    );
+  };
+
   const copyClaimUrl = useCallback(() => {
     copy(claimUrl);
     toaster.show('Claim URL copied to clipboard', 'success');
@@ -118,8 +182,36 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
             <Button className="w-full" onClick={register}>
               {t('register_agent', 'Register Agent')}
             </Button>
+            <div
+              className="text-center cursor-pointer text-sm underline"
+              onClick={() => setStep('key')}
+            >
+              {t('moltbook_have_api_key', 'I already have an API key')}
+            </div>
           </div>
         </>
+      )}
+
+      {step === 'key' && (
+        <div className="w-full flex flex-col gap-[12px]">
+          <div>
+            {t(
+              'moltbook_api_key_description',
+              'Enter the API key of your claimed Moltbook agent.'
+            )}
+          </div>
+          <MoltbookApiKey
+            button={t('connect', 'Connect')}
+            onSubmit={connectWithKey}
+            loading={checking}
+          />
+          <div
+            className="text-center cursor-pointer text-sm underline"
+            onClick={() => setStep('init')}
+          >
+            {t('back', 'Back')}
+          </div>
+        </div>
       )}
 
       {step === 'registering' && (
@@ -169,6 +261,27 @@ export const MoltbookProvider: FC<Web3ProviderInterface> = (props) => {
           </Button>
         </div>
       )}
+    </div>
+  );
+};
+
+export const MoltbookReconnect: FC<Web3ReconnectInterface> = (props) => {
+  const { onComplete, nonce, account } = props;
+  const t = useT();
+
+  return (
+    <div className="flex flex-col gap-[12px] pt-[16px]">
+      <div>
+        {t(
+          'moltbook_reconnect_description',
+          'Enter the current API key of {{account}}. You can generate a new one in the Moltbook owner dashboard.',
+          { account, interpolation: { escapeValue: false } }
+        )}
+      </div>
+      <MoltbookApiKey
+        button={t('reconnect', 'Reconnect')}
+        onSubmit={(apiKey) => onComplete(apiKey, nonce)}
+      />
     </div>
   );
 };

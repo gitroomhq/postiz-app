@@ -20,7 +20,6 @@ import { TikTokDto } from '@gitroom/nestjs-libraries/dtos/posts/providers-settin
 import { timer } from '@gitroom/helpers/utils/timer';
 import { setHeartbeatDetails } from '@gitroom/nestjs-libraries/temporal/temporal.heartbeat';
 import { hasExtension } from '@gitroom/helpers/utils/has.extension';
-import { createReadStream } from 'fs';
 import { getSsrfSafeDispatcher } from '@gitroom/nestjs-libraries/dtos/webhooks/ssrf.safe.dispatcher';
 import { Integration } from '@prisma/client';
 import { Rules } from '@gitroom/nestjs-libraries/chat/rules.description.decorator';
@@ -766,10 +765,10 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
       return { body: response.body, release: () => controller.abort() };
     }
 
-    const stream = createReadStream(
-      this.localMediaPath(path, 'tiktok-error-upload'),
-      { start, end }
-    );
+    const stream = await this.localMediaStream(path, 'tiktok-error-upload', {
+      start,
+      end,
+    });
     return { body: stream, release: () => stream.destroy() };
   }
 
@@ -1284,16 +1283,14 @@ export class TiktokProvider extends SocialAbstract implements SocialProvider {
         }
       )
     ).text();
-    const { post, publicPostId } = this.parsePublishStatus(raw);
-
-    if (draft && post?.data?.status === 'FAILED') {
-      // an inbox item TikTok confirmed and then failed - the only trace of it
-      console.log(`TikTok inbox upload ${publishId} failed later: ${raw}`);
-    }
+    const { publicPostId } = this.parsePublishStatus(raw);
 
     if (!publicPostId) {
       // a draft with no public post (not published yet, or published as
       // non-public) keeps opening the inbox instead of asking to retry
+      if (draft) {
+        console.log(`TikTok inbox upload ${publishId} status: ${raw}`);
+      }
       return draft ? undefined : { pending: true as const };
     }
 

@@ -1,7 +1,9 @@
 import { PrismaRepository } from '@gitroom/nestjs-libraries/database/prisma/prisma.service';
 import { Injectable } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
+import { createHash } from 'crypto';
 import { AutomationRunStatus } from '@prisma/client';
+import { makeDeleted } from '@gitroom/nestjs-libraries/services/make.is';
 
 // What a commenter wrote, stored safely: postgres text can't hold a NUL, and
 // a cut in the middle of an emoji leaves half of it, which the database
@@ -17,6 +19,8 @@ export const storableText = (value: any, max: number) =>
   )
     .slice(0, max)
     .join('');
+
+const hash = (value: string) => createHash('md5').update(value).digest('hex');
 
 @Injectable()
 export class AutomationRepository {
@@ -549,11 +553,97 @@ export class AutomationRepository {
     });
   }
 
+  // Kept after the channel's account is deleted, so the account id is hashed
   optOut(platform: string, accountId: string, senderId: string) {
     return this._automationOptOut.model.automationOptOut.createMany({
-      data: [{ platform, accountId, senderId }],
+      data: [
+        {
+          platform,
+          accountId: hash(accountId),
+          senderId,
+        },
+      ],
       skipDuplicates: true,
     });
+  }
+
+  // The older ones of a deleted account's channels, the writes run in the
+  // transaction that deletes it
+  async hashOptOuts(accountIds: string[]) {
+    const optOuts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        where: {
+          accountId: {
+            in: [...accountIds, ...accountIds.map(hash)],
+          },
+        },
+      });
+
+    return optOuts
+      .filter((p) => accountIds.includes(p.accountId))
+      .map(({ id, platform, accountId, senderId }) =>
+        this._automationOptOut.model.automationOptOut.updateMany({
+          // an admin purge can have overwritten it in the meantime
+          where: { id, accountId },
+          data: {
+            // the person answered STOP again since, unique for the account
+            accountId: optOuts.some(
+              (p) =>
+                p.platform === platform &&
+                p.accountId === hash(accountId) &&
+                p.senderId === senderId
+            )
+              ? makeDeleted()
+              : hash(accountId),
+          },
+        })
+      );
+  }
+
+  // The same when only the md5 of the ids is left, for accounts deleted before
+  async hashOptOutsOfDeleted(hashed: string[]) {
+    const accounts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        select: { accountId: true },
+        distinct: ['accountId'],
+      });
+
+    return this.hashOptOuts(
+      accounts
+        .map((p) => p.accountId)
+        .filter((accountId) => hashed.includes(hash(accountId)))
+    );
+  }
+
+  // Nothing finds them after it. The accountIds can be md5 already, and so can
+  // the ones of the STOPs
+  async overwriteOptOuts(accountIds: string[]) {
+    const ids = [...accountIds, ...accountIds.map(hash)];
+    const accounts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        select: { accountId: true },
+        distinct: ['accountId'],
+      });
+
+    const optOuts =
+      await this._automationOptOut.model.automationOptOut.findMany({
+        where: {
+          accountId: {
+            in: accounts
+              .map((p) => p.accountId)
+              .filter((p) => ids.includes(p) || ids.includes(hash(p))),
+          },
+        },
+        select: { id: true },
+      });
+
+    return optOuts.map(({ id }) =>
+      this._automationOptOut.model.automationOptOut.update({
+        where: { id },
+        data: { accountId: makeDeleted() },
+        select: { id: true },
+      })
+    );
   }
 
   isOptedOut(platforms: string[], accountId: string, senderIds: string[]) {
@@ -562,7 +652,10 @@ export class AutomationRepository {
         platform: {
           in: platforms,
         },
-        accountId,
+        // the older ones have the raw id
+        accountId: {
+          in: [accountId, hash(accountId)],
+        },
         senderId: {
           in: senderIds,
         },

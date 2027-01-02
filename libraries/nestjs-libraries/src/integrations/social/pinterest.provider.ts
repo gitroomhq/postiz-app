@@ -275,7 +275,16 @@ export class PinterestProvider
     };
   }
 
-  @Tool({ description: 'List of boards', dataSchema: [] })
+  @Tool({
+    description: 'List of boards',
+    dataSchema: [],
+    mcp: {
+      title: 'List Boards',
+      name: 'boardsList',
+      description:
+        'List the Pinterest boards of the user a pin can be saved to',
+    },
+  })
   async boards(accessToken: string) {
     const { items } = await (
       await fetch('https://api.pinterest.com/v5/boards?page_size=250', {

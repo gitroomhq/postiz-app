@@ -30,11 +30,19 @@ import { GeneratorComponent } from './generator/generator';
 import { useVariables } from '@gitroom/react/helpers/variable.context';
 import { NewPost } from '@gitroom/frontend/components/launches/new.post';
 import { useT } from '@gitroom/react/translation/get.transation.service.client';
+import {
+  ReconnectFeature,
+  suggestedFeatures,
+  useReconnectSuggested,
+} from '@gitroom/frontend/components/launches/reconnect.suggested';
+import { web3List } from '@gitroom/frontend/components/launches/web3/web3.list';
 import { useIntegrationList } from '@gitroom/frontend/components/launches/helpers/use.integration.list';
 import useCookie from 'react-use-cookie';
 import { Onboarding } from '@gitroom/frontend/components/onboarding/onboarding';
 import { ChannelsAfterPayment } from '@gitroom/frontend/components/layout/check.payment';
 import { HubspotInstalled } from '@gitroom/frontend/components/launches/hubspot.installed';
+import { ChannelReconnected } from '@gitroom/frontend/components/launches/channel.reconnected';
+import { ReviewAskBanner } from '@gitroom/frontend/components/launches/review.ask.banner';
 import { useModals } from '@gitroom/frontend/components/layout/new-modal';
 import { Input } from '@gitroom/react/form/input';
 import { Button } from '@gitroom/react/form/button';
@@ -333,6 +341,7 @@ export const MenuComponent: FC<
       changeProfilePicture: boolean;
       changeNickName: boolean;
       refreshNeeded?: boolean;
+      missingFeatures?: ReconnectFeature[];
     };
   }
 > = (props) => {
@@ -347,6 +356,7 @@ export const MenuComponent: FC<
   } = props;
   const user = useUser();
   const t = useT();
+  const reconnectSuggested = useReconnectSuggested('calendar');
   const [collected, drag, dragPreview] = useDrag(() => ({
     type: 'menu',
     item: {
@@ -400,6 +410,19 @@ export const MenuComponent: FC<
               !
             </div>
             <div className="bg-primary/60 w-[39px] h-[46px] start-0 top-0 absolute rounded-full z-[199]" />
+          </div>
+        )}
+        {!!suggestedFeatures('calendar', integration).length && (
+          <div
+            className="bg-amber-600 text-white font-bold w-[15px] h-[15px] rounded-full -start-[7px] top-[5px] absolute z-[200] text-[10px] flex justify-center items-center cursor-pointer"
+            data-tooltip-id="tooltip"
+            data-tooltip-content={t(
+              'reconnect_suggested',
+              'Reconnect suggested, click to see why.'
+            )}
+            onClick={reconnectSuggested(integration)}
+          >
+            ↻
           </div>
         )}
         <ImageWithFallback
@@ -605,6 +628,35 @@ export const LaunchesComponent = () => {
             }
           )
         ).json();
+
+        const Web3Reconnect = web3List.find(
+          (item) => item.identifier === integration.identifier
+        )?.reconnect;
+        if (Web3Reconnect) {
+          modal.openModal({
+            title: t('reconnect_suggested_title', 'Reconnect {{name}}', {
+              name: integration.name,
+              interpolation: { escapeValue: false },
+            }),
+            withCloseButton: true,
+            classNames: {
+              modal: 'md',
+            },
+            children: (
+              <Web3Reconnect
+                account={integration.internalId}
+                nonce={url}
+                onComplete={(code, state) => {
+                  window.location.href = `/integrations/social/${
+                    integration.identifier
+                  }?code=${encodeURIComponent(code)}&state=${state}`;
+                }}
+              />
+            ),
+          });
+          return;
+        }
+
         window.location.href = url;
       },
     []
@@ -651,6 +703,11 @@ export const LaunchesComponent = () => {
       <Onboarding />
       <ChannelsAfterPayment integrations={integrations} />
       <HubspotInstalled />
+      <ChannelReconnected
+        integrations={integrations}
+        canEnable={user?.totalChannels! > totalNonDisabledChannels}
+        update={update}
+      />
       <CalendarWeekProvider integrations={sortedIntegrations}>
         {channelsOpen && (
           <div
@@ -812,6 +869,7 @@ export const LaunchesComponent = () => {
               </div>
             )}
           </div>
+          <ReviewAskBanner />
           <Filters />
           <div className="flex-1 flex">
             <Calendar />

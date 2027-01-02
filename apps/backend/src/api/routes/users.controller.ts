@@ -26,8 +26,10 @@ import { UsersService } from '@gitroom/nestjs-libraries/database/prisma/users/us
 import { UserDetailDto } from '@gitroom/nestjs-libraries/dtos/users/user.details.dto';
 import { EmailNotificationsDto } from '@gitroom/nestjs-libraries/dtos/users/email-notifications.dto';
 import { TimezoneDto } from '@gitroom/nestjs-libraries/dtos/users/timezone.dto';
+import { ReviewAskDto } from '@gitroom/nestjs-libraries/dtos/users/review-ask.dto';
 import { HttpForbiddenException } from '@gitroom/nestjs-libraries/services/exception.filter';
 import { RealIP } from 'nestjs-real-ip';
+import { isEmail } from 'class-validator';
 import { UserAgent } from '@gitroom/nestjs-libraries/user/user.agent';
 import { TrackEnum } from '@gitroom/nestjs-libraries/user/track.enum';
 import { TrackService } from '@gitroom/nestjs-libraries/track/track.service';
@@ -58,11 +60,16 @@ export class UsersController {
       throw new HttpException('Chatbase SSO is not configured', 400);
     }
 
+    // @ts-ignore
+    const role = organization?.users?.[0]?.role;
+    const canSeeBilling =
+      !!user.isSuperAdmin || role === 'ADMIN' || role === 'SUPERADMIN';
+
     const token = sign(
       {
         user_id: organization.id,
         email: user.email,
-        ...(organization.paymentId
+        ...(canSeeBilling && organization.paymentId
           ? {
               stripe_accounts: [
                 {
@@ -95,6 +102,7 @@ export class UsersController {
     return {
       ...user,
       orgId: organization.id,
+      orgName: organization.name,
       totalChannels: !process.env.STRIPE_PUBLISHABLE_KEY
         ? 10000
         : // @ts-ignore
@@ -117,13 +125,14 @@ export class UsersController {
       // ADS_ENABLED and ADS_ORGANIZATIONS: hidden until the ad platforms
       // approve the permissions
       ads: adsEnabledForOrganization(organization.id),
-      publicApi:
+      publicApi: (await this._orgService.canSeeApiKey(
+        organization.id,
+        !!user.isSuperAdmin,
         // @ts-ignore
-        organization?.users[0]?.role === 'SUPERADMIN' ||
-        // @ts-ignore
-        organization?.users[0]?.role === 'ADMIN'
-          ? organization?.apiKey
-          : '',
+        organization?.users[0]?.role
+      ))
+        ? organization?.apiKey
+        : '',
     };
   }
 
@@ -183,14 +192,17 @@ export class UsersController {
 
     // `user` is the impersonated account, so the admin id comes from the token.
     // Require an active impersonation session and never allow the admin's own
-    // account in the swap — either would trade away the admin's login.
+    // account in the swap — either would trade away the admin's login. A
+    // deleted account never gets a login back.
     const adminId = this.getRequestUserId(req);
     if (
       !id ||
       !adminId ||
       id === user.id ||
       adminId === user.id ||
-      adminId === id
+      adminId === id ||
+      user.deletedAt ||
+      (await this._userService.isAccountDeleted(id))
     ) {
       throw new HttpException('Invalid user to switch to', 400);
     }
@@ -206,9 +218,43 @@ export class UsersController {
     return { success: true };
   }
 
+  @Post('/purge')
+  async purgeDeletedAccount(
+    @GetUserFromRequest() user: User,
+    @Body('id') id: string,
+    @Body('safetyNets') safetyNets: boolean,
+    @Req() req: Request
+  ) {
+    if (!user.isSuperAdmin) {
+      throw new HttpException('Unauthorized', 400);
+    }
+
+    // `user` is the impersonated account, another tab can have changed it
+    if (id !== user.id) {
+      throw new HttpException(
+        'You are impersonating another account now, reload the page',
+        400
+      );
+    }
+
+    if (!user.deletedAt) {
+      throw new HttpException('This account is not deleted', 400);
+    }
+
+    console.log(
+      `Purge of account ${user.id} requested by admin ${this.getRequestUserId(
+        req
+      )}, safety nets included: ${safetyNets === true}`
+    );
+    await this._authService.purgeDeletedAccount(user.id, safetyNets === true);
+
+    return { success: true };
+  }
+
   private getRequestUserId(req: Request): string | null {
     try {
-      const auth = (req.headers.auth as string) || req.cookies?.auth;
+      // the same token the auth middleware signed the request in with
+      const auth = req.cookies?.auth || (req.headers.auth as string);
       const payload = AuthChecker.verifyJWT(auth) as { id?: string } | null;
       return payload?.id || null;
     } catch {
@@ -235,6 +281,19 @@ export class UsersController {
     @Body() body: EmailNotificationsDto
   ) {
     return this._userService.updateEmailNotifications(user.id, body);
+  }
+
+  @Get('/review-ask')
+  async getReviewAsk(@GetUserFromRequest() user: User) {
+    return this._userService.getReviewAsk(user.id);
+  }
+
+  @Post('/review-ask')
+  async setReviewAsk(
+    @GetUserFromRequest() user: User,
+    @Body() body: ReviewAskDto
+  ) {
+    return this._userService.setReviewAsk(user.id, body);
   }
 
   @Post('/timezone')
@@ -346,27 +405,34 @@ export class UsersController {
       );
     }
 
-    // Cancel billing before scrubbing the account — once the account is
-    // deleted there is no way to retry a failed cancellation
-    const ownedOrgs = await this._userService.getOrgsToDeleteForAccount(
-      user.id
-    );
-
-    for (const org of ownedOrgs) {
-      try {
-        await this._paymentService.cancelAllSubscriptions(org.id);
-      } catch (err) {
-        console.log(err);
-        throw new HttpException(
-          'Could not cancel your subscription, please try again or contact support',
-          400
-        );
-      }
-    }
-
-    await this._userService.deleteAccount(user.id);
+    await this._authService.cancelBillingAndDeleteAccount(user.id);
 
     return this.logout(response);
+  }
+
+  @Post('/impersonate/send-deletion-link')
+  async sendDeletionLink(
+    @GetUserFromRequest() user: User,
+    @Body('id') id: string,
+    @Req() req: Request
+  ) {
+    const impersonate = req.cookies.impersonate || req.headers.impersonate;
+    const adminId = this.getRequestUserId(req);
+    if (
+      !user.isSuperAdmin ||
+      !impersonate ||
+      !adminId ||
+      adminId === user.id ||
+      id !== user.id
+    ) {
+      throw new HttpException('Unauthorized', 400);
+    }
+
+    if (!isEmail(user.email)) {
+      throw new HttpException('This user has no email address', 400);
+    }
+
+    await this._authService.sendDeletionLink(user);
   }
 
   @Post('/logout')

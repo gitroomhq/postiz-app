@@ -4,14 +4,21 @@ import { z } from 'zod';
 import { Injectable } from '@nestjs/common';
 import { PostsService } from '@gitroom/nestjs-libraries/database/prisma/posts/posts.service';
 import { checkAuth } from '@gitroom/nestjs-libraries/chat/auth.context';
+import type { SocialPlatform } from '@gitroom/nestjs-libraries/integrations/integration.manager';
+import { ANALYTICS_WIDGET_URI } from '@gitroom/nestjs-libraries/chat/ui/analytics.widget';
+import dayjs from 'dayjs';
+import utc from 'dayjs/plugin/utc';
+
+dayjs.extend(utc);
 
 @Injectable()
 export class PostAnalyticsTool implements AgentToolInterface {
   constructor(private _postsService: PostsService) {}
   name = 'postAnalyticsTool';
+  perPlatform = true;
   optionalOnSelfHosted = true;
 
-  run() {
+  run(platform?: SocialPlatform) {
     return createTool({
       id: 'postAnalyticsTool',
       mcp: {
@@ -22,8 +29,19 @@ export class PostAnalyticsTool implements AgentToolInterface {
           idempotentHint: true,
           openWorldHint: true,
         },
+        // apps that support MCP Apps show the metrics as tiles and a chart
+        _meta: {
+          ui: {
+            resourceUri: ANALYTICS_WIDGET_URI,
+          },
+        },
       },
-      description: `
+      description: platform
+        ? `Returns the analytics of one published ${platform.name} post, for example views, likes and comments, by the "id" of the post. A post created for several channels has a separate id on each channel.
+Each metric has a "label" and a list of data points.
+An empty list means the post was not published yet, has no analytics for this period, or the channel has to be reconnected.
+If the post is not found, or is published but Postiz does not know its id on ${platform.name}, the result contains output.errors.`
+        : `
 Get the analytics of one published post, for example views, likes and comments (the same data as the "Post Analytics" API endpoint).
 Find the post first (list your posts) and pass its "id" here - a post created for several channels has a separate id on each channel.
 The metrics differ per platform - each one has a "label" and a list of data points.
@@ -106,6 +124,18 @@ If the post is published but Postiz does not know its id on the platform, the re
                 ),
               })
             ),
+            post: z
+              .object({
+                publishDate: z.string().describe('UTC time'),
+                content: z.string(),
+                platform: z.string(),
+                integrationName: z.string(),
+                previewUrl: z
+                  .string()
+                  .describe('A link the user can open to see the post'),
+              })
+              .optional()
+              .describe('The post the analytics are for'),
           })
           .or(z.object({ errors: z.string() })),
       }),
@@ -115,11 +145,25 @@ If the post is published but Postiz does not know its id on the platform, the re
           (context?.requestContext as any)?.get('organization') as string
         ).id;
 
-        const analytics = await this._postsService.checkPostAnalytics(
-          organizationId,
-          inputData.id,
-          inputData.days || 7
-        );
+        if (
+          platform &&
+          !(await this._postsService.isPostOfProviders(
+            organizationId,
+            inputData.id,
+            platform.providers
+          ))
+        ) {
+          return { output: { errors: 'Post not found' } };
+        }
+
+        const [analytics, post] = await Promise.all([
+          this._postsService.checkPostAnalytics(
+            organizationId,
+            inputData.id,
+            inputData.days || 7
+          ),
+          this._postsService.getPostById(inputData.id, organizationId),
+        ]);
 
         if (!Array.isArray(analytics)) {
           return {
@@ -165,6 +209,21 @@ If the post is published but Postiz does not know its id on the platform, the re
                 date: String(d.date),
               })),
             })),
+            // the fields postsListTool gives, for the analytics widget to show
+            // which post it is
+            ...(post
+              ? {
+                  post: {
+                    publishDate: dayjs(post.publishDate)
+                      .utc()
+                      .format('YYYY-MM-DDTHH:mm:ss'),
+                    content: post.content || '',
+                    platform: post.integration?.providerIdentifier || '',
+                    integrationName: post.integration?.name || '',
+                    previewUrl: `${process.env.FRONTEND_URL}/p/${post.id}?share=true`,
+                  },
+                }
+              : {}),
           },
         };
       },

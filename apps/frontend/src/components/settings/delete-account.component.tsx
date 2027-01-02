@@ -33,16 +33,11 @@ export const useDeleteAccountInfo = () => {
   });
 };
 
-const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
+// The page of a deletion link has the info without signing in
+export const useDeleteAccountConfirm = () => {
   const t = useT();
-  const fetch = useFetch();
-  const toaster = useToaster();
-  const { isSecured } = useVariables();
-  const [loading, setLoading] = useState(false);
-  const { mutate } = useDeleteAccountInfo();
 
-  const deleteAccount = useCallback(async () => {
-    const info = await mutate();
+  return useCallback((info?: Partial<DeleteAccountInfo>) => {
     const message =
       info?.hasSubscription && info?.hasAdditionalMembers
         ? t(
@@ -64,12 +59,30 @@ const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
             'Your account, organizations, channels and posts will be deleted. This action cannot be undone, are you sure?'
           );
 
-    if (
-      !(await deleteDialog(
-        message,
-        t('yes_delete_my_account', 'Yes, delete my account')
-      ))
-    ) {
+    return deleteDialog(
+      message,
+      t('yes_delete_my_account', 'Yes, delete my account')
+    );
+  }, []);
+};
+
+export const useConfirmDeleteAccount = () => {
+  const { mutate } = useDeleteAccountInfo();
+  const confirm = useDeleteAccountConfirm();
+
+  return useCallback(async () => confirm(await mutate()), [confirm]);
+};
+
+const DeleteAccountComponent: FC<{ isLink?: boolean }> = ({ isLink }) => {
+  const t = useT();
+  const fetch = useFetch();
+  const toaster = useToaster();
+  const { isSecured } = useVariables();
+  const [loading, setLoading] = useState(false);
+  const confirmDelete = useConfirmDeleteAccount();
+
+  const deleteAccount = useCallback(async () => {
+    if (!(await confirmDelete())) {
       return;
     }
 

@@ -4,7 +4,7 @@
   "app_info": {
     "display_name": "Postiz",
     "subtitle": "Schedule Social Media Posts",
-    "description": "Postiz helps users manage social media publishing from ChatGPT.  Users can:\n- Schedule social media posts to 28+ platforms including X, LinkedIn, LinkedIn Pages, Instagram, Facebook, Threads, YouTube, TikTok, Reddit, Pinterest, Bluesky, Mastodon, Google My Business, Discord, Slack, Telegram, Twitch, Kick, Lemmy, Farcaster, Nostr, VK, MeWe, Tumblr, Skool, Whop, Moltbook, Dribbble, Medium, Dev.to, Hashnode, WordPress, and ListMonk\n- List connected channels and groups\n- Get a link to connect a new channel\n- Inspect platform requirements\n- Upload or generate media\n- Turn long YouTube videos into short clips\n- Create drafts or scheduled posts\n- Update provider settings\n- Replace the attachments of a draft or scheduled post\n- Review upcoming posts\n- Delete posts.",
+    "description": "Postiz helps users manage social media publishing from ChatGPT.  Users can:\n- Schedule social media posts to 28+ platforms including X, LinkedIn, LinkedIn Pages, Instagram, Facebook, Threads, YouTube, TikTok, Reddit, Pinterest, Bluesky, Mastodon, Google My Business, Discord, Slack, Telegram, Twitch, Kick, Lemmy, Farcaster, Nostr, VK, MeWe, Tumblr, Skool, Whop, Moltbook, Dribbble, Medium, Dev.to, Hashnode, WordPress, and ListMonk\n- List connected channels and groups\n- Get a link to connect a new channel\n- Inspect platform requirements\n- Upload or generate media\n- Turn long videos from the media library into short clips\n- Create drafts or scheduled posts\n- Update provider settings\n- Replace the attachments of a draft or scheduled post\n- Review upcoming posts\n- Delete posts.",
     "category": "PRODUCTIVITY"
   },
   "tools": {
@@ -114,6 +114,18 @@
         "read_only_justification": "Replaces the attachments of an existing draft or scheduled post.",
         "open_world_justification": "Only updates the attachments stored on an unpublished Postiz post and does not reach any external or publicly visible system.",
         "destructive_justification": "Overwrites the existing attachments of an unpublished draft or scheduled post, which changes what it will be published with; it does not delete posts or media files, change content, settings or dates, or publish immediately."
+      }
+    },
+    "postDateTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Moves an existing draft or scheduled post to a new publish date.",
+        "open_world_justification": "Only updates the date stored on an unpublished Postiz post and does not reach any external or publicly visible system.",
+        "destructive_justification": "Overwrites the publish date of an unpublished draft or scheduled post, which changes when it will be published; it does not delete posts, change content, settings or attachments, or publish immediately."
       }
     },
     "deletePostTool": {
@@ -291,8 +303,8 @@
         "destructiveHint": false
       },
       "justifications": {
-        "read_only_justification": "Starts a background clipping job that downloads a public YouTube video, renders short vertical clips with captions, consumes the user's clipping minutes, and saves every clip to the media library; when channels are passed it also creates draft posts.",
-        "open_world_justification": "Reads a public YouTube URL and calls external rendering and storage services to create media for the user's workspace.",
+        "read_only_justification": "Starts a background clipping job that takes a video from the user's media library, renders short vertical clips with captions, consumes the user's clipping minutes, and saves every clip to the media library; when channels are passed it also creates draft posts.",
+        "open_world_justification": "Calls external transcription, rendering and storage services to create media for the user's workspace.",
         "destructive_justification": "Does not delete or overwrite existing media or posts, revoke access, or publish content; any posts it creates are drafts only."
       }
     },
@@ -318,6 +330,66 @@
         "read_only_justification": "Creates a short-lived ticket for the clipping widget to read the progress of a clipping job; it is only callable by the widget, not by the model.",
         "open_world_justification": "The ticket only allows reading the user's own clipping job inside Postiz; no public or third-party state changes.",
         "destructive_justification": "Does not delete or overwrite anything, revoke access, or publish content."
+      }
+    },
+    "automationsListTool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads the comment automations of the workspace and the platforms that can run them.",
+        "open_world_justification": "Reads data stored in Postiz and does not reach any external or publicly visible system.",
+        "destructive_justification": "Does not create, change or delete anything."
+      }
+    },
+    "automationSaveTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Creates a comment automation or changes an existing one, including pausing it or turning it on.",
+        "open_world_justification": "A live automation sends public replies and private messages on the user's social channels to people who comment on their posts.",
+        "destructive_justification": "Overwrites the passed fields of an existing automation and changes what is sent publicly to commenters from then on; it does not delete automations or posts."
+      }
+    },
+    "automationDeleteTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": false,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Deletes a comment automation of the workspace.",
+        "open_world_justification": "Only removes the automation stored in Postiz; replies and messages it already sent stay on the social network.",
+        "destructive_justification": "Permanently deletes the automation, which stops answering comments on every post and channel it ran on."
+      }
+    },
+    "postAutomationTool": {
+      "annotations": {
+        "readOnlyHint": false,
+        "openWorldHint": true,
+        "destructiveHint": true
+      },
+      "justifications": {
+        "read_only_justification": "Sets, changes or removes the comment automation of one post.",
+        "open_world_justification": "The automation of a post decides which public replies and private messages are sent to the people who comment on it on the social network.",
+        "destructive_justification": "Overwrites which automation the post uses, or removes it; the content, settings, attachments and date of the post do not change."
+      }
+    },
+    "postAutomationRunsTool": {
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": false,
+        "destructiveHint": false
+      },
+      "justifications": {
+        "read_only_justification": "Only reads which automation a post uses and the comments it handled.",
+        "open_world_justification": "Reads data stored in Postiz and does not reach any external or publicly visible system.",
+        "destructive_justification": "Does not create, change or delete anything."
       }
     }
   },
@@ -360,6 +432,14 @@
       "file_attachment_urls": null,
       "tools_triggered": "postsListTool, mediaListTool, postAttachmentsTool",
       "expected_output": "Calls postsListTool for the coming weeks, picks the matching LinkedIn draft (created by an earlier test case), calls mediaListTool to get the two most recent images, shows which post and which attachments it will have and asks for confirmation. After the user confirms, calls postAttachmentsTool with the post id and the two image paths. Returns the post id and confirms the attachments were replaced while the content, settings and date stayed the same. If no matching draft exists, it says so and does not create one.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Find an existing draft and move it to a new date.",
+      "user_prompt": "Find my Postiz LinkedIn draft with the text \"Testing the Postiz ChatGPT app\" and move it to next Monday at 10:00 UTC. Don't change anything else.",
+      "file_attachment_urls": null,
+      "tools_triggered": "postsListTool, postDateTool",
+      "expected_output": "Calls postsListTool for the coming weeks, picks the matching LinkedIn draft (created by an earlier test case), shows which post and its new date and time and asks for confirmation. After the user confirms, calls postDateTool with the post id and next Monday at 10:00 UTC. Returns the post id and the new publish date and confirms the post is still a draft with the same content, settings and attachments. If no matching draft exists, it says so and does not create one.",
       "expected_output_url": null
     },
     {
@@ -408,6 +488,14 @@
       "file_attachment_urls": null,
       "tools_triggered": "postsListTool, postAnalyticsTool",
       "expected_output": "Calls postsListTool for the recent weeks, picks the latest published LinkedIn post, then calls postAnalyticsTool with its id and summarizes the returned metrics. If there is no published post or the platform returns no analytics, it says so. Nothing is posted or changed.",
+      "expected_output_url": null
+    },
+    {
+      "description": "Create a comment automation as paused and list it.",
+      "user_prompt": "In Postiz, create an Instagram comment automation called \"Free guide\": when someone comments the word \"guide\", reply publicly with \"Sent you the guide!\". Keep it paused for now, then show me my automations.",
+      "file_attachment_urls": null,
+      "tools_triggered": "automationsListTool, automationSaveTool",
+      "expected_output": "Calls automationsListTool to read the platforms that can run automations, shows the automation it is about to create (name, platform, keyword, reply text, paused) and asks for confirmation. After the user confirms, calls automationSaveTool with activated false and returns the id of the new automation, then calls automationsListTool and shows \"Free guide\" as paused. If Instagram automations are not available for the workspace or the plan, it reports the returned error and creates nothing.",
       "expected_output_url": null
     }
   ],
